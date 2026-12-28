@@ -1,4 +1,4 @@
-// yt-af-panel.js — YT All Formats v2.2 (blur CSS + edge gloss WebGL)
+// yt-af-panel.js — YT All Formats v2.3 (blur CSS + edge gloss WebGL + dropdown custom)
 (() => {
   if (window.__YTAFPanel) return;
   window.__YTAFPanel = true;
@@ -97,6 +97,11 @@
   const I_CLOSE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
   const I_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>`;
 
+  // ---------- opsi dropdown ----------
+  const KIND_OPTS = [["all", "Semua"], ["video", "Video"], ["audio", "Audio"], ["muxed", "Video + Audio"]];
+  const SORT_OPTS = [["quality", "Kualitas"], ["size", "Ukuran"], ["bitrate", "Bitrate"], ["itag", "Itag"]];
+  const varMark = x => !x.url ? "no url" : x.cipher ? "🔒" : x.throttled ? "🐌" : "";
+
   // ---------- CSS (semua di-scope #ytaf-root; padding menang atas reset) ----------
   const CSS = `
 #ytaf-root,#ytaf-root *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -134,9 +139,12 @@
 #ytaf-root .ytaf-bar input:focus{border-color:var(--acc);background:transparent}
 #ytaf-root .ytaf-bar input::placeholder{color:var(--sub);letter-spacing:.06em}
 #ytaf-root .ytaf-selwrap{position:relative;flex:none}
-#ytaf-root .ytaf-selwrap::after{content:"";position:absolute;right:12px;top:50%;width:6px;height:6px;margin-top:-4px;transform:rotate(45deg);border-right:1.4px solid var(--sub);border-bottom:1.4px solid var(--sub);pointer-events:none}
-#ytaf-root .ytaf-sel{appearance:none;-webkit-appearance:none;height:36px;max-width:140px;padding:0 28px 0 14px;border-radius:999px;border:1px solid var(--hair2);background:var(--chip);color:var(--txt);font-size:12px;font-weight:500;letter-spacing:.02em;cursor:pointer;outline:none;transition:border-color .25s}
-#ytaf-root .ytaf-sel:hover,#ytaf-root .ytaf-sel:focus{border-color:var(--acc)}
+#ytaf-root .ytaf-selwrap::after{content:"";position:absolute;right:12px;top:50%;width:6px;height:6px;margin-top:-4px;transform:rotate(45deg);border-right:1.4px solid var(--sub);border-bottom:1.4px solid var(--sub);pointer-events:none;transition:transform .18s,margin-top .18s,border-color .18s}
+#ytaf-root .ytaf-selwrap.dd-open::after{transform:rotate(225deg);margin-top:-2px;border-color:var(--acc)}
+#ytaf-root .ytaf-sel{appearance:none;-webkit-appearance:none;height:36px;max-width:140px;padding:0 28px 0 14px;border-radius:999px;border:1px solid var(--hair2);background:var(--chip);color:var(--txt);font-size:12px;font-weight:500;letter-spacing:.02em;cursor:pointer;outline:none;transition:border-color .25s,background .25s}
+#ytaf-root button.ytaf-sel{display:flex;align-items:center;overflow:hidden;text-align:left}
+#ytaf-root .ytaf-ddlbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ytaf-root .ytaf-sel:hover,#ytaf-root .ytaf-sel:focus-visible,#ytaf-root .ytaf-selwrap.dd-open .ytaf-sel{border-color:var(--acc)}
 #ytaf-root .ytaf-ib{width:36px;height:36px;flex:none;border-radius:999px;border:1px solid var(--hair2);background:transparent;color:var(--txt);display:flex;align-items:center;justify-content:center;transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .25s,color .25s,background .25s}
 #ytaf-root .ytaf-ib svg{width:17px;height:17px}
 #ytaf-root .ytaf-ib:hover{border-color:var(--acc);background:var(--chip)}
@@ -167,6 +175,7 @@
 #ytaf-root .ytaf-srcwrap{grid-area:src}
 #ytaf-root .ytaf-src{height:30px;max-width:132px;font-size:11px;padding:0 24px 0 12px;border-radius:999px}
 #ytaf-root .ytaf-srcwrap::after{right:10px;width:5px;height:5px;margin-top:-3px;border-right-width:1.2px;border-bottom-width:1.2px}
+#ytaf-root .ytaf-srcwrap.dd-open::after{margin-top:-1px}
 #ytaf-root .ytaf-act{grid-area:act;display:flex;gap:6px}
 #ytaf-root .ytaf-act .ytaf-ib{width:32px;height:32px;color:var(--acc);border-color:var(--hair2)}
 #ytaf-root .ytaf-act .ytaf-ib svg{width:15px;height:15px}
@@ -174,6 +183,22 @@
 #ytaf-root .ytaf-empty{padding:48px 0;text-align:center;color:var(--sub);font-size:11px;letter-spacing:.18em;text-transform:uppercase}
 #ytaf-root #ytaf-scrim{position:absolute;inset:0;z-index:1050;pointer-events:none}
 #ytaf-root #ytaf-scrim.open{pointer-events:auto}
+#ytaf-root #ytaf-dd{position:absolute;z-index:1150;min-width:132px;max-width:280px;max-height:min(300px,calc(100vh - 24px));overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:16px;background:var(--popTint);border:1px solid var(--hair2);box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 var(--edgeHi);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);scrollbar-width:thin;scrollbar-color:var(--acc) transparent;opacity:0;visibility:hidden;transform:translateY(-4px) scale(.97);transform-origin:top left;transition:opacity .16s,transform .18s cubic-bezier(.22,1.2,.36,1),visibility .16s;pointer-events:none;outline:none}
+#ytaf-root #ytaf-dd.up{transform-origin:bottom left;transform:translateY(4px) scale(.97)}
+#ytaf-root #ytaf-dd.open{opacity:1;visibility:visible;transform:none;pointer-events:auto}
+#ytaf-root #ytaf-dd::-webkit-scrollbar{width:5px}
+#ytaf-root #ytaf-dd::-webkit-scrollbar-track{background:transparent}
+#ytaf-root #ytaf-dd::-webkit-scrollbar-thumb{background:linear-gradient(var(--acc),var(--acc2));border-radius:3px}
+#ytaf-root .ytaf-opt{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:500;letter-spacing:.02em;color:var(--txt);transition:background .12s,color .12s,box-shadow .12s}
+#ytaf-root .ytaf-opt .ytaf-ck2{width:14px;height:14px;flex:none;color:var(--acc);opacity:0;transition:opacity .12s}
+#ytaf-root .ytaf-opt .ytaf-ck2 svg{width:12px;height:12px}
+#ytaf-root .ytaf-opt[aria-selected="true"]{color:var(--acc2)}
+#ytaf-root .ytaf-opt[aria-selected="true"] .ytaf-ck2{opacity:1}
+#ytaf-root .ytaf-opt.act{background:var(--chip);box-shadow:inset 0 0 0 1px var(--hair)}
+#ytaf-root .ytaf-opt:disabled{color:var(--sub);opacity:.55;cursor:default}
+#ytaf-root .ytaf-opt:disabled.act{background:none;box-shadow:none}
+#ytaf-root .ytaf-optlbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ytaf-root .ytaf-mark{margin-left:auto;padding-left:10px;font-size:10px;color:var(--sub);flex:none}
 #ytaf-root #ytaf-pop{position:absolute;z-index:1100;left:50%;top:50%;width:min(300px,calc(100vw - 40px));padding:16px;border-radius:24px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;overflow-y:auto;overscroll-behavior:contain;background:var(--popTint);border:1px solid var(--hair2);box-shadow:0 24px 70px rgba(0,0,0,.45),inset 0 1px 0 var(--edgeHi);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);scrollbar-width:thin;scrollbar-color:var(--acc) transparent;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.96);transition:opacity .22s,transform .25s cubic-bezier(.22,1.2,.36,1),visibility .22s}
 #ytaf-root #ytaf-pop.open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
 #ytaf-root #ytaf-pop::-webkit-scrollbar{width:5px}
@@ -200,7 +225,7 @@
 `;
 
   // ---------- DOM ----------
-  let tog, panel, tbl, ttl, pop, scrim, toast, fxCv, glassCv, sizeLbl;
+  let tog, panel, tbl, ttl, pop, scrim, toast, fxCv, glassCv, sizeLbl, dd;
   function build() {
     if (root) return;
     root = document.createElement("div");
@@ -216,20 +241,18 @@
           '<button class="ytaf-ib" data-act="size" title="Ukuran panel (S/M/L)"><span class="ytaf-sizelbl">M</span></button>' +
           '<button class="ytaf-ib" data-act="close" title="Tutup">' + I_CLOSE + '</button></header>' +
         '<div class="ytaf-bar"><input type="search" id="ytaf-q" placeholder="Cari format…">' +
-          '<span class="ytaf-selwrap"><select id="ytaf-fk" class="ytaf-sel" title="Jenis format">' +
-            [["all","Semua"],["video","Video"],["audio","Audio"],["muxed","Video + Audio"]].map(g=>`<option value="${g[0]}">${g[1]}</option>`).join("") + '</select></span>' +
-          '<span class="ytaf-selwrap"><select id="ytaf-sk" class="ytaf-sel" title="Urutkan">' +
-            [["quality","Kualitas"],["size","Ukuran"],["bitrate","Bitrate"],["itag","Itag"]].map(s=>`<option value="${s[0]}">${s[1]}</option>`).join("") + '</select></span>' +
+          '<span class="ytaf-selwrap"><button type="button" id="ytaf-fk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="fk" title="Jenis format" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Semua</span></button></span>' +
+          '<span class="ytaf-selwrap"><button type="button" id="ytaf-sk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="sk" title="Urutkan" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Kualitas</span></button></span>' +
           '<button class="ytaf-ib" data-act="theme" title="Tema">' + I_THEME + '</button>' +
           '<button class="ytaf-ib" data-act="refresh" title="Refresh">' + I_REFRESH + '</button></div>' +
         '<div class="ytaf-tbl"></div></div></section>' +
-      '<div id="ytaf-scrim"></div><div id="ytaf-pop"></div><div id="ytaf-toast"></div>');
+      '<div id="ytaf-scrim"></div><div id="ytaf-pop"></div><div id="ytaf-dd" role="listbox" tabindex="-1" aria-label="Pilihan"></div><div id="ytaf-toast"></div>');
     document.documentElement.appendChild(root);
     tog = root.querySelector("#ytaf-tog"); panel = root.querySelector("#ytaf-panel");
     tbl = root.querySelector(".ytaf-tbl"); ttl = root.querySelector(".ytaf-ttl");
     pop = root.querySelector("#ytaf-pop"); scrim = root.querySelector("#ytaf-scrim");
     toast = root.querySelector("#ytaf-toast"); fxCv = root.querySelector("#ytaf-fx");
-    glassCv = root.querySelector("#ytaf-glass");
+    glassCv = root.querySelector("#ytaf-glass"); dd = root.querySelector("#ytaf-dd");
     sizeLbl = root.querySelector(".ytaf-sizelbl");
     applyCssVars(THEMES[themeName]);
     applySize(); renderPop(); initGlass();
@@ -237,15 +260,18 @@
     scrim.addEventListener("click", closePop);
     root.addEventListener("click", onClick);
     root.addEventListener("input", ev => { if (ev.target.id === "ytaf-q") { q = ev.target.value; renderList(true); } });
-    root.addEventListener("change", onChange);
-    window.addEventListener("keydown", e => { if (e.key === "Escape") { if (popOpen) closePop(); else if (isOpen) closePanel(); } });
+    root.addEventListener("keydown", onRootKey);
+    dd.addEventListener("keydown", onDDKey);
+    dd.addEventListener("pointermove", onDDHover);
+    window.addEventListener("keydown", e => { if (e.key === "Escape") { if (DD.open) closeDD(); else if (popOpen) closePop(); else if (isOpen) closePanel(); } });
     window.addEventListener("pointermove", onMove, { capture: true, passive: true });
     window.addEventListener("pointerdown", onDown, { capture: true, passive: true });
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     const rs = debounce(onResize, 120);
     window.addEventListener("resize", rs, { passive: true });
     if (window.visualViewport) visualViewport.addEventListener("resize", rs, { passive: true });
     document.addEventListener("fullscreenchange", onFullscreen);
-    window.addEventListener("yt-navigate-finish", () => { lastSig = ""; });
+    window.addEventListener("yt-navigate-finish", () => { closeDD(false); lastSig = ""; });
     new ResizeObserver(() => { if (popOpen) placePop(); }).observe(panel);
   }
 
@@ -298,7 +324,7 @@ void main(){
     try {
       const gl = glassCv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false }) || glassCv.getContext("experimental-webgl", { alpha: true, premultipliedAlpha: true });
       if (!gl) return;
-      const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+      const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, sh.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
       const pr = gl.createProgram();
       gl.attachShader(pr, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, FS));
       gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
@@ -322,6 +348,7 @@ void main(){
     G.rects.length = 0;
     if (tog.style.visibility === "visible") { const r = tog.getBoundingClientRect(); G.rects.push([r.left - vr.left, r.top - vr.top, r.width, r.height, 25, 12, 1]); }
     if (panel.style.visibility === "visible") { const r = panel.getBoundingClientRect(); G.rects.push([r.left - vr.left, r.top - vr.top, r.width, r.height, 26, Math.min(r.width, r.height) * .16, 1]); }
+    if (DD.open) { const r = dd.getBoundingClientRect(); G.rects.push([r.left - vr.left, r.top - vr.top, r.width, r.height, 16, 10, 1]); }
     if (!G.rects.length) return;
     const th = THEMES[themeName];
     const rect = new Float32Array(12), pr = new Float32Array(12);
@@ -337,6 +364,125 @@ void main(){
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  // ---------- dropdown custom ----------
+  const DD = { open: false, btn: null, kind: "", key: "", items: [], act: -1, raf: 0 };
+  function setDDLbl(btn, text) { const l = btn && btn.querySelector(".ytaf-ddlbl"); if (l) l.textContent = text; }
+  function ddSetAct(i, scroll) {
+    DD.act = i;
+    for (let k = 0; k < dd.children.length; k++) dd.children[k].classList.toggle("act", k === i);
+    dd.setAttribute("aria-activedescendant", "ytaf-opt-" + i);
+    if (scroll) { const el = dd.children[i]; if (el) el.scrollIntoView({ block: "nearest" }); }
+  }
+  function placeDD() {
+    if (!DD.btn) return;
+    const r = DD.btn.getBoundingClientRect();
+    const vr = root.getBoundingClientRect();
+    dd.style.minWidth = Math.max(132, r.width) + "px";
+    dd.style.maxWidth = Math.min(280, vr.width - 16) + "px";
+    const w = dd.offsetWidth, h = dd.offsetHeight;
+    const left = Math.min(Math.max(r.left, vr.left + 8), vr.right - w - 8);
+    const below = vr.bottom - r.bottom - 14, above = r.top - vr.top - 14;
+    let up = false, top;
+    if (h <= below) top = r.bottom + 6;
+    else if (h <= above || above > below) { top = r.top - h - 6; up = true; }
+    else top = vr.bottom - h - 8;
+    top = Math.min(Math.max(top, vr.top + 8), vr.bottom - h - 8);
+    dd.classList.toggle("up", up);
+    dd.style.left = (left - vr.left) + "px";
+    dd.style.top = (top - vr.top) + "px";
+  }
+  function openDD(btn) {
+    closePop();
+    const kind = btn.dataset.dd, key = btn.dataset.key || "";
+    let items = [];
+    if (kind === "fk") items = KIND_OPTS.map(([value, label]) => ({ value, label, sel: value === kindFilter }));
+    else if (kind === "sk") items = SORT_OPTS.map(([value, label]) => ({ value, label, sel: value === sortBy }));
+    else {
+      const f = data && data.formats.find(x => fkey(x) === key);
+      if (!f) return;
+      const v = variantOf(f);
+      items = f.variants.map(x => ({ value: x.client, label: x.client, mark: varMark(x), disabled: !x.url, sel: !!v && x.client === v.client }));
+    }
+    if (!items.length) return;
+    DD.open = true; DD.btn = btn; DD.kind = kind; DD.key = key; DD.items = items;
+    DD.act = Math.max(0, items.findIndex(i => i.sel));
+    dd.innerHTML = items.map((it, i) =>
+      `<button type="button" role="option" id="ytaf-opt-${i}" class="ytaf-opt${i === DD.act ? " act" : ""}" data-act="ddopt" data-i="${i}" aria-selected="${it.sel ? "true" : "false"}"${it.disabled ? " disabled" : ""}>` +
+      `<span class="ytaf-ck2">${I_CHECK}</span><span class="ytaf-optlbl">${esc(it.label)}</span>` +
+      (it.mark ? `<span class="ytaf-mark">${esc(it.mark)}</span>` : "") + `</button>`).join("");
+    dd.setAttribute("aria-activedescendant", "ytaf-opt-" + DD.act);
+    btn.setAttribute("aria-expanded", "true");
+    const wrap = btn.closest(".ytaf-selwrap"); if (wrap) wrap.classList.add("dd-open");
+    placeDD();
+    dd.classList.add("open");
+    dd.focus({ preventScroll: true });
+    const act = dd.children[DD.act]; if (act) act.scrollIntoView({ block: "nearest" });
+  }
+  function closeDD(refocus = true) {
+    if (!DD.open) return;
+    DD.open = false;
+    dd.classList.remove("open");
+    if (DD.btn) {
+      DD.btn.setAttribute("aria-expanded", "false");
+      const w = DD.btn.closest(".ytaf-selwrap"); if (w) w.classList.remove("dd-open");
+      if (refocus && DD.btn.isConnected) DD.btn.focus({ preventScroll: true });
+    }
+    DD.btn = null; DD.items = [];
+    if (DD.raf) { cancelAnimationFrame(DD.raf); DD.raf = 0; }
+  }
+  function ddChoose(i) {
+    const it = DD.items[i];
+    if (!it || it.disabled) return;
+    const btn = DD.btn, kind = DD.kind, key = DD.key;
+    if (kind === "fk") { kindFilter = it.value; setDDLbl(btn, it.label); closeDD(); renderList(true); }
+    else if (kind === "sk") { sortBy = it.value; setDDLbl(btn, it.label); closeDD(); renderList(true); }
+    else { sel[key] = it.value; setDDLbl(btn, it.label + (it.mark ? " " + it.mark : "")); closeDD(); }
+  }
+  function onRootKey(e) {
+    const b = e.target.closest && e.target.closest(".ytaf-ddbtn");
+    if (!b) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!DD.open || DD.btn !== b) openDD(b); }
+  }
+  function onDDKey(e) {
+    const n = DD.items.length;
+    if (!n) return;
+    const step = d => { let i = DD.act; for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!DD.items[i].disabled) break; } ddSetAct(i, true); };
+    if (e.key === "ArrowDown") { e.preventDefault(); step(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+    else if (e.key === "Home") { e.preventDefault(); for (let i = 0; i < n; i++) if (!DD.items[i].disabled) { ddSetAct(i, true); break; } }
+    else if (e.key === "End") { e.preventDefault(); for (let i = n - 1; i >= 0; i--) if (!DD.items[i].disabled) { ddSetAct(i, true); break; } }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ddChoose(DD.act); }
+    else if (e.key === "Tab") { e.preventDefault(); closeDD(); }
+    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const c = e.key.toLowerCase();
+      for (let k = 1; k <= n; k++) { const i = (DD.act + k) % n, it = DD.items[i];
+        if (!it.disabled && it.label.toLowerCase().indexOf(c) === 0) { ddSetAct(i, true); break; } }
+    }
+  }
+  function onDDHover(e) {
+    const b = e.target.closest(".ytaf-opt");
+    if (!b || b.disabled) return;
+    const i = +b.dataset.i;
+    if (i !== DD.act) ddSetAct(i, false);
+  }
+  function onScroll() {
+    if (!DD.open || DD.raf) return;
+    DD.raf = requestAnimationFrame(() => {
+      DD.raf = 0;
+      if (!DD.open) return;
+      if (!DD.btn || !DD.btn.isConnected) return closeDD(false);
+      const r = DD.btn.getBoundingClientRect();
+      const vr = root.getBoundingClientRect();
+      if (r.bottom < vr.top || r.top > vr.bottom || r.right < vr.left || r.left > vr.right) return closeDD(false);
+      if (DD.kind === "src") {
+        const pr = panel.getBoundingClientRect();
+        const cy = r.top + r.height / 2;
+        if (cy < pr.top || cy > pr.bottom) return closeDD(false);
+      }
+      placeDD();
+    });
+  }
+
   // ---------- buka/tutup ----------
   function openPanel() {
     if (!data || !data.formats.length) return;
@@ -347,7 +493,7 @@ void main(){
     applySize();
   }
   function closePanel() {
-    isOpen = false; closePop();
+    isOpen = false; closePop(); closeDD(false);
     panel.style.transition = "transform .19s ease, opacity .19s ease";
     panel.style.transform = "translateY(14px)"; panel.style.opacity = "0";
     clearTimeout(closeTimer);
@@ -370,13 +516,15 @@ void main(){
     sizeLbl.textContent = sizeMode.toUpperCase();
   }
   function cycleSize() {
+    closeDD(false);
     sizeMode = SIZE_ORDER[(SIZE_ORDER.indexOf(sizeMode) + 1) % 3];
     try { localStorage.setItem("yt-af-size", sizeMode); } catch (e) {}
     applySize(); if (popOpen) placePop();
     toastMsg("Ukuran panel: " + sizeMode.toUpperCase());
   }
-  function onResize() { applySize(); if (popOpen) placePop(); }
+  function onResize() { closeDD(false); applySize(); if (popOpen) placePop(); }
   function onFullscreen() {
+    closeDD(false);
     const fs = document.fullscreenElement;
     if (fs) fs.appendChild(root); else document.documentElement.appendChild(root);
   }
@@ -395,10 +543,10 @@ void main(){
     const qy = f.kind === "audio" ? br(f.averageBitrate || f.bitrate) : (f.height ? f.height + "p" + (f.fps > 30 ? f.fps : "") : (f.quality || "?"));
     const track = f.track ? `<span class="ytaf-badge">${esc(f.track)}${f.isDefault ? " ★" : ""}</span>` : "";
     const meta = [codecText(f), (f.container || "?"), "#" + f.itag, size(f.clen)].join(" · ");
-    const opts = f.variants.map(x => `<option value="${esc(x.client)}"${v && x.client === v.client ? " selected" : ""}${x.url ? "" : " disabled"}>${esc(x.client)}${x.url ? (x.cipher ? " 🔒" : x.throttled ? " 🐌" : "") : " · no url"}</option>`).join("");
+    const lbl = v ? esc(v.client) + (varMark(v) ? " " + varMark(v) : "") : "?";
     return `<div class="ytaf-row${anim ? " ytaf-anim" : ""}"${anim ? ` style="animation-delay:${Math.min(i * 22, 360)}ms"` : ""}>` +
       `<div class="ytaf-info"><div class="ytaf-q"><span class="ytaf-num">${esc(qy)}</span>${track}</div><div class="ytaf-meta">${esc(meta)}</div></div>` +
-      `<span class="ytaf-selwrap ytaf-srcwrap"><select class="ytaf-sel ytaf-src" data-key="${esc(fkey(f))}" title="Sumber URL">${opts}</select></span>` +
+      `<span class="ytaf-selwrap ytaf-srcwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-act="dd" data-dd="src" data-key="${esc(fkey(f))}" title="Sumber URL" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">${lbl}</span></button></span>` +
       `<div class="ytaf-act"><button class="ytaf-ib" data-act="copy" data-key="${esc(fkey(f))}" title="Salin URL">${I_COPY}</button>` +
       `<button class="ytaf-ib" data-act="open" data-key="${esc(fkey(f))}" title="Buka di tab">${I_OPEN}</button></div></div>`;
   }
@@ -407,6 +555,7 @@ void main(){
     const sig = [data.ts, q, kindFilter, sortBy, data.formats.length].join("|");
     if (sig === lastSig) return;
     lastSig = sig;
+    closeDD(false);
     ttl.textContent = data.title || data.videoId;
     const scroll = tbl.scrollTop;
     const list = visibleFormats();
@@ -446,7 +595,7 @@ void main(){
     pop.style.left = (r.left + r.width / 2) + "px";
     pop.style.top = (r.top + r.height / 2) + "px";
   }
-  function openPop() { popOpen = true; placePop(); pop.classList.add("open"); scrim.classList.add("open"); }
+  function openPop() { closeDD(false); popOpen = true; placePop(); pop.classList.add("open"); scrim.classList.add("open"); }
   function closePop() { popOpen = false; pop.classList.remove("open"); scrim.classList.remove("open"); }
   function setTheme(name) {
     themeName = name;
@@ -464,6 +613,8 @@ void main(){
     if (b.dataset.theme) { setTheme(b.dataset.theme); return; }
     const act = b.dataset.act;
     if (!act) return;
+    if (act === "dd") { if (DD.open && DD.btn === b) closeDD(); else openDD(b); return; }
+    if (act === "ddopt") { ddChoose(+b.dataset.i); return; }
     if (act === "close") return closePanel();
     if (act === "closepop") return closePop();
     if (act === "theme") return popOpen ? closePop() : openPop();
@@ -480,13 +631,6 @@ void main(){
       if (u) window.open(appendTitle(u, fileName(f)), "_blank");
       else toastMsg("URL tidak tersedia 🔒", true);
     }
-  }
-  function onChange(ev) {
-    const s = ev.target.closest("select");
-    if (!s) return;
-    if (s.dataset.key) { sel[s.dataset.key] = s.value; return; }
-    if (s.id === "ytaf-fk") { kindFilter = s.value; renderList(true); }
-    else if (s.id === "ytaf-sk") { sortBy = s.value; renderList(true); }
   }
 
   // ---------- sparkle halus ----------
@@ -534,6 +678,7 @@ void main(){
   }
   function onDown(e) {
     G.mouse = [e.clientX, e.clientY]; G.press = 1;
+    if (DD.open && !e.composedPath().includes(dd) && !e.composedPath().includes(DD.btn)) closeDD(false);
     if (!RM && inUI(e.clientX, e.clientY)) { burst(e.clientX, e.clientY); ripples.push({ x: e.clientX, y: e.clientY, t0: performance.now() / 1000 }); }
     if (popOpen && !e.composedPath().includes(pop) && !e.composedPath().some(n => n.dataset && n.dataset.act === "theme")) closePop();
   }
@@ -542,6 +687,7 @@ void main(){
     if (tog.style.visibility === "visible") uiRects.push(tog.getBoundingClientRect());
     if (panel.style.visibility === "visible") uiRects.push(panel.getBoundingClientRect());
     if (popOpen) uiRects.push(pop.getBoundingClientRect());
+    if (DD.open) uiRects.push(dd.getBoundingClientRect());
   }
   function drawFx(t, dt) {
     const dpr = Math.min(2, devicePixelRatio || 1);
