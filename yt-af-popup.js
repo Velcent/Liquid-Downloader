@@ -132,7 +132,11 @@ document.addEventListener("click", e=>{
   if(act==="pause") cmd("pause",{id});
   else if(act==="resume") cmd("resume",{id});
   else if(act==="remove") cmd("remove",{id});
-  else if(act==="open") cmd("open",{id});
+  else if(act==="open"){
+    const it=items.find(x=>String(x.id)===String(id));
+    if(it && it.downloadId!=null) chrome.downloads.open(it.downloadId).catch(e=>console.warn("[YTAF] open:",e));
+    else cmd("open",{id});
+  }
   else if(act==="show") cmd("show",{id});
 });
 

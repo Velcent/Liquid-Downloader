@@ -977,7 +977,10 @@ void main(){
       if (!it) return;
       if (act === "dlpause") pauseItem(it);
       else if (act === "dlstart") resumeItem(it);
-      else if (act === "dlopen") sendCmd("open", { id: it.id });
+      else if (act === "dlopen") {
+        const r = await sendCmd("open", { id: it.id });
+        if (!r || !r.ok) { await sendCmd("show", { id: it.id }); toastMsg("Buka file perlu gesture browser — ditampilkan di folder"); }
+      }
       else if (act === "dlshow") sendCmd("show", { id: it.id });
       else removeItem(it);
       return;

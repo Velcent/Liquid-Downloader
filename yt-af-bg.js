@@ -74,9 +74,11 @@ async function hydrate() {
     await loadSettings();
     const keys = await kvKeys();
     for (const k of keys) {
+      if (typeof k === "string" && k.indexOf("chunk:undefined:") === 0) await kvDel(k);
       if (typeof k !== "string" || k.indexOf("item:") !== 0) continue;
       const p = await kvGet(k);
       if (!p) continue;
+      if (!p.id) { await kvDel(k); continue; }
       const it = Object.assign({ workers: 0, busy: new Set(), ctrls: new Set(), lastRefresh: 0, speed: 0, lastGot: 0, lastT: 0 }, p);
       it.segs = (p.segs || []).map(s => ({ s: s.s, e: s.e, done: !!s.done, fails: 0, err: "" }));
       it.got = calcGot(it);
@@ -97,7 +99,7 @@ async function probe(it) {
   const ctrl = new AbortController(); it.ctrls.add(ctrl);
   try {
     const end = SEG - 1;
-    const res = await fetch(rangeUrl(it.url, 0, end), { headers: { Range: "bytes=0-" + end }, credentials: "omit", signal: ctrl.signal });
+    const res = await fetch(stripParam(it.url, ["range"]), { headers: { Range: "bytes=0-" + end }, credentials: "omit", signal: ctrl.signal });
     if (res.status === 403 || res.status === 410) { await tryRefresh(it); throw new Error("HTTP " + res.status); }
     if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
     const cr = res.headers.get("content-range");
@@ -160,18 +162,18 @@ async function worker(it) {
 async function fetchSeg(it, i) {
   const seg = it.segs[i];
   const open = seg.e < 0;
-  const url = open ? stripParam(it.url, ["range"]) : rangeUrl(it.url, seg.s, seg.e);
+  const url = stripParam(it.url, ["range"]);           // FIX: range hanya via header
   const headers = open ? {} : { Range: "bytes=" + seg.s + "-" + seg.e };
   if (it.validator && !open) headers["If-Range"] = it.validator;
   const ctrl = new AbortController(); it.ctrls.add(ctrl);
   let stall = 0;
   const arm = () => { clearTimeout(stall); stall = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, STALL_MS); };
+  seg.part = 0;                                        // FIX: byte berjalan segmen ini
   try {
     const res = await fetch(url, { headers, credentials: "omit", signal: ctrl.signal });
     if (res.status === 403 || res.status === 410) { const ok = await tryRefresh(it); return ok ? "retry" : "wait"; }
     if (!res.ok && res.status !== 206) { seg.err = "HTTP " + res.status; return "retry"; }
     if (res.status === 200 && !open) {
-      // server mengabaikan range -> single stream (file penuh), bukan "file berubah"
       try { if (res.body) res.body.cancel(); } catch (e) {}
       for (let k = 0; k < it.segs.length; k++) await kvDel("chunk:" + it.id + ":" + k);
       it.single = true; it.segs = [{ s: 0, e: -1, done: false, fails: 0, err: "" }]; it.got = 0; await saveItem(it); return "retry";
@@ -182,13 +184,23 @@ async function fetchSeg(it, i) {
       const r = await rd.read();
       if (it.state !== "downloading") { try { rd.cancel(); } catch (e) {} return "aborted"; }
       if (r.done) break;
-      chunks.push(r.value); n += r.value.byteLength; if (open) it.got = n; arm();
+      chunks.push(r.value); n += r.value.byteLength;
+      seg.part = n;                                    // FIX: progres per-chunk (closed & open)
+      it.got = calcGot(it) + it.segs.reduce((a, s) => a + (s.done ? 0 : (s.part || 0)), 0);
+      arm();
     }
     clearTimeout(stall);
-    if (open) it.total = n;
+    if (open) {
+      // FIX: EOF dini ≠ selesai. Bila lebih pendek dari clen, pindah ke mode segmen & ulang.
+      if (it.clen && n < it.clen) {
+        it.single = false; it.total = it.clen; plan(it); it.got = 0; await saveItem(it);
+        return "changed";
+      }
+      it.total = n;
+    }
     if (!open && n !== (seg.e - seg.s + 1)) { seg.err = "pendek " + n; return "retry"; }
     await kvPut("chunk:" + it.id + ":" + i, concat(chunks, n));
-    seg.done = true; seg.fails = 0; seg.err = "";
+    seg.done = true; seg.part = 0; seg.fails = 0; seg.err = "";
     it.got = calcGot(it);
     await saveItem(it); broadcast();
     return "done";
@@ -197,14 +209,6 @@ async function fetchSeg(it, i) {
     seg.err = String(e && e.message || e);
     return "retry";
   } finally { it.ctrls.delete(ctrl); clearTimeout(stall); }
-}
-async function restartItem(it) {
-  it.state = "paused";
-  for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
-  await sleep(60);
-  await delItemData(it);
-  it.segs = null; it.got = 0; it.validator = null; it.busy = new Set(); it.state = "downloading";
-  await saveItem(it); startItem(it);
 }
 
 // ---------- mulai / jeda / lanjut / hapus ----------
@@ -257,7 +261,7 @@ async function tryRefresh(it) {
   const url = await askNewUrl(it);
   if (!url) return false;
   try {
-    const res = await fetch(rangeUrl(url, 0, 0), { headers: { Range: "bytes=0-0" }, credentials: "omit" });
+    const res = await fetch(stripParam(url, ["range"]), { headers: { Range: "bytes=0-0" }, credentials: "omit" });
     const cr = res.headers.get("content-range");
     const total = cr && cr.indexOf("/") >= 0 ? parseInt(cr.split("/")[1], 10) || null : null;
     try { if (res.body) res.body.cancel(); } catch (e) {}
@@ -387,6 +391,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (dup) { sendResponse({ ok: true, id: dup.id, dup: true }); return; }
       const it = Object.assign({ workers: 0, busy: new Set(), ctrls: new Set(), lastRefresh: 0, speed: 0, lastGot: 0, lastT: 0,
         state: "queued", got: 0, err: "", addedT: Date.now(), downloadId: null, segs: [] }, m);
+      if (!it.id) it.id = "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       items.push(it); await saveItem(it); pump(); broadcast();
       sendResponse({ ok: true, id: it.id }); return;
     }
@@ -395,7 +400,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     else if (c === "resume" && it) resumeItem(it);
     else if (c === "remove" && it) await removeItem(it);
     else if (c === "clear") clearFinished();
-    else if (c === "open" && it && it.downloadId != null) { try { chrome.downloads.open(it.downloadId); } catch (e) {} }
+    else if (c === "open" && it && it.downloadId != null) {
+      try { await chrome.downloads.open(it.downloadId); }
+      catch (e) { sendResponse({ ok: false, error: String(e && e.message || e) }); return; }
+    }
     else if (c === "show" && it && it.downloadId != null) { try { chrome.downloads.show(it.downloadId); } catch (e) {} }
     sendResponse({ ok: true });
   })().catch(e => { try { sendResponse({ ok: false, error: String(e && e.message || e) }); } catch (x) {} });

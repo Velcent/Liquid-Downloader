@@ -3,7 +3,7 @@
   "name": "YT All Formats",
   "version": "2.4",
   "minimum_chrome_version": "120",
-  "permissions": ["downloads", "storage", "alarms", "offscreen", "unlimitedStorage", "activeTab"],
+  "permissions": ["downloads", "downloads.open", "storage", "alarms", "offscreen", "unlimitedStorage", "activeTab"],
   "host_permissions": ["*://*.youtube.com/*", "*://*.googlevideo.com/*"],
   "action": { "default_title": "YT All Formats", "default_popup": "yt-af-popup.html" },
   "background": { "service_worker": "yt-af-bg.js" },
