@@ -97,6 +97,7 @@
   const I_REFRESH = `<svg viewBox="0 0 24 24" fill="none">${grad("ytg-r")}<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" stroke="url(#ytg-r)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 3v5h-5" stroke="url(#ytg-r)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const I_COPY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
   const I_OPEN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>`;
+    const I_FOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
   const I_CLOSE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
   const I_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>`;
   const I_DL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M4 16.5v1A3.5 3.5 0 0 0 7.5 21h9a3.5 3.5 0 0 0 3.5-3.5v-1"/></svg>`;
@@ -404,6 +405,7 @@
     if (window.visualViewport) visualViewport.addEventListener("resize", rs, { passive: true });
     document.addEventListener("fullscreenchange", onFullscreen);
     window.addEventListener("yt-navigate-finish", () => { closeDD(false); lastSig = ""; });
+    initDLBridge();
     new ResizeObserver(() => { if (popOpen) placePop(); }).observe(panel);
   }
 
@@ -789,381 +791,166 @@ void main(){
   function setTheme(name) {
     themeName = name;
     try { localStorage.setItem("yt-af-theme", name); } catch (e) {}
+    chrome.storage.local.get("ytafSettings").then(o => chrome.storage.local.set({ ytafSettings: Object.assign({}, o.ytafSettings, { theme: name }) }));
     applyCssVars(THEMES[name]);
     sprites.clear();
     renderPop();
     toastMsg("Tema " + THEMES[name].name);
   }
 
-  // ---------- download manager ----------
-  let view = "list", popKind = "theme", dlLastT = 0;
+  // ---------- download manager (bridge ke service worker yt-af-bg.js) ----------
+  // Unduhan dijalankan di background ekstensi: tetap lanjut walau tab ditutup.
+  // Panel ini hanya klien: kirim perintah + render snapshot yang disiarkan SW.
+  const TAGDL = "__YTAF_DL__";
+  let view = "list", popKind = "theme", dlLastT = 0, lastStructSig = "";
   let dllist, dlsum, tabb;
-  const DL = { items: [], nextId: 1 };
+  const DL = { items: [] };
   const DLREF = new Map();
   let maxConn = 8, maxPar = 3;
-  try {
-    maxConn = parseInt(localStorage.getItem("yt-af-maxconn"), 10) || 8;
-    maxPar = parseInt(localStorage.getItem("yt-af-maxpar"), 10) || 3;
-  } catch (e) {}
-  maxConn = Math.min(8, Math.max(1, maxConn));
-  maxPar = Math.min(8, Math.max(1, maxPar));
-  const SEG = 4 * 1048576; // 4 MB per segmen
-  const STATE_LBL = { queued: "Antre", downloading: "Mengunduh", paused: "Dijeda", done: "Selesai", error: "Gagal" };
+  const STATE_LBL = { queued: "Antre", downloading: "Mengunduh", paused: "Dijeda", waiting: "Menunggu", saving: "Menyimpan", done: "Selesai", error: "Gagal" };
   const sp = b => !b || b < 1 ? "0 KB/s" : size(b) + "/s";
   const pad2 = n => (n < 10 ? "0" : "") + n;
-  function eta(s) {
-    if (!isFinite(s) || s < 0) return "—";
-    s = Math.round(s);
+  function eta(s) { if (!isFinite(s) || s < 0) return "—"; s = Math.round(s);
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), d = s % 60;
-    return h ? h + ":" + pad2(m) + ":" + pad2(d) : m + ":" + pad2(d);
-  }
-  function setParam(u, name, val) {
-    const re = new RegExp("([?&])" + name + "=[^&]*");
-    const enc = encodeURIComponent(val);
-    return re.test(u) ? u.replace(re, (m, p1) => p1 + name + "=" + enc)
-                      : u + (u.indexOf("?") < 0 ? "?" : "&") + name + "=" + enc;
-  }
-  function stripParam(u, names) {
-    const i = u.indexOf("?");
-    if (i < 0) return u;
-    const qs = u.slice(i + 1).split("&").filter(kv => names.indexOf(kv.split("=")[0]) < 0);
-    return u.slice(0, i) + (qs.length ? "?" + qs.join("&") : "");
-  }
-  const rangeUrl = (u, s, e) => setParam(u, "range", s + "-" + (e === "" || e === Infinity ? "" : e));
-  const mkSeg = (s, e) => ({ s, e, pos: s, chunks: [], done: false, busy: false, fails: 0, err: "" });
-  function planSegs(it, total) {
-    it.segs = [];
-    for (let s = 0; s < total; s += SEG) it.segs.push(mkSeg(s, Math.min(total, s + SEG) - 1));
-  }
+    return h ? h + ":" + pad2(m) + ":" + pad2(d) : m + ":" + pad2(d); }
   const dlById = id => DL.items.find(x => String(x.id) === String(id));
-  const activeCount = () => DL.items.filter(x => x.state === "downloading").length;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  function sendCmd(cmd, extra) { return chrome.runtime.sendMessage(Object.assign({ [TAGDL]: "cmd", cmd }, extra || {})).catch(() => null); }
 
   function setView(v) {
     if (view === v) return;
-    view = v;
-    closeDD(false);
-    panel.dataset.view = v;
-    root.querySelectorAll(".ytaf-tab").forEach(t => {
-      const on = t.dataset.view === v;
-      t.classList.toggle("on", on);
-      t.setAttribute("aria-selected", on ? "true" : "false");
-    });
-    if (v === "dl") { renderDL(); tickDL(performance.now() / 1000); }
+    view = v; closeDD(false); panel.dataset.view = v;
+    root.querySelectorAll(".ytaf-tab").forEach(t => { const on = t.dataset.view === v;
+      t.classList.toggle("on", on); t.setAttribute("aria-selected", on ? "true" : "false"); });
+    if (v === "dl") renderDL();
   }
   function pulseBadge() { if (!tabb) return; tabb.classList.remove("pulse"); void tabb.offsetWidth; tabb.classList.add("pulse"); }
-  function flashRow(id) {
-    const el = dllist && dllist.querySelector('.ytaf-dlrow[data-id="' + id + '"]');
-    if (el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
-  }
-  function updateBadge() {
-    if (!tabb) return;
-    const n = DL.items.filter(x => x.state === "downloading" || x.state === "queued" || x.state === "paused").length;
-    tabb.textContent = n;
-    tabb.hidden = n === 0;
-  }
-  function dlMeta(it) {
-    const f = it.f;
-    const qy = f.kind === "audio" ? br(f.averageBitrate || f.bitrate) : (f.height ? f.height + "p" + (f.fps > 30 ? f.fps : "") : (f.quality || "?"));
-    const parts = [qy, codecText(f), "#" + f.itag, it.client || "?"];
-    if (it.state === "downloading" && it.loops > 0) parts.push(it.loops + "× sambungan");
-    return parts.join(" · ");
-  }
+  function flashRow(id) { const el = dllist && dllist.querySelector('.ytaf-dlrow[data-id="' + id + '"]');
+    if (el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } }
+  function updateBadge() { if (!tabb) return;
+    const n = DL.items.filter(x => x.state === "downloading" || x.state === "queued" || x.state === "paused" || x.state === "waiting" || x.state === "saving").length;
+    tabb.textContent = n; tabb.hidden = n === 0; }
+  function dlMeta(it) { return [it.client || "?", "#" + it.itag, it.segCount ? it.segDone + "/" + it.segCount + " bagian" : ""].filter(Boolean).join(" · "); }
   function dlStat(it) {
-    if (it.state === "downloading") {
-      const t = it.total ? " / " + size(it.total) : "";
+    if (it.state === "downloading") { const t = it.total ? " / " + size(it.total) : "";
       const e = it.total && it.speed > 1024 ? " · " + eta((it.total - it.got) / it.speed) : "";
-      return size(it.got) + t + " · " + sp(it.speed) + e;
-    }
+      return size(it.got) + t + " · " + sp(it.speed) + e; }
     if (it.state === "queued") return "Menunggu giliran…";
+    if (it.state === "waiting") return it.err || "Menunggu link baru…";
     if (it.state === "paused") return size(it.got) + (it.total ? " / " + size(it.total) : "") + " · dijeda";
+    if (it.state === "saving") return "Menyimpan ke folder unduhan…";
     if (it.state === "done") return size(it.total || it.got) + " · tersimpan di folder unduhan";
     return it.err || "Gagal mengunduh";
   }
   function dlBtns(it) {
     const b = (act, icon, title, danger) => `<button class="ytaf-ib${danger ? " ytaf-danger" : ""}" data-act="${act}" data-id="${it.id}" title="${title}">${icon}</button>`;
-    if (it.state === "done") return b("dlremove", I_TRASH, "Hapus dari daftar");
-    const first = it.state === "downloading" || it.state === "queued"
-      ? b("dlpause", I_PAUSE, "Jeda")
-      : b("dlstart", I_PLAY, it.state === "error" ? "Coba lagi" : "Lanjut");
+    if (it.state === "done") return b("dlopen", I_OPEN, "Buka file") + b("dlshow", I_FOLDER, "Tampilkan di folder") + b("dlremove", I_TRASH, "Hapus dari daftar");
+    const first = (it.state === "downloading" || it.state === "queued" || it.state === "saving")
+      ? b("dlpause", I_PAUSE, "Jeda") : b("dlstart", I_PLAY, it.state === "error" ? "Coba lagi" : "Lanjut");
     return first + b("dlcancel", I_CLOSE, "Batalkan", true);
   }
   function dlRowHtml(it, anim) {
-    const pct = it.total ? Math.min(100, it.got / it.total * 100) : 0;
+    const pct = it.total ? Math.min(100, it.got / it.total * 100) : (it.segCount ? it.segDone / it.segCount * 100 : 0);
+    const indet = it.state === "downloading" && !it.total;
     return `<div class="ytaf-dlrow${anim ? " ytaf-anim" : ""}" data-id="${it.id}" data-state="${it.state}">` +
       `<div class="ytaf-dltop"><div class="ytaf-dlinfo"><div class="ytaf-dlname" title="${esc(it.name)}">${esc(it.name)}</div>` +
       `<div class="ytaf-dlmeta">${esc(dlMeta(it))}</div></div><div class="ytaf-act">${dlBtns(it)}</div></div>` +
-      `<div class="ytaf-dltrack"><div class="ytaf-dlfill${it.state === "downloading" && !it.total ? " indet" : ""}" style="width:${pct}%"></div></div>` +
-      `<div class="ytaf-dlstats"><span class="ytaf-dlpct">${it.total ? Math.floor(pct) + "%" : "—"}</span>` +
-      `<span class="ytaf-dlstat">${esc(dlStat(it))}</span><span class="ytaf-dlstate">${STATE_LBL[it.state]}</span></div></div>`;
+      `<div class="ytaf-dltrack"><div class="ytaf-dlfill${indet ? " indet" : ""}" style="width:${pct}%"></div></div>` +
+      `<div class="ytaf-dlstats"><span class="ytaf-dlpct">${it.total || it.segCount ? Math.floor(pct) + "%" : "—"}</span>` +
+      `<span class="ytaf-dlstat">${esc(dlStat(it))}</span><span class="ytaf-dlstate">${STATE_LBL[it.state] || it.state}</span></div></div>`;
   }
   function renderDL(animId) {
     if (!dllist) return;
-    updateBadge();
-    DLREF.clear();
+    updateBadge(); DLREF.clear();
     if (!DL.items.length) {
-      dllist.innerHTML = `<div class="ytaf-dlempty">${I_DL}<div>Belum ada unduhan</div><p>Klik ikon unduh pada daftar format untuk mulai.</p></div>`;
+      dllist.innerHTML = `<div class="ytaf-dlempty">${I_DL}<div>Belum ada unduhan</div><p>Klik ikon unduh pada daftar format untuk mulai. Unduhan tetap lanjut walau tab ditutup.</p></div>`;
     } else {
       dllist.innerHTML = DL.items.map(it => dlRowHtml(it, !RM && it.id === animId)).join("");
       for (const it of DL.items) {
         const el = dllist.querySelector('.ytaf-dlrow[data-id="' + it.id + '"]');
-        if (el) DLREF.set(it.id, {
-          el, fill: el.querySelector(".ytaf-dlfill"), pct: el.querySelector(".ytaf-dlpct"),
-          stat: el.querySelector(".ytaf-dlstat"), meta: el.querySelector(".ytaf-dlmeta")
-        });
+        if (el) DLREF.set(it.id, { el, fill: el.querySelector(".ytaf-dlfill"), pct: el.querySelector(".ytaf-dlpct"),
+          stat: el.querySelector(".ytaf-dlstat"), meta: el.querySelector(".ytaf-dlmeta") });
       }
     }
     tickDL(performance.now() / 1000, true);
   }
   function tickDL(t, force) {
-    let act = 0, que = 0, done = 0, agg = 0;
-    for (const it of DL.items) {
-      if (it.state === "downloading") {
-        act++;
-        const dt = t - (it.lastT || t);
-        if (dt >= 0.3) {
-          const inst = Math.max(0, (it.got - it.lastGot) / dt);
-          it.speed = it.speed ? it.speed * .6 + inst * .4 : inst;
-          it.lastT = t; it.lastGot = it.got;
-        }
-        agg += it.speed || 0;
-      } else if (it.state === "queued") que++;
-      else if (it.state === "done") done++;
-    }
-    if (dlsum) dlsum.textContent = DL.items.length
-      ? act + " aktif · " + que + " antre · " + done + " selesai" + (agg > 0 ? " · " + sp(agg) : "")
-      : "Tidak ada unduhan";
+    if (dlsum) { const act = DL.items.filter(x => x.state === "downloading").length,
+      que = DL.items.filter(x => x.state === "queued" || x.state === "waiting").length,
+      done = DL.items.filter(x => x.state === "done").length,
+      agg = DL.items.reduce((a, x) => a + (x.state === "downloading" ? x.speed || 0 : 0), 0);
+      dlsum.textContent = DL.items.length ? act + " aktif · " + que + " antre · " + done + " selesai" + (agg > 0 ? " · " + sp(agg) : "") : "Tidak ada unduhan"; }
     if (!force && (!isOpen || view !== "dl" || !panel || panel.style.visibility !== "visible")) return;
     for (const it of DL.items) {
-      const r = DLREF.get(it.id);
-      if (!r) continue;
-      const pct = it.total ? Math.min(100, it.got / it.total * 100) : 0;
+      const r = DLREF.get(it.id); if (!r) continue;
+      const pct = it.total ? Math.min(100, it.got / it.total * 100) : (it.segCount ? it.segDone / it.segCount * 100 : 0);
       r.fill.style.width = pct + "%";
       r.fill.classList.toggle("indet", it.state === "downloading" && !it.total);
-      r.pct.textContent = it.total ? Math.floor(pct) + "%" : "—";
-      r.stat.textContent = dlStat(it);
-      r.meta.textContent = dlMeta(it);
+      r.pct.textContent = it.total || it.segCount ? Math.floor(pct) + "%" : "—";
+      r.stat.textContent = dlStat(it); r.meta.textContent = dlMeta(it);
     }
+  }
+  function applySnapshot(list, settings) {
+    if (settings) { maxConn = settings.maxConn; maxPar = settings.maxPar; if (popOpen && popKind === "settings") renderPop(); }
+    DL.items = list || [];
+    const sig = DL.items.map(x => x.id + ":" + x.state).join("|");
+    if (sig !== lastStructSig) { lastStructSig = sig; renderDL(); }
+    else tickDL(performance.now() / 1000, true);
+    updateBadge();
   }
 
-  function pump() {
-    for (const it of DL.items) {
-      if (activeCount() >= maxPar) break;
-      if (it.state === "queued") startItem(it);
-    }
-  }
-  function startItem(it) {
-    it.state = "downloading";
-    it.err = "";
-    it.gen++;
-    it.ctrls = new Set();
-    it.lastT = performance.now() / 1000; it.lastGot = it.got; it.speed = 0;
-    renderDL();
-    const gen = it.gen;
-    (async () => {
-      try {
-        if (Date.now() - it.urlT > 600000) await refreshUrl(it);
-        if (it.state !== "downloading" || gen !== it.gen) return;
-        if (!it.segs) {
-          let ok = false;
-          for (let att = 0; att < 2 && !ok; att++) {
-            try { await initItem(it, gen); ok = true; }
-            catch (e) {
-              if (it.state !== "downloading" || gen !== it.gen) return;
-              if (att === 0) { await refreshUrl(it); continue; }
-              throw e;
-            }
-          }
-        }
-        if (it.state !== "downloading" || gen !== it.gen) return;
-        launchWorkers(it);
-      } catch (e) {
-        if (it.state === "downloading" && gen === it.gen) failItem(it, String(e && e.message || e));
-      }
-    })();
-  }
-  async function initItem(it, gen) {
-    const ctrl = new AbortController(); it.ctrls.add(ctrl);
-    try {
-      const total0 = it.f.clen || null;
-      const end = (total0 ? Math.min(SEG, total0) : SEG) - 1;
-      const res = await fetch(rangeUrl(it.url, 0, end), {
-        headers: { Range: "bytes=0-" + end }, credentials: "omit", signal: ctrl.signal
-      });
-      if (it.state !== "downloading" || gen !== it.gen) { try { res.body.cancel(); } catch (e) {} return; }
-      if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
-      const cr = res.headers.get("content-range");
-      let total = cr && cr.indexOf("/") >= 0 ? parseInt(cr.split("/")[1], 10) || null : null;
-      total = total || total0;
-      const cl = parseInt(res.headers.get("content-length"), 10) || null;
-      const partial = res.status === 206 || (cl && cl === end + 1 && total && cl < total);
-      if (partial && total) {
-        it.total = total;
-        planSegs(it, total);
-        await streamSeg(it, it.segs[0], res, gen);
-      } else if (partial) {
-        try { res.body.cancel(); } catch (e) {}
-        it.single = true; it.total = null;
-        it.segs = [mkSeg(0, Infinity)];
-      } else {
-        it.single = true;
-        it.total = total0 || cl;
-        it.segs = [mkSeg(0, it.total ? it.total - 1 : Infinity)];
-        await streamSeg(it, it.segs[0], res, gen);
-      }
-    } finally { it.ctrls.delete(ctrl); }
-  }
-  async function streamSeg(it, seg, res, gen) {
-    const rd = res.body.getReader();
-    for (;;) {
-      const r = await rd.read();
-      if (it.state !== "downloading" || gen !== it.gen) { try { rd.cancel(); } catch (e) {} return; }
-      if (r.done) break;
-      seg.chunks.push(r.value);
-      seg.pos += r.value.byteLength;
-      it.got += r.value.byteLength;
-    }
-    if (seg.e === Infinity) { seg.done = true; if (!it.total) it.total = seg.pos; }
-    else if (seg.pos > seg.e) seg.done = true;
-  }
-  async function fetchSeg(it, seg, gen) {
-    while (it.state === "downloading" && gen === it.gen && !seg.done) {
-      const ctrl = new AbortController(); it.ctrls.add(ctrl);
-      try {
-        const open = seg.e === Infinity;
-        const plain = it.single && open && seg.pos === 0;
-        const url = plain ? stripParam(it.url, ["range"]) : rangeUrl(it.url, seg.pos, open ? "" : seg.e);
-        const headers = plain ? {} : { Range: "bytes=" + seg.pos + "-" + (open ? "" : seg.e) };
-        const res = await fetch(url, { headers, credentials: "omit", signal: ctrl.signal });
-        if (it.state !== "downloading" || gen !== it.gen) { try { res.body.cancel(); } catch (e) {} return; }
-        if (res.status === 403 || res.status === 410) { await refreshUrl(it); throw new Error("HTTP " + res.status); }
-        if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
-        if (res.status === 200 && !it.single) throw new Error("Range diabaikan server");
-        if (res.status === 200 && it.single && seg.pos > 0) { it.got -= seg.pos; seg.pos = 0; seg.chunks.length = 0; }
-        await streamSeg(it, seg, res, gen);
-        if (seg.done || it.state !== "downloading" || gen !== it.gen) return;
-        seg.fails++; seg.err = "Stream terputus";
-        if (seg.fails >= 3) return;
-        await sleep(300 * seg.fails);
-      } catch (e) {
-        if (it.state !== "downloading" || gen !== it.gen) return;
-        seg.fails++; seg.err = String(e && e.message || e);
-        if (seg.fails >= 3) return;
-        await sleep(400 * Math.pow(2, seg.fails - 1));
-      } finally { it.ctrls.delete(ctrl); }
-    }
-  }
-  function launchWorkers(it) {
-    if (it.state !== "downloading" || !it.segs) return;
-    if (it.segs.every(s => s.done)) return finishItem(it);
-    const target = Math.min(maxConn, it.segs.filter(s => !s.done).length);
-    while (it.loops < target) workerLoop(it, it.gen);
-  }
-  async function workerLoop(it, gen) {
-    it.loops++;
-    try {
-      while (it.state === "downloading" && gen === it.gen) {
-        const remaining = it.segs.filter(s => !s.done);
-        if (!remaining.length) break;
-        if (it.loops > Math.min(maxConn, remaining.length)) break;
-        const seg = remaining.find(s => !s.busy);
-        if (!seg) break;
-        seg.busy = true;
-        try { await fetchSeg(it, seg, gen); }
-        finally { seg.busy = false; }
-        if (it.state !== "downloading" || gen !== it.gen) break;
-        if (!seg.done && seg.fails >= 3) { failItem(it, seg.err || "Gagal mengunduh"); break; }
-      }
-    } finally {
-      it.loops--;
-      if (it.state === "downloading") {
-        if (gen !== it.gen) launchWorkers(it);
-        else if (it.segs && it.segs.every(s => s.done)) finishItem(it);
-        else if (it.loops === 0) launchWorkers(it);
-      }
-    }
-  }
-  async function refreshUrl(it) {
-    const now = Date.now();
-    if (it.lastRefresh && now - it.lastRefresh < 15000) return;
-    it.lastRefresh = now;
-    if (!data || data.videoId !== it.vid) return;
-    try { const u = await freshUrl(it.f); if (u) { it.url = u; it.urlT = now; } } catch (e) {}
-  }
-  function finishItem(it) {
-    if (it.state !== "downloading") return;
-    const chunks = [];
-    for (const s of it.segs) for (const c of s.chunks) chunks.push(c);
-    const mime = (it.f.kind === "audio" ? "audio/" : "video/") + (it.f.container || "mp4");
-    const blob = new Blob(chunks, { type: mime });
-    it.segs = null;
-    if (!it.total) it.total = it.got;
-    it.speed = 0;
-    it.state = "done";
-    it.blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = it.blobUrl; a.download = it.name; a.style.display = "none";
-    root.appendChild(a); a.click(); a.remove();
-    setTimeout(() => { if (it.blobUrl) { URL.revokeObjectURL(it.blobUrl); it.blobUrl = null; } }, 120000);
-    renderDL(); pump(); pulseBadge();
-    toastMsg("Selesai ✔ " + it.name.slice(0, 48) + (it.name.length > 48 ? "…" : ""));
-    if (!RM && tabb) { const r = tabb.getBoundingClientRect(); if (r.width) burst(r.left + r.width / 2, r.top + r.height / 2); }
-  }
-  function failItem(it, msg) {
-    if (it.state !== "downloading") return;
-    it.state = "error"; it.err = msg; it.speed = 0; it.gen++;
-    for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
-    it.ctrls.clear();
-    if (it.segs) it.segs.forEach(s => { s.busy = false; });
-    renderDL(); pump();
-    toastMsg("Unduhan gagal: " + msg, true);
-  }
-  function pauseItem(it) {
-    if (it.state !== "downloading" && it.state !== "queued") return;
-    it.state = "paused"; it.speed = 0; it.gen++;
-    for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
-    it.ctrls.clear();
-    if (it.segs) it.segs.forEach(s => { s.busy = false; });
-    renderDL(); pump();
-  }
-  function resumeItem(it) {
-    if (it.state !== "paused" && it.state !== "error") return;
-    if (it.segs) it.segs.forEach(s => { s.fails = 0; s.err = ""; });
-    it.state = "queued";
-    renderDL(); pump();
-  }
-  function removeItem(it) {
-    if (it.removing) return;
-    it.removing = true;
-    it.gen++;
-    for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
-    it.ctrls.clear();
-    if (it.blobUrl && it.state !== "done") { URL.revokeObjectURL(it.blobUrl); it.blobUrl = null; }
-    const r = DLREF.get(it.id);
-    const drop = () => {
-      const i = DL.items.indexOf(it);
-      if (i >= 0) DL.items.splice(i, 1);
-      renderDL(); pump();
-    };
-    if (r && !RM) { r.el.classList.add("out"); setTimeout(drop, 240); } else drop();
-  }
+  function pauseItem(it) { sendCmd("pause", { id: it.id }); }
+  function resumeItem(it) { sendCmd("resume", { id: it.id }); }
+  function removeItem(it) { sendCmd("remove", { id: it.id }); }
   function clearFinished() {
-    const targets = DL.items.filter(x => x.state === "done" || x.state === "error");
-    if (!targets.length) return toastMsg("Tidak ada unduhan selesai/gagal");
-    targets.forEach(removeItem);
+    if (!DL.items.some(x => x.state === "done" || x.state === "error")) return toastMsg("Tidak ada unduhan selesai/gagal");
+    sendCmd("clear");
   }
-  function setMaxConn(n) {
-    maxConn = Math.min(8, Math.max(1, n));
-    try { localStorage.setItem("yt-af-maxconn", String(maxConn)); } catch (e) {}
-    renderPop();
-    DL.items.forEach(it => { if (it.state === "downloading" && it.segs) launchWorkers(it); });
-    toastMsg("Koneksi per item: " + maxConn);
+  function setMaxConn(n) { maxConn = Math.min(8, Math.max(1, n));
+    chrome.storage.local.get("ytafSettings").then(o => chrome.storage.local.set({ ytafSettings: Object.assign({}, o.ytafSettings, { maxConn }) }));
+    renderPop(); toastMsg("Koneksi per item: " + maxConn); }
+  function setMaxPar(n) { maxPar = Math.min(8, Math.max(1, n));
+    chrome.storage.local.get("ytafSettings").then(o => chrome.storage.local.set({ ytafSettings: Object.assign({}, o.ytafSettings, { maxPar }) }));
+    renderPop(); toastMsg("Unduhan paralel: " + maxPar); }
+
+  function resolveForSW(m) {
+    const reqId = "r" + Math.random().toString(36).slice(2);
+    let done = false;
+    const finish = url => { if (done) return; done = true; window.removeEventListener("message", onMsg);
+      chrome.runtime.sendMessage({ [TAGDL]: "cmd", cmd: "url", id: m.id, url: url || null }).catch(() => {}); };
+    const onMsg = ev => {
+      if (ev.origin !== location.origin || !ev.data || ev.data[TAG] !== 1 || ev.data.type !== "resolvedVid") return;
+      let p = null; try { p = JSON.parse(ev.data.data); } catch (e) {}
+      if (p && p.reqId === reqId) finish(p.url);
+    };
+    window.addEventListener("message", onMsg);
+    window.postMessage({ [TAG]: 1, type: "resolveVid", vid: m.vid, itag: m.itag, track: m.track, client: m.client, reqId }, location.origin);
+    setTimeout(() => finish(null), 11000);
   }
-  function setMaxPar(n) {
-    maxPar = Math.min(8, Math.max(1, n));
-    try { localStorage.setItem("yt-af-maxpar", String(maxPar)); } catch (e) {}
-    renderPop(); pump();
-    toastMsg("Unduhan paralel: " + maxPar);
+  chrome.runtime.onMessage.addListener(m => {
+    if (!m) return;
+    if (m[TAGDL] === "state") applySnapshot(m.items, m.settings);
+    else if (m[TAGDL] === "need-url") resolveForSW(m);
+  });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local" || !ch.ytafSettings) return;
+    const s = ch.ytafSettings.newValue || {};
+    if (s.maxConn) maxConn = s.maxConn;
+    if (s.maxPar) maxPar = s.maxPar;
+    if (s.theme && THEMES[s.theme] && s.theme !== themeName) { themeName = s.theme; applyCssVars(THEMES[themeName]); sprites.clear(); renderPop(); }
+    if (popOpen && popKind === "settings") renderPop();
+  });
+  function initDLBridge() {
+    sendCmd("list").then(r => { if (r) applySnapshot(r.items, r.settings); });
+    chrome.storage.local.get("ytafSettings").then(o => {
+      const s = o.ytafSettings || {};
+      if (s.theme && THEMES[s.theme] && s.theme !== themeName) { themeName = s.theme; applyCssVars(THEMES[themeName]); sprites.clear(); renderPop(); }
+      if (s.maxConn) maxConn = s.maxConn;
+      if (s.maxPar) maxPar = s.maxPar;
+      if (!s.maxConn && !s.maxPar) {
+        let lc = 8, lp = 3; try { lc = parseInt(localStorage.getItem("yt-af-maxconn"), 10) || 8; lp = parseInt(localStorage.getItem("yt-af-maxpar"), 10) || 3; } catch (e) {}
+        chrome.storage.local.set({ ytafSettings: Object.assign({}, s, { maxConn: lc, maxPar: lp, theme: themeName }) });
+      }
+    });
   }
 
   // ---------- aksi ----------
@@ -1185,11 +972,13 @@ void main(){
     if (act === "size") return cycleSize();
     if (act === "refresh") { post("refresh"); b.classList.add("spin"); setTimeout(() => b.classList.remove("spin"), 650); toastMsg("Refresh…"); return; }
     if (act === "dlclear") return clearFinished();
-    if (act === "dlpause" || act === "dlstart" || act === "dlcancel" || act === "dlremove") {
+    if (act === "dlpause" || act === "dlstart" || act === "dlcancel" || act === "dlremove" || act === "dlopen" || act === "dlshow") {
       const it = dlById(b.dataset.id);
       if (!it) return;
       if (act === "dlpause") pauseItem(it);
       else if (act === "dlstart") resumeItem(it);
+      else if (act === "dlopen") sendCmd("open", { id: it.id });
+      else if (act === "dlshow") sendCmd("show", { id: it.id });
       else removeItem(it);
       return;
     }
@@ -1199,25 +988,21 @@ void main(){
       if (data.isLive) return toastMsg("Live stream tidak bisa diunduh", true);
       const key = "dl:" + fkey(f);
       if (inflight.has(key)) return;
-      const dup = DL.items.find(x => x.key === fkey(f) && x.state !== "done" && x.state !== "error" && !x.removing);
+      const dup = DL.items.find(x => x.key === fkey(f) && x.state !== "done" && x.state !== "error");
       if (dup) { setView("dl"); flashRow(dup.id); toastMsg("Sudah ada di daftar unduhan"); return; }
       inflight.add(key); b.classList.add("ytaf-busy"); pendStart();
       try {
         const u = await freshUrl(f);
         if (!u) return pendEnd("URL tidak tersedia 🔒", true);
         const wasEmpty = !DL.items.length;
-        const it = {
-          id: DL.nextId++, key: fkey(f), f: JSON.parse(JSON.stringify(f)), vid: data.videoId,
+        await sendCmd("add", { item: {
+          key: fkey(f), vid: data.videoId, itag: f.itag, trackId: f.trackId || "",
           client: (variantOf(f) || {}).client || "?", name: fileName(f),
-          url: u, urlT: Date.now(), lastRefresh: 0, total: f.clen || null, got: 0, speed: 0,
-          state: "queued", segs: null, single: false, loops: 0, gen: 0, ctrls: new Set(),
-          err: "", removing: false, blobUrl: null, lastT: 0, lastGot: 0
-        };
-        DL.items.push(it);
+          mime: (f.kind === "audio" ? "audio/" : "video/") + (f.container || "mp4"),
+          url: u, urlT: Date.now(), clen: f.clen || null, total: f.clen || null
+        }});
         if (wasEmpty) setView("dl");
-        renderDL(it.id); pulseBadge();
-        pump();
-        pendEnd("Ditambahkan ke unduhan ✔");
+        pulseBadge(); pendEnd("Ditambahkan ke unduhan ✔");
       } catch (e) { pendEnd("Gagal menyiapkan unduhan", true); }
       finally { inflight.delete(key); b.classList.remove("ytaf-busy"); }
       return;
@@ -1357,6 +1142,24 @@ void main(){
     if (ev.origin !== location.origin || !ev.data || ev.data[TAG] !== 1) return;
     const d = ev.data;
     if (d.type === "data") { try { data = d.data ? JSON.parse(d.data) : null; } catch (e) { data = null; } render(); }
+    else if (d.type === "resolveVid") {
+      const reqId = d.reqId, vid = d.vid, itag = d.itag, track = d.track || "";
+      (async () => {
+        try {
+          const tries = d.client === "player" ? ["visionos", "tv_samsung", "tv_downgraded", "web"] : [d.client, "web"];
+          let url = null;
+          for (const c of tries) {
+            if (c !== "web" && !CLIENTS[c]) continue;
+            let raw = null;
+            const cached = prCache.get(vid + "|" + c);
+            if (cached && Date.now() - cached.t < 120000) raw = findRaw(cached.pr, itag, track);
+            if (!raw) { try { const pr = await fetchPlayer(vid, c); raw = findRaw(pr, itag, track); } catch (e) {} }
+            if (raw) { const r = await resolveUrl(raw); if (r.url) { url = r.url; break; } }
+          }
+          post("resolvedVid", { reqId, url });
+        } catch (e) { post("resolvedVid", { reqId, url: null }); }
+      })();
+    }
     else if (d.type === "resolved") {
       const key = "resolve:" + (d.itag || "") + ":" + (d.track || "") + ":" + (d.client || "");
       const w = waiters.get(key); if (w) { waiters.delete(key); w(d); }

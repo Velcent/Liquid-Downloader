@@ -1,9 +1,387 @@
-// yt-af-bg.js — klik ikon toolbar → toggle panel di tab YouTube aktif.
-chrome.action.onClicked.addListener(async (tab) => {
-  const isYT = tab.url && /^https:\/\/([a-z0-9-]+\.)*youtube\.com\//i.test(tab.url);
-  if (isYT) {
-    try { await chrome.tabs.sendMessage(tab.id, { __YTAF_CMD__: "toggle" }); return; }
-    catch (e) { /* content script belum siap (tab lama, habis reload ekstensi) */ }
-  }
-  chrome.tabs.create({ url: "https://www.youtube.com/" });
+// yt-af-bg.js — YT All Formats v2.4
+// Mesin unduh di service worker: multi-koneksi per item, resume tahan-restart,
+// retry/backoff, deteksi stall, refresh URL googlevideo lewat tab YouTube,
+// simpan file lewat offscreen + chrome.downloads.
+// Konsep diadaptasi dari mdm-engine (misterdownloadmanager): probe -> planner ->
+// N worker -> state segmen tersimpan -> resume dengan validator -> refresh address.
+
+const TAG = "__YTAF_DL__";
+const SEG = 4 * 1048576;          // 4 MB per segmen (chunk kerja)
+const MAXFAIL = 6;                // gagal per segmen sebelum item error
+const BACKOFF = 500;              // ms dasar backoff
+const STALL_MS = 20000;           // tak ada byte 20 dtk -> abort & ulang
+const BROADCAST_MS = 400;
+
+let maxConn = 8, maxPar = 3;
+const items = [];
+const pendingUrl = new Map();
+let hydrated = false, hydrating = null;
+let bcTimer = 0, speedTimer = 0, keepTimer = 0;
+
+// ---------- util ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function setParam(u, n, v) { const re = new RegExp("([?&])" + n + "=[^&]*"); const e = encodeURIComponent(v);
+  return re.test(u) ? u.replace(re, (m, p) => p + n + "=" + e) : u + (u.indexOf("?") < 0 ? "?" : "&") + n + "=" + e; }
+function stripParam(u, names) { const i = u.indexOf("?"); if (i < 0) return u;
+  const q = u.slice(i + 1).split("&").filter(kv => names.indexOf(kv.split("=")[0]) < 0);
+  return u.slice(0, i) + (q.length ? "?" + q.join("&") : ""); }
+const rangeUrl = (u, s, e) => setParam(u, "range", s + "-" + e);
+function concat(chunks, n) { const out = new Uint8Array(n); let o = 0; for (const c of chunks) { out.set(c, o); o += c.byteLength; } return out.buffer; }
+const calcGot = it => it.segs.reduce((a, s) => a + (s.done ? (s.e < 0 ? (it.total || 0) : s.e - s.s + 1) : 0), 0);
+
+// ---------- IndexedDB (byte segmen + metadata item; origin ekstensi) ----------
+let dbp = null;
+function db() { if (dbp) return dbp;
+  dbp = new Promise((res, rej) => { const r = indexedDB.open("ytaf-dl", 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  return dbp; }
+async function kvGet(k) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("kv", "readonly").objectStore("kv").get(k); t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error); }); }
+async function kvPut(k, v) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("kv", "readwrite").objectStore("kv").put(v, k); t.onsuccess = () => res(); t.onerror = () => rej(t.error); }); }
+async function kvDel(k) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("kv", "readwrite").objectStore("kv").delete(k); t.onsuccess = () => res(); t.onerror = () => rej(t.error); }); }
+async function kvKeys() { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("kv", "readonly").objectStore("kv").getAllKeys(); t.onsuccess = () => res(t.result || []); t.onerror = () => rej(t.error); }); }
+
+function plain(it) { return { id: it.id, key: it.key, name: it.name, mime: it.mime, vid: it.vid, itag: it.itag,
+  trackId: it.trackId, client: it.client, url: it.url, urlT: it.urlT, total: it.total, clen: it.clen,
+  validator: it.validator, single: it.single, segs: it.segs.map(s => ({ s: s.s, e: s.e, done: s.done })),
+  state: it.state, got: it.got, err: it.err, addedT: it.addedT, downloadId: it.downloadId || null }; }
+async function saveItem(it) { await kvPut("item:" + it.id, plain(it)); }
+async function delItemData(it) { await kvDel("item:" + it.id); for (let i = 0; i < it.segs.length; i++) await kvDel("chunk:" + it.id + ":" + i); }
+
+// ---------- settings (chrome.storage.local, tersinkron dengan panel & popup) ----------
+async function loadSettings() {
+  const o = await chrome.storage.local.get("ytafSettings");
+  const s = o.ytafSettings || {};
+  maxConn = clamp(s.maxConn || 8, 1, 8);
+  maxPar = clamp(s.maxPar || 3, 1, 8);
+}
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== "local" || !ch.ytafSettings) return;
+  const s = ch.ytafSettings.newValue || {};
+  const nc = clamp(s.maxConn || 8, 1, 8), np = clamp(s.maxPar || 3, 1, 8);
+  const raised = nc > maxConn;
+  maxConn = nc; maxPar = np;
+  if (raised) for (const it of items) if (it.state === "downloading") spawnWorkers(it);
+  pump(); broadcast();
 });
+
+// ---------- hydrate / restart-safe ----------
+async function hydrate() {
+  if (hydrated) return;
+  if (hydrating) return hydrating;
+  hydrating = (async () => {
+    await loadSettings();
+    const keys = await kvKeys();
+    for (const k of keys) {
+      if (typeof k !== "string" || k.indexOf("item:") !== 0) continue;
+      const p = await kvGet(k);
+      if (!p) continue;
+      const it = Object.assign({ workers: 0, busy: new Set(), ctrls: new Set(), lastRefresh: 0, speed: 0, lastGot: 0, lastT: 0 }, p);
+      it.segs = (p.segs || []).map(s => ({ s: s.s, e: s.e, done: !!s.done, fails: 0, err: "" }));
+      it.got = calcGot(it);
+      if (it.state === "downloading" || it.state === "saving") it.state = "downloading";
+      items.push(it);
+    }
+    hydrated = true;
+    pump();
+    for (const it of items) if (it.state === "downloading") startItem(it);
+    broadcast();
+  })();
+  return hydrating;
+}
+
+// ---------- probe & planner ----------
+function plan(it) { it.segs = []; for (let s = 0; s < it.total; s += SEG) it.segs.push({ s, e: Math.min(it.total, s + SEG) - 1, done: false, fails: 0, err: "" }); }
+async function probe(it) {
+  const ctrl = new AbortController(); it.ctrls.add(ctrl);
+  try {
+    const res = await fetch(rangeUrl(it.url, 0, 0), { headers: { Range: "bytes=0-0" }, credentials: "omit", signal: ctrl.signal });
+    if (res.status === 403 || res.status === 410) { await tryRefresh(it); throw new Error("HTTP " + res.status); }
+    if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
+    const cr = res.headers.get("content-range");
+    const total = cr && cr.indexOf("/") >= 0 ? parseInt(cr.split("/")[1], 10) || null : null;
+    const cl = parseInt(res.headers.get("content-length"), 10) || null;
+    it.validator = res.headers.get("etag") || res.headers.get("last-modified") || null;
+    try { if (res.body) res.body.cancel(); } catch (e) {}
+    if (res.status === 206 && total) { it.total = total; it.single = false; plan(it); }
+    else { it.single = true; it.total = total || cl || it.clen || null; it.segs = [{ s: 0, e: -1, done: false, fails: 0, err: "" }]; }
+    await saveItem(it);
+  } finally { it.ctrls.delete(ctrl); }
+}
+
+// ---------- worker pool ----------
+function nextPending(it) { for (let i = 0; i < it.segs.length; i++) if (!it.segs[i].done && !it.busy.has(i)) return i; return -1; }
+function spawnWorkers(it) {
+  if (it.state !== "downloading" || !it.segs || !it.segs.length) return;
+  if (it.segs.every(s => s.done)) { finishItem(it); return; }
+  const target = Math.min(maxConn, it.segs.filter(s => !s.done).length);
+  while (it.workers < target) worker(it);
+}
+async function worker(it) {
+  it.workers++;
+  try {
+    while (it.state === "downloading") {
+      const i = nextPending(it);
+      if (i < 0) break;
+      it.busy.add(i);
+      let r;
+      try { r = await fetchSeg(it, i); } finally { it.busy.delete(i); }
+      if (it.state !== "downloading") break;
+      const seg = it.segs[i];
+      if (r === "done") { if (it.workers > maxConn) break; continue; }
+      if (r === "changed") { await restartItem(it); break; }
+      if (r === "fatal") { failItem(it, seg.err || "Gagal mengunduh"); break; }
+      if (r === "wait") { waitItem(it, seg.err || "Link kedaluwarsa"); break; }
+      seg.fails++;
+      if (seg.fails >= MAXFAIL) { failItem(it, seg.err || "Gagal mengunduh"); break; }
+      await sleep(BACKOFF * Math.pow(2, Math.min(seg.fails - 1, 5)));
+      if (it.workers > maxConn) break;
+    }
+  } finally {
+    it.workers--;
+    if (it.state === "downloading" && it.segs) {
+      if (it.segs.every(s => s.done)) finishItem(it);
+      else if (it.workers === 0) spawnWorkers(it);
+    }
+  }
+}
+async function fetchSeg(it, i) {
+  const seg = it.segs[i];
+  const open = seg.e < 0;
+  const url = open ? stripParam(it.url, ["range"]) : rangeUrl(it.url, seg.s, seg.e);
+  const headers = open ? {} : { Range: "bytes=" + seg.s + "-" + seg.e };
+  if (it.validator && !open) headers["If-Range"] = it.validator;
+  const ctrl = new AbortController(); it.ctrls.add(ctrl);
+  let stall = 0;
+  const arm = () => { clearTimeout(stall); stall = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, STALL_MS); };
+  try {
+    const res = await fetch(url, { headers, credentials: "omit", signal: ctrl.signal });
+    if (res.status === 403 || res.status === 410) { const ok = await tryRefresh(it); return ok ? "retry" : "wait"; }
+    if (!res.ok && res.status !== 206) { seg.err = "HTTP " + res.status; return "retry"; }
+    if (res.status === 200 && !open) {
+      if (it.validator) return "changed";
+      it.single = true; it.segs = [{ s: 0, e: -1, done: false, fails: 0, err: "" }]; await saveItem(it); return "retry";
+    }
+    const rd = res.body.getReader(); const chunks = []; let n = 0;
+    arm();
+    for (;;) {
+      const r = await rd.read();
+      if (it.state !== "downloading") { try { rd.cancel(); } catch (e) {} return "aborted"; }
+      if (r.done) break;
+      chunks.push(r.value); n += r.value.byteLength; if (open) it.got = n; arm();
+    }
+    clearTimeout(stall);
+    if (open) it.total = n;
+    if (!open && n !== (seg.e - seg.s + 1)) { seg.err = "pendek " + n; return "retry"; }
+    await kvPut("chunk:" + it.id + ":" + i, concat(chunks, n));
+    seg.done = true; seg.fails = 0; seg.err = "";
+    it.got = calcGot(it);
+    await saveItem(it); broadcast();
+    return "done";
+  } catch (e) {
+    if (it.state !== "downloading") return "aborted";
+    seg.err = String(e && e.message || e);
+    return "retry";
+  } finally { it.ctrls.delete(ctrl); clearTimeout(stall); }
+}
+async function restartItem(it) {
+  it.state = "paused";
+  for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
+  await sleep(60);
+  await delItemData(it);
+  it.segs = null; it.got = 0; it.validator = null; it.busy = new Set(); it.state = "downloading";
+  await saveItem(it); startItem(it);
+}
+
+// ---------- mulai / jeda / lanjut / hapus ----------
+async function startItem(it) {
+  it.err = "";
+  try {
+    if (!it.segs || !it.segs.length) await probe(it);
+    if (it.state !== "downloading") return;
+    spawnWorkers(it);
+  } catch (e) {
+    if (it.state !== "downloading") return;
+    const m = String(e && e.message || e);
+    if (/403|410/.test(m)) waitItem(it, "Link kedaluwarsa — buka YouTube untuk lanjut");
+    else failItem(it, m);
+  }
+}
+function pump() {
+  let slots = maxPar - items.filter(x => x.state === "downloading").length;
+  for (const it of items) { if (slots <= 0) break; if (it.state === "queued") { it.state = "downloading"; saveItem(it); startItem(it); slots--; } }
+  manageTimers();
+}
+function pauseItem(it) { if (it.state !== "downloading" && it.state !== "queued" && it.state !== "waiting") return;
+  it.state = "paused"; it.speed = 0; for (const c of it.ctrls) { try { c.abort(); } catch (e) {} } saveItem(it); broadcast(); pump(); }
+function resumeItem(it) { if (it.state !== "paused" && it.state !== "error" && it.state !== "waiting") return;
+  it.segs.forEach(s => { s.fails = 0; s.err = ""; }); it.state = "queued"; saveItem(it); pump(); broadcast(); }
+function waitItem(it, msg) { it.state = "waiting"; it.err = msg; it.speed = 0; saveItem(it); broadcast(); }
+function failItem(it, msg) { if (it.state === "done") return; it.state = "error"; it.err = msg; it.speed = 0;
+  for (const c of it.ctrls) { try { c.abort(); } catch (e) {} } saveItem(it); broadcast(); pump(); }
+async function removeItem(it) {
+  for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
+  const i = items.indexOf(it); if (i >= 0) items.splice(i, 1);
+  await delItemData(it); broadcast(); pump();
+}
+function clearFinished() { items.filter(x => x.state === "done" || x.state === "error").forEach(removeItem); }
+
+// ---------- refresh URL googlevideo lewat tab YouTube ----------
+function askNewUrl(it) {
+  return new Promise(async res => {
+    const tabs = await chrome.tabs.query({ url: "*://*.youtube.com/*" });
+    if (!tabs.length) { res(null); return; }
+    const timer = setTimeout(() => { pendingUrl.delete(it.id); res(null); }, 12000);
+    pendingUrl.set(it.id, u => { clearTimeout(timer); res(u); });
+    for (const t of tabs) { try { chrome.tabs.sendMessage(t.id, { [TAG]: "need-url", id: it.id, itag: it.itag, track: it.trackId || "", client: it.client, vid: it.vid }); } catch (e) {} }
+  });
+}
+async function tryRefresh(it) {
+  const now = Date.now();
+  if (it.lastRefresh && now - it.lastRefresh < 10000) return false;
+  it.lastRefresh = now;
+  const url = await askNewUrl(it);
+  if (!url) return false;
+  try {
+    const res = await fetch(rangeUrl(url, 0, 0), { headers: { Range: "bytes=0-0" }, credentials: "omit" });
+    const cr = res.headers.get("content-range");
+    const total = cr && cr.indexOf("/") >= 0 ? parseInt(cr.split("/")[1], 10) || null : null;
+    try { if (res.body) res.body.cancel(); } catch (e) {}
+    if (it.total && total && total !== it.total) return false;
+    it.url = url; it.urlT = now; await saveItem(it); return true;
+  } catch (e) { return false; }
+}
+
+// ---------- simpan file: offscreen blob + chrome.downloads ----------
+let creatingOff = null;
+async function ensureOffscreen() {
+  const url = chrome.runtime.getURL("yt-af-offscreen.html");
+  const ctx = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"], documentUrls: [url] });
+  if (ctx.length) return;
+  if (creatingOff) { await creatingOff; return; }
+  creatingOff = chrome.offscreen.createDocument({ url, reasons: ["BLOBS"], justification: "Membuat blob URL file unduhan" });
+  await creatingOff; creatingOff = null;
+}
+async function offscreenCall(msg) {
+  await ensureOffscreen();
+  const ourl = chrome.runtime.getURL("yt-af-offscreen.html");
+  const client = (await clients.matchAll({ includeUncontrolled: true })).find(c => c.url === ourl);
+  if (!client) throw new Error("offscreen tidak siap");
+  const mc = new MessageChannel();
+  const p = new Promise((res, rej) => { const t = setTimeout(() => rej(new Error("timeout offscreen")), 60000);
+    mc.port1.onmessage = e => { clearTimeout(t); res(e.data); }; });
+  client.postMessage(msg, [mc.port2]);
+  return p;
+}
+async function assemble(it) {
+  const parts = [];
+  for (let i = 0; i < it.segs.length; i++) { const b = await kvGet("chunk:" + it.id + ":" + i); if (!b) throw new Error("segmen hilang " + i); parts.push(b); }
+  return new Blob(parts, { type: it.mime || "application/octet-stream" });
+}
+async function finishItem(it) {
+  if (it.state !== "downloading") return;
+  it.state = "saving"; await saveItem(it); broadcast();
+  try {
+    const blob = await assemble(it);
+    const r = await offscreenCall({ type: "make-url", blob });
+    if (!r || !r.url) throw new Error("blob gagal");
+    it.blobUrl = r.url;
+    const id = await chrome.downloads.download({ url: r.url, filename: it.name, conflictAction: "uniquify", saveAs: false });
+    it.downloadId = id; await saveItem(it); broadcast();
+  } catch (e) { failItem(it, "Gagal menyimpan: " + (e && e.message || e)); }
+}
+chrome.downloads.onChanged.addListener(async d => {
+  if (!d.state) return;
+  const it = items.find(x => x.downloadId === d.id);
+  if (!it) return;
+  if (d.state.current === "complete") {
+    it.state = "done"; it.speed = 0; await saveItem(it);
+    if (it.blobUrl) { try { await offscreenCall({ type: "revoke", url: it.blobUrl }); } catch (e) {} it.blobUrl = null; }
+    for (let i = 0; i < it.segs.length; i++) await kvDel("chunk:" + it.id + ":" + i);
+    broadcast(); pump();
+  } else if (d.state.current === "interrupted") {
+    failItem(it, "Unduhan browser terputus");
+  }
+});
+
+// ---------- snapshot & broadcast ----------
+function snap(it) { return { id: it.id, key: it.key, name: it.name, state: it.state, got: it.got, total: it.total, speed: it.speed || 0,
+  err: it.err || "", mime: it.mime, vid: it.vid, itag: it.itag, client: it.client, addedT: it.addedT,
+  downloadId: it.downloadId || null, segDone: it.segs.filter(s => s.done).length, segCount: it.segs.length }; }
+function snapshot() { return items.map(snap); }
+function broadcast() { if (bcTimer) return; bcTimer = setTimeout(() => { bcTimer = 0; doBroadcast(); }, BROADCAST_MS); }
+async function doBroadcast() {
+  const data = { [TAG]: "state", items: snapshot(), settings: { maxConn, maxPar } };
+  try { chrome.runtime.sendMessage(data); } catch (e) {}
+  try { const tabs = await chrome.tabs.query({ url: "*://*.youtube.com/*" });
+    for (const t of tabs) { try { chrome.tabs.sendMessage(t.id, data); } catch (e) {} } } catch (e) {}
+  badge();
+}
+function badge() {
+  const n = items.filter(x => x.state === "downloading" || x.state === "queued" || x.state === "saving").length;
+  try { chrome.action.setBadgeText({ text: n ? String(n) : "" }); chrome.action.setBadgeBackgroundColor({ color: "#e9c87e" }); } catch (e) {}
+}
+
+// ---------- timer: kecepatan, keepalive, alarm ----------
+function manageTimers() {
+  const active = items.some(x => x.state === "downloading" || x.state === "queued" || x.state === "saving");
+  if (active && !speedTimer) {
+    speedTimer = setInterval(() => {
+      const t = Date.now();
+      for (const it of items) if (it.state === "downloading") {
+        const dt = (t - (it.lastT || t)) / 1000;
+        if (dt >= 0.4) { const inst = Math.max(0, (it.got - (it.lastGot || 0)) / dt);
+          it.speed = it.speed ? it.speed * 0.6 + inst * 0.4 : inst; it.lastT = t; it.lastGot = it.got; }
+      }
+      doBroadcast();
+    }, 700);
+  } else if (!active && speedTimer) { clearInterval(speedTimer); speedTimer = 0; }
+  if (active && !keepTimer) keepTimer = setInterval(() => { chrome.runtime.getPlatformInfo(() => {}); }, 20000);
+  else if (!active && keepTimer) { clearInterval(keepTimer); keepTimer = 0; }
+}
+chrome.alarms.create("ytaf-tick", { periodInMinutes: 0.5 });
+chrome.alarms.onAlarm.addListener(async a => {
+  if (a.name !== "ytaf-tick") return;
+  await hydrate();
+  for (const it of items) if (it.state === "waiting") { const ok = await tryRefresh(it); if (ok) { it.state = "queued"; saveItem(it); } }
+  pump(); manageTimers();
+});
+chrome.runtime.onStartup.addListener(() => hydrate());
+chrome.runtime.onInstalled.addListener(() => hydrate());
+
+// ---------- router pesan ----------
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || msg[TAG] !== "cmd") return;
+  (async () => {
+    await hydrate();
+    const c = msg.cmd;
+    if (c === "list") { sendResponse({ items: snapshot(), settings: { maxConn, maxPar } }); return; }
+    if (c === "settings") {
+      const cur = (await chrome.storage.local.get("ytafSettings")).ytafSettings || {};
+      if (msg.set) await chrome.storage.local.set({ ytafSettings: Object.assign({}, cur, msg.set) });
+      sendResponse({ settings: Object.assign({}, cur, msg.set || {}) }); return;
+    }
+    if (c === "url") { const r = pendingUrl.get(msg.id); if (r) { pendingUrl.delete(msg.id); r(msg.url || null); } sendResponse({ ok: true }); return; }
+    if (c === "add") {
+      const m = msg.item;
+      const dup = items.find(x => x.key === m.key && x.state !== "done" && x.state !== "error");
+      if (dup) { sendResponse({ ok: true, id: dup.id, dup: true }); return; }
+      const it = Object.assign({ workers: 0, busy: new Set(), ctrls: new Set(), lastRefresh: 0, speed: 0, lastGot: 0, lastT: 0,
+        state: "queued", got: 0, err: "", addedT: Date.now(), downloadId: null, segs: [] }, m);
+      items.push(it); await saveItem(it); pump(); broadcast();
+      sendResponse({ ok: true, id: it.id }); return;
+    }
+    const it = items.find(x => x.id === msg.id);
+    if (c === "pause" && it) pauseItem(it);
+    else if (c === "resume" && it) resumeItem(it);
+    else if (c === "remove" && it) await removeItem(it);
+    else if (c === "clear") clearFinished();
+    else if (c === "open" && it && it.downloadId != null) { try { chrome.downloads.open(it.downloadId); } catch (e) {} }
+    else if (c === "show" && it && it.downloadId != null) { try { chrome.downloads.show(it.downloadId); } catch (e) {} }
+    sendResponse({ ok: true });
+  })().catch(e => { try { sendResponse({ ok: false, error: String(e && e.message || e) }); } catch (x) {} });
+  return true;
+});
+
+hydrate();
