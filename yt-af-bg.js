@@ -96,17 +96,28 @@ function plan(it) { it.segs = []; for (let s = 0; s < it.total; s += SEG) it.seg
 async function probe(it) {
   const ctrl = new AbortController(); it.ctrls.add(ctrl);
   try {
-    const res = await fetch(rangeUrl(it.url, 0, 0), { headers: { Range: "bytes=0-0" }, credentials: "omit", signal: ctrl.signal });
+    const end = SEG - 1;
+    const res = await fetch(rangeUrl(it.url, 0, end), { headers: { Range: "bytes=0-" + end }, credentials: "omit", signal: ctrl.signal });
     if (res.status === 403 || res.status === 410) { await tryRefresh(it); throw new Error("HTTP " + res.status); }
     if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
     const cr = res.headers.get("content-range");
-    const total = cr && cr.indexOf("/") >= 0 ? parseInt(cr.split("/")[1], 10) || null : null;
-    const cl = parseInt(res.headers.get("content-length"), 10) || null;
+    let total = cr && cr.indexOf("/") >= 0 ? parseInt(cr.split("/")[1], 10) || null : null;
     it.validator = res.headers.get("etag") || res.headers.get("last-modified") || null;
-    try { if (res.body) res.body.cancel(); } catch (e) {}
-    if (res.status === 206 && total) { it.total = total; it.single = false; plan(it); }
-    else { it.single = true; it.total = total || cl || it.clen || null; it.segs = [{ s: 0, e: -1, done: false, fails: 0, err: "" }]; }
-    await saveItem(it);
+    if (!total || total <= 1) total = it.clen || null;   // ukuran asli dari list, bukan Content-Length parsial
+    if (res.status === 206 && total && total > 1) {
+      it.total = total; it.single = false; plan(it);
+      try {
+        const buf = await res.arrayBuffer();
+        const seg0 = it.segs[0];
+        if (buf.byteLength === seg0.e - seg0.s + 1) { await kvPut("chunk:" + it.id + ":0", buf); seg0.done = true; it.got = calcGot(it); }
+      } catch (e) {}
+      await saveItem(it);
+    } else {
+      try { if (res.body) res.body.cancel(); } catch (e) {}
+      it.single = true; it.total = total || it.clen || null;
+      it.segs = [{ s: 0, e: -1, done: false, fails: 0, err: "" }];
+      await saveItem(it);
+    }
   } finally { it.ctrls.delete(ctrl); }
 }
 
@@ -160,8 +171,10 @@ async function fetchSeg(it, i) {
     if (res.status === 403 || res.status === 410) { const ok = await tryRefresh(it); return ok ? "retry" : "wait"; }
     if (!res.ok && res.status !== 206) { seg.err = "HTTP " + res.status; return "retry"; }
     if (res.status === 200 && !open) {
-      if (it.validator) return "changed";
-      it.single = true; it.segs = [{ s: 0, e: -1, done: false, fails: 0, err: "" }]; await saveItem(it); return "retry";
+      // server mengabaikan range -> single stream (file penuh), bukan "file berubah"
+      try { if (res.body) res.body.cancel(); } catch (e) {}
+      for (let k = 0; k < it.segs.length; k++) await kvDel("chunk:" + it.id + ":" + k);
+      it.single = true; it.segs = [{ s: 0, e: -1, done: false, fails: 0, err: "" }]; it.got = 0; await saveItem(it); return "retry";
     }
     const rd = res.body.getReader(); const chunks = []; let n = 0;
     arm();
@@ -234,7 +247,7 @@ function askNewUrl(it) {
     if (!tabs.length) { res(null); return; }
     const timer = setTimeout(() => { pendingUrl.delete(it.id); res(null); }, 12000);
     pendingUrl.set(it.id, u => { clearTimeout(timer); res(u); });
-    for (const t of tabs) { try { chrome.tabs.sendMessage(t.id, { [TAG]: "need-url", id: it.id, itag: it.itag, track: it.trackId || "", client: it.client, vid: it.vid }); } catch (e) {} }
+    for (const t of tabs) { try { chrome.tabs.sendMessage(t.id, { [TAG]: "need-url", id: it.id, itag: it.itag, track: it.trackId || "", client: it.client, vid: it.vid }).catch(() => {}); } catch (e) {} }
   });
 }
 async function tryRefresh(it) {
@@ -313,14 +326,19 @@ function snapshot() { return items.map(snap); }
 function broadcast() { if (bcTimer) return; bcTimer = setTimeout(() => { bcTimer = 0; doBroadcast(); }, BROADCAST_MS); }
 async function doBroadcast() {
   const data = { [TAG]: "state", items: snapshot(), settings: { maxConn, maxPar } };
-  try { chrome.runtime.sendMessage(data); } catch (e) {}
-  try { const tabs = await chrome.tabs.query({ url: "*://*.youtube.com/*" });
-    for (const t of tabs) { try { chrome.tabs.sendMessage(t.id, data); } catch (e) {} } } catch (e) {}
+  try { chrome.runtime.sendMessage(data).catch(() => {}); } catch (e) {}
+  try {
+    const tabs = await chrome.tabs.query({ url: "*://*.youtube.com/*" });
+    for (const t of tabs) { try { chrome.tabs.sendMessage(t.id, data).catch(() => {}); } catch (e) {} }
+  } catch (e) {}
   badge();
 }
 function badge() {
   const n = items.filter(x => x.state === "downloading" || x.state === "queued" || x.state === "saving").length;
-  try { chrome.action.setBadgeText({ text: n ? String(n) : "" }); chrome.action.setBadgeBackgroundColor({ color: "#e9c87e" }); } catch (e) {}
+  try {
+    chrome.action.setBadgeText({ text: n ? String(n) : "" }).catch(() => {});
+    chrome.action.setBadgeBackgroundColor({ color: "#e9c87e" }).catch(() => {});
+  } catch (e) {}
 }
 
 // ---------- timer: kecepatan, keepalive, alarm ----------
