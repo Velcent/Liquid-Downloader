@@ -321,7 +321,7 @@
 #ytaf-root.ytaf-light .ytaf-dlrow[data-state="error"] .ytaf-dlstate{color:#b3261e}
 #ytaf-root.ytaf-light .ytaf-dlrow[data-state="error"] .ytaf-dlfill{background:#b3261e}
 #ytaf-root.ytaf-light .ytaf-ib.ytaf-danger:hover{border-color:#b3261e;color:#b3261e}
-
+#ytaf-root #ytaf-panel:not(.ytaf-open) .ytaf-view{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
 @media (max-width:560px){#ytaf-root #ytaf-panel{left:12px;right:12px;width:auto;bottom:78px}#ytaf-root #ytaf-tog{right:12px;bottom:12px}}
 @media (prefers-reduced-motion:reduce){#ytaf-root *{animation:none!important;transition:none!important}}
 `;
@@ -632,6 +632,7 @@ void main(){
     if (!data || !data.formats.length) return;
     clearTimeout(closeTimer);
     isOpen = true;
+    panel.style.display = ""; 
     panel.style.visibility = "visible";
     panel.classList.remove("ytaf-open"); void panel.offsetWidth; panel.classList.add("ytaf-open");
     applySize();
@@ -643,6 +644,7 @@ void main(){
     clearTimeout(closeTimer);
     closeTimer = setTimeout(() => {
       panel.style.visibility = "hidden";
+      panel.style.display = "none";
       panel.style.transition = ""; panel.style.transform = ""; panel.style.opacity = "";
       panel.classList.remove("ytaf-open");
     }, 200);
