@@ -237,6 +237,10 @@
 #ytaf-root #ytaf-toast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%) translateY(16px);z-index:1200;padding:10px 18px;border-radius:999px;font-size:12px;font-weight:500;letter-spacing:.03em;background:var(--popTint);border:1px solid var(--hair2);box-shadow:inset 0 1px 0 var(--edgeHi);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);opacity:0;pointer-events:none;transition:opacity .35s,transform .45s cubic-bezier(.22,1.4,.36,1);max-width:88vw;text-align:center}
 #ytaf-root #ytaf-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #ytaf-root #ytaf-toast.err{color:#ff8f8f}
+#ytaf-root #ytaf-toast.load{display:flex;align-items:center;gap:9px}
+#ytaf-root .ytaf-ldspin{width:14px;height:14px;flex:none;border-radius:50%;border:2px solid var(--hair);border-top-color:var(--acc);animation:ytLd .7s linear infinite}
+@keyframes ytLd{to{transform:rotate(360deg)}}
+#ytaf-root .ytaf-ib.ytaf-busy{opacity:.45;pointer-events:none}
 #ytaf-root #ytaf-fx{position:absolute;inset:0;width:100%;height:100%;z-index:1300;pointer-events:none}
 #ytaf-root.ytaf-light .ytaf-glass{backdrop-filter:blur(22px) saturate(1.15);-webkit-backdrop-filter:blur(22px) saturate(1.15)}
 #ytaf-root.ytaf-light .ytaf-num{font-weight:400}
@@ -317,7 +321,19 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
   }
-
+  // ---------- toast loading (jumlah link yang masih diproses) ----------
+  let pending = 0;
+  const inflight = new Set();
+  function pendRender() {
+    clearTimeout(toastTimer);
+    toast.className = "show load";
+    toast.innerHTML = '<span class="ytaf-ldspin"></span><span>Memproses ' + pending + ' link…</span>';
+  }
+  function pendStart() { pending++; pendRender(); }
+  function pendEnd(msg, err) {
+    pending = Math.max(0, pending - 1);
+    if (pending > 0) pendRender(); else toastMsg(msg, err);
+  }
   // ---------- edge gloss engine (WebGL di atas blur CSS; interior transparan) ----------
   const G = { ok: false, gl: null, uni: {}, rects: [], mouse: [0, 0], press: 0 };
   const VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
@@ -685,14 +701,24 @@ void main(){
     if (act === "refresh") { post("refresh"); b.classList.add("spin"); setTimeout(() => b.classList.remove("spin"), 650); toastMsg("Refresh…"); return; }
     const f = data && data.formats.find(x => fkey(x) === b.dataset.key);
     if (!f) return;
-    if (act === "copy") {
-      const u = await freshUrl(f);
-      if (!u) return toastMsg("URL tidak tersedia 🔒", true);
-      try { await navigator.clipboard.writeText(u); toastMsg("URL disalin ✔"); } catch (e) { toastMsg("Gagal menyalin", true); }
-    } else if (act === "open") {
-      const u = await freshUrl(f);
-      if (u) window.open(appendTitle(u, fileName(f)), "_blank");
-      else toastMsg("URL tidak tersedia 🔒", true);
+    if (act === "copy" || act === "open") {
+      const key = act + ":" + fkey(f);
+      if (inflight.has(key)) return;
+      inflight.add(key);
+      b.classList.add("ytaf-busy");
+      pendStart();
+      try {
+        const u = await freshUrl(f);
+        if (!u) return pendEnd("URL tidak tersedia 🔒", true);
+        if (act === "copy") {
+          try { await navigator.clipboard.writeText(u); pendEnd("URL disalin ✔"); }
+          catch (e) { pendEnd("Gagal menyalin", true); }
+        } else {
+          window.open(appendTitle(u, fileName(f)), "_blank");
+          pendEnd("Link dibuka di tab baru ✔");
+        }
+      } catch (e) { pendEnd("Gagal memproses link", true); }
+      finally { inflight.delete(key); b.classList.remove("ytaf-busy"); }
     }
   }
 
