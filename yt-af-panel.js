@@ -1,4 +1,4 @@
-// yt-af-panel.js — YT All Formats v2.3 (blur CSS + edge gloss WebGL + dropdown custom)
+// yt-af-panel.js — YT All Formats v2.3
 (() => {
   if (window.__YTAFPanel) return;
   window.__YTAFPanel = true;
@@ -324,7 +324,7 @@ void main(){
     try {
       const gl = glassCv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false }) || glassCv.getContext("experimental-webgl", { alpha: true, premultipliedAlpha: true });
       if (!gl) return;
-      const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, sh.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+      const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
       const pr = gl.createProgram();
       gl.attachShader(pr, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, FS));
       gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
