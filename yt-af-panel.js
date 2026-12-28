@@ -246,8 +246,9 @@
     const rs = debounce(onResize, 120);
     window.addEventListener("resize", rs, { passive: true });
     if (window.visualViewport) visualViewport.addEventListener("resize", rs, { passive: true });
+    window.addEventListener("scroll", () => { G.bgDirty = true; }, { capture: true, passive: true });
     document.addEventListener("fullscreenchange", onFullscreen);
-    window.addEventListener("yt-navigate-finish", () => { lastSig = ""; });
+    window.addEventListener("yt-navigate-finish", () => { lastSig = ""; G.bgDirty = true; });
     new ResizeObserver(() => { if (popOpen) placePop(); }).observe(panel);
   }
 
@@ -259,7 +260,9 @@
   }
 
   // ---------- glass engine mandiri (WebGL, latar live bersih) ----------
-  const G = { ok: false, gl: null, uni: {}, bg: null, bgx: null, tex: null, lastBg: 0, rects: [], mouse: [0, 0], press: 0 };
+  const G = { ok: false, gl: null, uni: {}, bg: null, bgx: null, tex: null, lastBg: 0, rects: [], mouse: [0, 0], press: 0,
+    bgDirty: true, statT: -1, statKey: "", baseCv: null, baseX: null, vigCv: null, vigX: null,
+    vfcV: null, vfcId: 0, vRO: null, texW: 0, texH: 0 };
   const VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   const FS = `
 precision highp float;
@@ -318,32 +321,77 @@ void main(){
       G.gl = gl; G.ok = true; root.classList.add("ytaf-gl");
     } catch (e) { G.ok = false; }
   }
+  function findVideo() {
+    return document.querySelector("video.html5-main-video") || document.querySelector("video");
+  }
+  // Sinkronkan update tekstur dengan frame video asli (requestVideoFrameCallback)
+  function hookVideo(v) {
+    if (G.vfcV === v) return;
+    if (G.vfcV && G.vfcV.cancelVideoFrameCallback) { try { G.vfcV.cancelVideoFrameCallback(G.vfcId); } catch (e) {} }
+    if (G.vRO) G.vRO.disconnect();
+    G.vfcV = v; G.vfcId = 0; G.bgDirty = true;
+    if (!v) return;
+    if (v.requestVideoFrameCallback) {
+      const tick = () => { G.bgDirty = true; G.vfcId = v.requestVideoFrameCallback(tick); };
+      G.vfcId = v.requestVideoFrameCallback(tick);
+    }
+    G.vRO = new ResizeObserver(() => { G.bgDirty = true; }); // theater mode / ukuran player berubah
+    G.vRO.observe(v);
+  }
+  function pageColor() {
+    const el = document.querySelector("ytd-app") || document.body;
+    const c = el && getComputedStyle(el).backgroundColor;
+    if (c && c !== "transparent" && c !== "rgba(0, 0, 0, 0)") return c;
+    return document.documentElement.hasAttribute("dark") ? "#0f0f0f" : "#f9f9f9";
+  }
+  // Layer statis (warna halaman + blob halus + vignette) — dirender ulang max ~8fps, murah
+  function paintStatic(t, w, h) {
+    const th = THEMES[themeName];
+    if (!G.baseCv) {
+      G.baseCv = document.createElement("canvas"); G.baseX = G.baseCv.getContext("2d");
+      G.vigCv = document.createElement("canvas"); G.vigX = G.vigCv.getContext("2d");
+    }
+    if (G.baseCv.width !== w || G.baseCv.height !== h) {
+      G.baseCv.width = w; G.baseCv.height = h; G.vigCv.width = w; G.vigCv.height = h;
+    }
+    const x = G.baseX;
+    x.fillStyle = pageColor(); x.fillRect(0, 0, w, h);
+    const blob = (cx, cy, r, col, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+    blob(w * (.25 + .1 * Math.sin(t * .13)), h * .3, w * .5, th.acc, .07);
+    blob(w * .8, h * (.6 + .1 * Math.cos(t * .1)), w * .45, th.acc2, .05);
+    const vx = G.vigX;
+    vx.clearRect(0, 0, w, h);
+    const vg = vx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .75);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, th.light ? "rgba(0,0,0,.08)" : "rgba(0,0,0,.28)");
+    vx.fillStyle = vg; vx.fillRect(0, 0, w, h);
+  }
   function paintBg(t) {
     const th = THEMES[themeName];
     const w = Math.max(2, Math.round(innerWidth / 2)), h = Math.max(2, Math.round(innerHeight / 2));
-    if (G.bg.width !== w || G.bg.height !== h) { G.bg.width = w; G.bg.height = h; }
+    if (G.bg.width !== w || G.bg.height !== h) { G.bg.width = w; G.bg.height = h; G.statT = -1; }
+    if (G.statKey !== themeName || t - G.statT > .12) { G.statKey = themeName; G.statT = t; paintStatic(t, w, h); }
     const x = G.bgx;
-    const base = x.createLinearGradient(0, 0, w, h);
-    base.addColorStop(0, th.tint); base.addColorStop(1, th.light ? "#e8e2d6" : "#05070c");
-    x.fillStyle = base; x.fillRect(0, 0, w, h);
-    const blob = (cx, cy, r, col, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; x.fillRect(0, 0, w, h); };
-    blob(w * (.25 + .1 * Math.sin(t * .13)), h * .3, w * .5, th.acc, .16);
-    blob(w * .8, h * (.6 + .1 * Math.cos(t * .1)), w * .45, th.acc2, .12);
-    const v = document.querySelector("video.html5-main-video") || document.querySelector("video");
+    x.globalAlpha = 1;
+    x.drawImage(G.baseCv, 0, 0);
+    const v = findVideo();
+    hookVideo(v);
     if (v && v.readyState >= 2 && v.videoWidth) {
-      const s = Math.max(w / v.videoWidth, h / v.videoHeight);
-      const dw = v.videoWidth * s, dh = v.videoHeight * s;
-      x.globalAlpha = .92;
-      try { x.drawImage(v, (w - dw) / 2, (h - dh) / 2, dw, dh); } catch (e) {}
-      x.globalAlpha = 1;
-      x.fillStyle = rgba(th.tint, th.light ? .3 : .38); x.fillRect(0, 0, w, h);
+      // KUNCI FIX: gambar video di posisi Layar sebenarnya, bukan cover fullscreen
+      const r = v.getBoundingClientRect();
+      if (r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
+        const kx = w / innerWidth, ky = h / innerHeight;
+        const s = Math.min(r.width / v.videoWidth, r.height / v.videoHeight); // contain, sesuai perilaku player
+        const dw = v.videoWidth * s, dh = v.videoHeight * s;
+        const dx = r.left + (r.width - dw) / 2, dy = r.top + (r.height - dh) / 2;
+        try { x.drawImage(v, dx * kx, dy * ky, dw * kx, dh * ky); } catch (e) {}
+      }
     }
-    const vg = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .75);
-    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, th.light ? "rgba(0,0,0,.12)" : "rgba(0,0,0,.42)");
-    x.fillStyle = vg; x.fillRect(0, 0, w, h);
+    x.fillStyle = rgba(th.tint, th.light ? .18 : .26); x.fillRect(0, 0, w, h);
+    x.drawImage(G.vigCv, 0, 0);
     const gl = G.gl;
     gl.bindTexture(gl.TEXTURE_2D, G.tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, G.bg);
+    if (G.texW !== w || G.texH !== h) { G.texW = w; G.texH = h; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, G.bg); }
+    else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, G.bg); // upload lebih murah per frame
   }
   function drawGlass(t) {
     if (!G.ok) return;
@@ -356,7 +404,11 @@ void main(){
     if (tog.style.visibility === "visible") { const r = tog.getBoundingClientRect(); G.rects.push([r.left, r.top, r.width, r.height, 25, 14, 1]); }
     if (panel.style.visibility === "visible") { const r = panel.getBoundingClientRect(); G.rects.push([r.left, r.top, r.width, r.height, 26, Math.min(r.width, r.height) * .16, 1]); }
     if (!G.rects.length) return;
-    if (t - G.lastBg > .12) { G.lastBg = t; paintBg(t); }
+    const v = G.vfcV, hasVfc = !!(v && v.requestVideoFrameCallback);
+    const playing = !!(v && !v.paused && !v.ended && v.readyState >= 2);
+    // Ada rVFC → update persis tiap frame video (24–60fps).
+    // Tidak ada rVFC → update tiap rAF saat playing. Diam → fallback 8fps utk animasi ambient.
+    if (G.bgDirty || (playing && !hasVfc) || t - G.lastBg > .12) { G.lastBg = t; G.bgDirty = false; paintBg(t); }
     const th = THEMES[themeName];
     const rect = new Float32Array(12), pr = new Float32Array(12);
     G.rects.forEach((r, i) => { rect.set(r.slice(0, 4), i * 4); pr.set([r[4], r[5], r[6], 0], i * 4); });
@@ -409,8 +461,9 @@ void main(){
     applySize(); if (popOpen) placePop();
     toastMsg("Ukuran panel: " + sizeMode.toUpperCase());
   }
-  function onResize() { applySize(); if (popOpen) placePop(); }
+  function onResize() { G.bgDirty = true; applySize(); if (popOpen) placePop(); }
   function onFullscreen() {
+    G.bgDirty = true;
     const fs = document.fullscreenElement;
     if (fs) fs.appendChild(root); else document.documentElement.appendChild(root);
   }
@@ -486,7 +539,7 @@ void main(){
     themeName = name;
     try { localStorage.setItem("yt-af-theme", name); } catch (e) {}
     applyCssVars(THEMES[name]);
-    sprites.clear(); G.lastBg = 0;
+    sprites.clear(); G.lastBg = 0; G.bgDirty = true; G.statKey = "";
     renderPop();
     toastMsg("Tema " + THEMES[name].name);
   }
