@@ -157,9 +157,10 @@
 #ytaf-root .ytaf-tbl::-webkit-scrollbar-track{background:transparent}
 #ytaf-root .ytaf-tbl::-webkit-scrollbar-thumb{background:linear-gradient(var(--acc),var(--acc2));border-radius:3px}
 #ytaf-root .ytaf-tbl::-webkit-scrollbar-thumb:hover{background:var(--acc2)}
-#ytaf-root .ytaf-tbl h3{display:flex;align-items:center;gap:12px;margin:14px 8px 2px;font-size:9.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--sub);position:sticky;top:0;z-index:2;padding:8px 0;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#ytaf-root .ytaf-tbl h3{display:flex;align-items:center;gap:12px;margin:14px 8px 2px;padding:8px 0;font-size:9.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--sub)}
 #ytaf-root .ytaf-tbl h3::after{content:"";flex:1;height:1px;background:var(--hair2)}
 #ytaf-root .ytaf-tbl h3 span{opacity:.7;font-weight:500;letter-spacing:.14em}
+#ytaf-root .ytaf-tbl .ytaf-sec:first-of-type h3{display:none}
 #ytaf-root .ytaf-cur{flex:none;display:flex;align-items:center;gap:12px;margin:0 22px 2px;padding:8px 0 6px;font-size:9.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--sub)}
 #ytaf-root .ytaf-cur::after{content:"";flex:1;height:1px;background:var(--hair2)}
 #ytaf-root .ytaf-cur span{opacity:.7;font-weight:500;letter-spacing:.14em}
@@ -541,17 +542,19 @@ void main(){
   let curRaf = 0;
   function updateCur() {
     const secs = tbl.querySelectorAll(".ytaf-sec");
-    if (!secs.length) { cur.hidden = true; cur.dataset.lbl = ""; return; }
+    if (!secs.length) { cur.hidden = true; cur.dataset.key = ""; return; }
     cur.hidden = false;
     const top = tbl.getBoundingClientRect().top;
     let active = secs[0];
     for (const s of secs) {
-      if (s.getBoundingClientRect().top <= top + 1) active = s; else break;
+      const h = s.querySelector("h3");
+      const edge = (h && h.offsetHeight ? h : s).getBoundingClientRect().bottom;
+      if (edge <= top + 1) active = s; else break;
     }
-    const lbl = active.dataset.label;
-    if (cur.dataset.lbl === lbl) return;
-    cur.dataset.lbl = lbl;
-    cur.innerHTML = esc(lbl) + " <span>" + active.dataset.count + "</span>";
+    const key = active.dataset.label + "|" + active.dataset.count;
+    if (cur.dataset.key === key) return;
+    cur.dataset.key = key;
+    cur.innerHTML = esc(active.dataset.label) + " <span>" + active.dataset.count + "</span>";
     cur.classList.remove("ytaf-swap"); void cur.offsetWidth; cur.classList.add("ytaf-swap");
   }
   function onTblScroll() {
@@ -594,7 +597,8 @@ void main(){
       const rows = list.filter(f => f.kind === g[0]);
       if (!rows.length) continue;
       shown += rows.length;
-      html += `<section class="ytaf-sec" data-label="${esc(g[1])}" data-count="${rows.length}">`;
+      html += `<section class="ytaf-sec" data-label="${esc(g[1])}" data-count="${rows.length}">` +
+              `<h3>${g[1]} <span>${rows.length}</span></h3>`;
       for (const f of rows) html += rowHtml(f, idx++, anim && !RM);
       html += `</section>`;
     }
