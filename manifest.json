@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "YT All Formats",
+  "version": "1.0",
+  "minimum_chrome_version": "111",
+  "permissions": ["downloads"],
+  "content_scripts": [
+    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-page.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-panel.js"], "run_at": "document_idle" }
+  ]
+}
