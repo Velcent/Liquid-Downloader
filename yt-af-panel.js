@@ -160,6 +160,12 @@
 #ytaf-root .ytaf-tbl h3{display:flex;align-items:center;gap:12px;margin:14px 8px 2px;font-size:9.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--sub);position:sticky;top:0;z-index:2;padding:8px 0;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #ytaf-root .ytaf-tbl h3::after{content:"";flex:1;height:1px;background:var(--hair2)}
 #ytaf-root .ytaf-tbl h3 span{opacity:.7;font-weight:500;letter-spacing:.14em}
+#ytaf-root .ytaf-cur{flex:none;display:flex;align-items:center;gap:12px;margin:0 22px 2px;padding:8px 0 6px;font-size:9.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--sub)}
+#ytaf-root .ytaf-cur::after{content:"";flex:1;height:1px;background:var(--hair2)}
+#ytaf-root .ytaf-cur span{opacity:.7;font-weight:500;letter-spacing:.14em}
+#ytaf-root .ytaf-cur.ytaf-swap{animation:ytSwap .28s cubic-bezier(.22,1,.36,1) both}
+@keyframes ytSwap{from{opacity:0;transform:translateY(5px)}}
+#ytaf-root .ytaf-sec + .ytaf-sec{margin-top:8px;padding-top:8px;border-top:1px solid var(--hair2)}
 #ytaf-root .ytaf-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"info src act";align-items:center;gap:10px;padding:12px 10px;min-height:64px;border-radius:16px;border-bottom:1px solid var(--hair2);transition:background .2s}
 #ytaf-root .ytaf-row:last-child{border-bottom:0}
 #ytaf-root .ytaf-row:hover{background:var(--chip)}
@@ -225,7 +231,7 @@
 `;
 
   // ---------- DOM ----------
-  let tog, panel, tbl, ttl, pop, scrim, toast, fxCv, glassCv, sizeLbl, dd;
+  let tog, panel, tbl, ttl, pop, scrim, toast, fxCv, glassCv, sizeLbl, dd, cur;
   function build() {
     if (root) return;
     root = document.createElement("div");
@@ -245,11 +251,12 @@
           '<span class="ytaf-selwrap"><button type="button" id="ytaf-sk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="sk" title="Urutkan" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Kualitas</span></button></span>' +
           '<button class="ytaf-ib" data-act="theme" title="Tema">' + I_THEME + '</button>' +
           '<button class="ytaf-ib" data-act="refresh" title="Refresh">' + I_REFRESH + '</button></div>' +
-        '<div class="ytaf-tbl"></div></div></section>' +
+        '<h3 class="ytaf-cur" id="ytaf-cur" hidden></h3><div class="ytaf-tbl"></div></div></section>' +
       '<div id="ytaf-scrim"></div><div id="ytaf-pop"></div><div id="ytaf-dd" role="listbox" tabindex="-1" aria-label="Pilihan"></div><div id="ytaf-toast"></div>');
     document.documentElement.appendChild(root);
     tog = root.querySelector("#ytaf-tog"); panel = root.querySelector("#ytaf-panel");
     tbl = root.querySelector(".ytaf-tbl"); ttl = root.querySelector(".ytaf-ttl");
+    cur = root.querySelector("#ytaf-cur");
     pop = root.querySelector("#ytaf-pop"); scrim = root.querySelector("#ytaf-scrim");
     toast = root.querySelector("#ytaf-toast"); fxCv = root.querySelector("#ytaf-fx");
     glassCv = root.querySelector("#ytaf-glass"); dd = root.querySelector("#ytaf-dd");
@@ -260,6 +267,7 @@
     scrim.addEventListener("click", closePop);
     root.addEventListener("click", onClick);
     root.addEventListener("input", ev => { if (ev.target.id === "ytaf-q") { q = ev.target.value; renderList(true); } });
+    tbl.addEventListener("scroll", onTblScroll, { passive: true });
     root.addEventListener("keydown", onRootKey);
     dd.addEventListener("keydown", onDDKey);
     dd.addEventListener("pointermove", onDDHover);
@@ -529,6 +537,28 @@ void main(){
     if (fs) fs.appendChild(root); else document.documentElement.appendChild(root);
   }
 
+  // ---------- header grup aktif (di luar area scroll) ----------
+  let curRaf = 0;
+  function updateCur() {
+    const secs = tbl.querySelectorAll(".ytaf-sec");
+    if (!secs.length) { cur.hidden = true; cur.dataset.lbl = ""; return; }
+    cur.hidden = false;
+    const top = tbl.getBoundingClientRect().top;
+    let active = secs[0];
+    for (const s of secs) {
+      if (s.getBoundingClientRect().top <= top + 1) active = s; else break;
+    }
+    const lbl = active.dataset.label;
+    if (cur.dataset.lbl === lbl) return;
+    cur.dataset.lbl = lbl;
+    cur.innerHTML = esc(lbl) + " <span>" + active.dataset.count + "</span>";
+    cur.classList.remove("ytaf-swap"); void cur.offsetWidth; cur.classList.add("ytaf-swap");
+  }
+  function onTblScroll() {
+    if (curRaf) return;
+    curRaf = requestAnimationFrame(() => { curRaf = 0; updateCur(); });
+  }
+
   // ---------- render list ----------
   function visibleFormats() {
     if (!data) return [];
@@ -564,12 +594,14 @@ void main(){
       const rows = list.filter(f => f.kind === g[0]);
       if (!rows.length) continue;
       shown += rows.length;
-      html += `<h3>${g[1]} <span>${rows.length}</span></h3>`;
+      html += `<section class="ytaf-sec" data-label="${esc(g[1])}" data-count="${rows.length}">`;
       for (const f of rows) html += rowHtml(f, idx++, anim && !RM);
+      html += `</section>`;
     }
     if (!shown) html = '<div class="ytaf-empty">Tidak ada format yang cocok</div>';
     tbl.innerHTML = html;
     tbl.scrollTop = scroll;
+    updateCur();
   }
   function render() {
     build();
@@ -735,7 +767,7 @@ void main(){
     if (!root || document.hidden) return;
     G.press *= Math.exp(-4 * dt);
     const w = panel.clientWidth;
-    if (w !== lastW) { lastW = w; panel.classList.toggle("ytaf-narrow", w < 540); if (popOpen) placePop(); }
+    if (w !== lastW) { lastW = w; panel.classList.toggle("ytaf-narrow", w < 540); if (popOpen) placePop(); updateCur(); }
     updateRects();
     drawGlass(t);
     drawFx(t, dt);
