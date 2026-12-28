@@ -100,6 +100,14 @@
   // ---------- opsi dropdown ----------
   const KIND_OPTS = [["all", "Semua"], ["video", "Video"], ["audio", "Audio"], ["muxed", "Video + Audio"]];
   const SORT_OPTS = [["quality", "Kualitas"], ["size", "Ukuran"], ["bitrate", "Bitrate"], ["itag", "Itag"]];
+  // ---------- muat preferensi yang tersimpan ----------
+  try {
+    q = localStorage.getItem("yt-af-q") || "";
+    kindFilter = localStorage.getItem("yt-af-kind") || "all";
+    sortBy = localStorage.getItem("yt-af-sort") || "quality";
+  } catch (e) {}
+  if (!KIND_OPTS.some(o => o[0] === kindFilter)) kindFilter = "all";
+  if (!SORT_OPTS.some(o => o[0] === sortBy)) sortBy = "quality";
   const varMark = x => !x.url ? "no url" : x.cipher ? "🔒" : x.throttled ? "🐌" : "";
 
   // ---------- CSS (semua di-scope #ytaf-root; padding menang atas reset) ----------
@@ -262,12 +270,21 @@
     toast = root.querySelector("#ytaf-toast"); fxCv = root.querySelector("#ytaf-fx");
     glassCv = root.querySelector("#ytaf-glass"); dd = root.querySelector("#ytaf-dd");
     sizeLbl = root.querySelector(".ytaf-sizelbl");
+    root.querySelector("#ytaf-q").value = q;
+    setDDLbl(root.querySelector("#ytaf-fk"), KIND_OPTS.find(o => o[0] === kindFilter)[1]);
+    setDDLbl(root.querySelector("#ytaf-sk"), SORT_OPTS.find(o => o[0] === sortBy)[1]);
     applyCssVars(THEMES[themeName]);
     applySize(); renderPop(); initGlass();
     tog.addEventListener("click", () => isOpen ? closePanel() : openPanel());
     scrim.addEventListener("click", closePop);
     root.addEventListener("click", onClick);
-    root.addEventListener("input", ev => { if (ev.target.id === "ytaf-q") { q = ev.target.value; renderList(true); } });
+    root.addEventListener("input", ev => {
+      if (ev.target.id === "ytaf-q") {
+        q = ev.target.value;
+        try { localStorage.setItem("yt-af-q", q); } catch (e) {}
+        renderList(true);
+      }
+    });
     tbl.addEventListener("scroll", onTblScroll, { passive: true });
     root.addEventListener("keydown", onRootKey);
     dd.addEventListener("keydown", onDDKey);
@@ -443,8 +460,8 @@ void main(){
     const it = DD.items[i];
     if (!it || it.disabled) return;
     const btn = DD.btn, kind = DD.kind, key = DD.key;
-    if (kind === "fk") { kindFilter = it.value; setDDLbl(btn, it.label); closeDD(); renderList(true); }
-    else if (kind === "sk") { sortBy = it.value; setDDLbl(btn, it.label); closeDD(); renderList(true); }
+    if (kind === "fk") { kindFilter = it.value; try { localStorage.setItem("yt-af-kind", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); renderList(true); }
+    else if (kind === "sk") { sortBy = it.value; try { localStorage.setItem("yt-af-sort", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); renderList(true); }
     else { sel[key] = it.value; setDDLbl(btn, it.label + (it.mark ? " " + it.mark : "")); closeDD(); }
   }
   function onRootKey(e) {
