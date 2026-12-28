@@ -1,5 +1,4 @@
-// yt-af-panel.js — Liquid Glass UI · WebGPU (interior + rim) · sparkle particles
-// Timpa file lama dengan ini, lalu reload ekstensi & refresh tab YouTube.
+// yt-af-panel.js — Liquid Glass UI · sparkle particles
 (() => {
   if (window.__YTAFPanel) return;
   window.__YTAFPanel = true;
@@ -8,6 +7,7 @@
 
   let data = null, isOpen = true, host = null, root = null, toastTimer = 0;
   let q = "", kindFilter = "all", sortBy = "quality", popOpen = false;
+  const sel = {}; // pilihan sumber (client) per format
   const waiters = new Map();
   const fkey = f => f.itag + "|" + (f.trackId || "");
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -62,7 +62,13 @@
     const lang = f.trackId ? " " + f.trackId.split(".")[0] : "";
     return sanitize(data.title) + " [" + f.itag + " " + qy + " " + codecText(f).replace(/ \+ /g, "+") + lang + "]." + extOf(f);
   }
-  const variantOf = f => f.variants.find(v => v.url && !v.cipher) || f.variants.find(v => v.url) || f.variants[0];
+  function variantOf(f) {
+    const c = sel[fkey(f)];
+    return f.variants.find(v => v.client === c && v.url)
+      || f.variants.find(v => v.url && !v.cipher)
+      || f.variants.find(v => v.url)
+      || f.variants[0];
+  }
   const appendTitle = (u, name) => u + (u.indexOf("?") < 0 ? "?" : "&") + "title=" + encodeURIComponent(name);
   async function freshUrl(f) {
     const v = variantOf(f);
@@ -195,15 +201,18 @@ header{display:flex;align-items:center;gap:10px;padding:12px 14px 6px}
 h3{margin:10px 4px 4px;font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--sub);
   position:sticky;top:0;z-index:2;padding:6px 0;backdrop-filter:blur(6px)}
 h3 span{opacity:.6;font-weight:600}
-.row{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:54px;border-radius:13px;
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;min-height:54px;border-radius:13px;
   border-bottom:1px solid var(--hair);transition:background .2s;animation:rowIn .5s cubic-bezier(.22,1.2,.36,1) both}
 .row:hover{background:var(--chip)}
 @keyframes rowIn{from{opacity:0;transform:translateY(12px)}}
-.info{flex:1;min-width:0}
+.info{flex:1 1 150px;min-width:0}
 .q{font-size:14px;font-weight:650;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:9px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--onAcc)}
 .meta{font-size:11px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.act{display:flex;gap:6px}
+.srcwrap{flex:none}
+.src{height:32px;max-width:136px;font-size:11px;padding:0 22px 0 10px;border-radius:10px}
+.srcwrap::after{right:9px;width:6px;height:6px;margin-top:-4px;border-right-width:1.4px;border-bottom-width:1.4px}
+.act{display:flex;gap:6px;margin-left:auto}
 .act .ib{width:38px;height:38px;color:var(--acc)}
 .act .ib svg{width:17px;height:17px}
 .act .ib:hover{color:var(--acc2)}
@@ -304,12 +313,17 @@ h3 span{opacity:.6;font-weight:600}
   }
 
   function rowHtml(f, i) {
+    const v = variantOf(f);
     const qy = f.kind === "audio" ? br(f.averageBitrate || f.bitrate)
       : (f.height ? f.height + "p" + (f.fps && f.fps > 30 ? f.fps : "") : (f.quality || "?"));
     const track = f.track ? '<span class="badge">' + esc(f.track) + (f.isDefault ? " ★" : "") + "</span>" : "";
     const meta = [codecText(f), (f.container || "?").toUpperCase(), "#" + f.itag, size(f.clen)].join(" · ");
+    const opts = f.variants.map(x =>
+      '<option value="' + esc(x.client) + '"' + (v && x.client === v.client ? " selected" : "") + (x.url ? "" : " disabled") + ">" +
+      esc(x.client) + (x.url ? (x.cipher ? " 🔒" : x.throttled ? " 🐌" : "") : " · no url") + "</option>").join("");
     return '<div class="row" style="animation-delay:' + Math.min(i * 22, 360) + 'ms">' +
       '<div class="info"><div class="q">' + esc(qy) + track + '</div><div class="meta">' + esc(meta) + "</div></div>" +
+      '<span class="selwrap srcwrap"><select class="sel src" data-key="' + esc(fkey(f)) + '" title="Sumber URL">' + opts + "</select></span>" +
       '<div class="act">' +
       '<button class="ib" data-act="copy" data-key="' + esc(fkey(f)) + '" title="Salin URL">' + ICON_COPY + "</button>" +
       '<button class="ib" data-act="open" data-key="' + esc(fkey(f)) + '" title="Buka di tab">' + ICON_OPEN + "</button>" +
@@ -397,6 +411,7 @@ h3 span{opacity:.6;font-weight:600}
   function onChange(ev) {
     const s = ev.target.closest("select");
     if (!s) return;
+    if (s.dataset.key) { sel[s.dataset.key] = s.value; return; }
     if (s.id === "fk") { kindFilter = s.value; render(); }
     else if (s.id === "sk") { sortBy = s.value; render(); }
   }
