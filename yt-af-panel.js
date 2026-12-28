@@ -1,4 +1,4 @@
-// yt-af-panel.js — YT All Formats v2.1
+// yt-af-panel.js — YT All Formats v2.2 (blur CSS + edge gloss WebGL)
 (() => {
   if (window.__YTAFPanel) return;
   window.__YTAFPanel = true;
@@ -66,7 +66,6 @@
   let themeName = "dark";
   try { themeName = localStorage.getItem("yt-af-theme") || "dark"; } catch (e) {}
   if (!THEMES[themeName]) themeName = "dark";
-  const tintOf = th => rgba(th.tint, th.light ? .5 : .34);
   function applyCssVars(th) {
     const s = root.style;
     s.setProperty("--txt", th.txt); s.setProperty("--sub", th.sub);
@@ -108,8 +107,7 @@
 #ytaf-root :focus-visible{outline:1.5px solid var(--acc);outline-offset:2px}
 #ytaf-root .ytaf-glass{position:absolute;pointer-events:auto;color:var(--txt);background:var(--surfTint);border:1px solid var(--hair2);
   backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 24px 70px rgba(0,0,0,.38)}
-#ytaf-root.ytaf-gl .ytaf-glass{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
-#ytaf-root #ytaf-glass{position:absolute;inset:0;width:100%;height:100%;z-index:900;pointer-events:none}
+#ytaf-root #ytaf-glass{position:absolute;inset:0;width:100%;height:100%;z-index:1002;pointer-events:none}
 #ytaf-root #ytaf-tog{right:16px;bottom:16px;z-index:1000;height:50px;padding:0;border-radius:999px;font-size:14px;font-weight:600;
   visibility:hidden;transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .25s}
 #ytaf-root #ytaf-tog:hover{border-color:var(--hair)}
@@ -246,9 +244,8 @@
     const rs = debounce(onResize, 120);
     window.addEventListener("resize", rs, { passive: true });
     if (window.visualViewport) visualViewport.addEventListener("resize", rs, { passive: true });
-    window.addEventListener("scroll", () => { G.bgDirty = true; }, { capture: true, passive: true });
     document.addEventListener("fullscreenchange", onFullscreen);
-    window.addEventListener("yt-navigate-finish", () => { lastSig = ""; G.bgDirty = true; });
+    window.addEventListener("yt-navigate-finish", () => { lastSig = ""; });
     new ResizeObserver(() => { if (popOpen) placePop(); }).observe(panel);
   }
 
@@ -259,17 +256,14 @@
     toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
   }
 
-  // ---------- glass engine mandiri (WebGL, latar live bersih) ----------
-  const G = { ok: false, gl: null, uni: {}, bg: null, bgx: null, tex: null, lastBg: 0, rects: [], mouse: [0, 0], press: 0,
-    bgDirty: true, statT: -1, statKey: "", baseCv: null, baseX: null, vigCv: null, vigX: null,
-    vfcV: null, vfcId: 0, vRO: null, texW: 0, texH: 0 };
+  // ---------- edge gloss engine (WebGL di atas blur CSS; interior transparan) ----------
+  const G = { ok: false, gl: null, uni: {}, rects: [], mouse: [0, 0], press: 0 };
   const VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   const FS = `
 precision highp float;
-uniform vec2 uRes;uniform float uDpr,uTime,uPress,uTintA;uniform vec2 uMouse;
-uniform vec3 uTint,uAcc;uniform int uN;uniform vec4 uRect[3];uniform vec4 uPr[3];uniform sampler2D uBg;
+uniform vec2 uRes;uniform float uDpr,uTime,uPress;uniform vec2 uMouse;
+uniform vec3 uAcc,uAcc2;uniform int uN;uniform vec4 uRect[3];uniform vec4 uPr[3];
 float sdBox(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,vec2(0.)))+min(max(q.x,q.y),0.)-r;}
-vec3 samp(vec2 p){vec2 uv=clamp(p/uRes,vec2(0.),vec2(1.));return texture2D(uBg,uv).rgb;}
 void main(){
  vec2 p=gl_FragCoord.xy/uDpr;p.y=uRes.y-p.y;
  vec4 acc=vec4(0.);
@@ -280,22 +274,22 @@ void main(){
   float d=sdBox(lp,hs,pr.x);
   if(d>2.)continue;
   float inside=1.-smoothstep(-1.,1.,d);
-  float edge=(1.-smoothstep(0.,pr.y,-d))*inside;
+  float band=pr.y*(1.+uPress*.6);
+  float edge=(1.-smoothstep(0.,band,-d))*inside;
   vec2 e=vec2(1.5,0.);
   vec2 n=vec2(sdBox(lp+e.xy,hs,pr.x)-sdBox(lp-e.xy,hs,pr.x),sdBox(lp+e.yx,hs,pr.x)-sdBox(lp-e.yx,hs,pr.x));
   n=length(n)>1e-4?normalize(n):vec2(0.,-1.);
-  float wob=sin(p.x*.02+uTime*.6)*cos(p.y*.017-uTime*.4);
-  vec2 off=n*(edge*(16.+10.*uPress)+wob*1.5);
-  float ca=1.5+edge*2.5;
-  vec3 col=vec3(samp(p+off+n*ca).r,samp(p+off).g,samp(p+off-n*ca).b);
-  col=mix(col,uTint,uTintA);
   vec2 L=normalize(vec2(cos(uTime*.25),sin(uTime*.25)));
   vec2 Lm=normalize(uMouse-p+vec2(.001));
   float spec=pow(max(dot(n,L),0.),6.)*.5+pow(max(dot(n,Lm),0.),10.)*.35;
+  spec*=1.+uPress*1.2;
   float rim=edge*edge;
-  col+=uAcc*spec*rim+vec3(1.)*rim*.10;
-  col+=vec3(1.)*inside*smoothstep(2.,0.,abs(lp.y+hs.y-1.5))*.10;
-  float a=inside*pr.z;
+  float wob=.75+.25*sin(p.x*.02+uTime*.6)*cos(p.y*.017-uTime*.4);
+  vec3 gloss=mix(uAcc,uAcc2,.35+.35*sin(uTime*.2));
+  vec3 col=gloss*spec*rim*1.15+gloss*rim*.12*wob+vec3(1.)*rim*.07;
+  float top=inside*smoothstep(2.,0.,abs(lp.y+hs.y-1.5))*.12;
+  col+=vec3(1.)*top;
+  float a=clamp(rim*(.16+.84*spec)*wob+top,0.,1.)*pr.z;
   acc=vec4(col*a,a)+acc*(1.-a);
  }
  gl_FragColor=acc;
@@ -312,118 +306,32 @@ void main(){
       const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ["uRes", "uDpr", "uTime", "uPress", "uTintA", "uMouse", "uTint", "uAcc", "uN", "uRect", "uPr", "uBg"].forEach(n => G.uni[n] = gl.getUniformLocation(pr, n));
-      G.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, G.tex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.uniform1i(G.uni.uBg, 0);
-      G.bg = document.createElement("canvas"); G.bgx = G.bg.getContext("2d");
-      G.gl = gl; G.ok = true; root.classList.add("ytaf-gl");
+      ["uRes", "uDpr", "uTime", "uPress", "uMouse", "uAcc", "uAcc2", "uN", "uRect", "uPr"].forEach(n => G.uni[n] = gl.getUniformLocation(pr, n));
+      G.gl = gl; G.ok = true;
     } catch (e) { G.ok = false; }
-  }
-  function findVideo() {
-    return document.querySelector("video.html5-main-video") || document.querySelector("video");
-  }
-  // Sinkronkan update tekstur dengan frame video asli (requestVideoFrameCallback)
-  function hookVideo(v) {
-    if (G.vfcV === v) return;
-    if (G.vfcV && G.vfcV.cancelVideoFrameCallback) { try { G.vfcV.cancelVideoFrameCallback(G.vfcId); } catch (e) {} }
-    if (G.vRO) G.vRO.disconnect();
-    G.vfcV = v; G.vfcId = 0; G.bgDirty = true;
-    if (!v) return;
-    if (v.requestVideoFrameCallback) {
-      const tick = () => { G.bgDirty = true; G.vfcId = v.requestVideoFrameCallback(tick); };
-      G.vfcId = v.requestVideoFrameCallback(tick);
-    }
-    G.vRO = new ResizeObserver(() => { G.bgDirty = true; }); // theater mode / ukuran player berubah
-    G.vRO.observe(v);
-  }
-  function pageColor() {
-    const el = document.querySelector("ytd-app") || document.body;
-    const c = el && getComputedStyle(el).backgroundColor;
-    if (c && c !== "transparent" && c !== "rgba(0, 0, 0, 0)") return c;
-    return document.documentElement.hasAttribute("dark") ? "#0f0f0f" : "#f9f9f9";
-  }
-  // Layer statis (warna halaman + blob halus + vignette) — dirender ulang max ~8fps, murah
-  function paintStatic(t, w, h) {
-    const th = THEMES[themeName];
-    if (!G.baseCv) {
-      G.baseCv = document.createElement("canvas"); G.baseX = G.baseCv.getContext("2d");
-      G.vigCv = document.createElement("canvas"); G.vigX = G.vigCv.getContext("2d");
-    }
-    if (G.baseCv.width !== w || G.baseCv.height !== h) {
-      G.baseCv.width = w; G.baseCv.height = h; G.vigCv.width = w; G.vigCv.height = h;
-    }
-    const x = G.baseX;
-    x.fillStyle = pageColor(); x.fillRect(0, 0, w, h);
-    const blob = (cx, cy, r, col, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; x.fillRect(0, 0, w, h); };
-    blob(w * (.25 + .1 * Math.sin(t * .13)), h * .3, w * .5, th.acc, .07);
-    blob(w * .8, h * (.6 + .1 * Math.cos(t * .1)), w * .45, th.acc2, .05);
-    const vx = G.vigX;
-    vx.clearRect(0, 0, w, h);
-    const vg = vx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .75);
-    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, th.light ? "rgba(0,0,0,.08)" : "rgba(0,0,0,.28)");
-    vx.fillStyle = vg; vx.fillRect(0, 0, w, h);
-  }
-  function paintBg(t) {
-    const th = THEMES[themeName];
-    const vw = G.vw || innerWidth, vh = G.vh || innerHeight;
-    const w = Math.max(2, Math.round(vw / 2)), h = Math.max(2, Math.round(vh / 2));
-    if (G.bg.width !== w || G.bg.height !== h) { G.bg.width = w; G.bg.height = h; G.statT = -1; }
-    if (G.statKey !== themeName || t - G.statT > .12) { G.statKey = themeName; G.statT = t; paintStatic(t, w, h); }
-    const x = G.bgx;
-    x.globalAlpha = 1;
-    x.drawImage(G.baseCv, 0, 0);
-    const v = findVideo();
-    hookVideo(v);
-    if (v && v.readyState >= 2 && v.videoWidth) {
-      // KUNCI FIX: gambar video di posisi Layar sebenarnya, bukan cover fullscreen
-      const r = v.getBoundingClientRect();
-      if (r.width > 1 && r.height > 1 && r.right > G.vx && r.bottom > G.vy && r.left < G.vx + vw && r.top < G.vy + vh) {
-        const kx = w / vw, ky = h / vh;
-        const s = Math.min(r.width / v.videoWidth, r.height / v.videoHeight);
-        const dw = v.videoWidth * s, dh = v.videoHeight * s;
-        const dx = (r.left - G.vx) + (r.width - dw) / 2, dy = (r.top - G.vy) + (r.height - dh) / 2;
-        try { x.drawImage(v, dx * kx, dy * ky, dw * kx, dh * ky); } catch (e) {}
-      }
-    }
-    x.fillStyle = rgba(th.tint, th.light ? .18 : .26); x.fillRect(0, 0, w, h);
-    x.drawImage(G.vigCv, 0, 0);
-    const gl = G.gl;
-    gl.bindTexture(gl.TEXTURE_2D, G.tex);
-    if (G.texW !== w || G.texH !== h) { G.texW = w; G.texH = h; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, G.bg); }
-    else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, G.bg); // upload lebih murah per frame
   }
   function drawGlass(t) {
     if (!G.ok) return;
     const gl = G.gl, dpr = Math.min(1.75, devicePixelRatio || 1);
     const vr = glassCv.getBoundingClientRect();
     const vw = vr.width || 1, vh = vr.height || 1;
-    G.vw = vw; G.vh = vh; G.vx = vr.left; G.vy = vr.top;
     const W = Math.max(2, Math.round(vw * dpr)), H = Math.max(2, Math.round(vh * dpr));
     if (glassCv.width !== W || glassCv.height !== H) { glassCv.width = W; glassCv.height = H; }
     gl.viewport(0, 0, W, H);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     G.rects.length = 0;
-    if (tog.style.visibility === "visible") { const r = tog.getBoundingClientRect();
-      G.rects.push([r.left - vr.left, r.top - vr.top, r.width, r.height, 25, 14, 1]); }
-    if (panel.style.visibility === "visible") { const r = panel.getBoundingClientRect();
-      G.rects.push([r.left - vr.left, r.top - vr.top, r.width, r.height, 26, Math.min(r.width, r.height) * .16, 1]); }
+    if (tog.style.visibility === "visible") { const r = tog.getBoundingClientRect(); G.rects.push([r.left - vr.left, r.top - vr.top, r.width, r.height, 25, 12, 1]); }
+    if (panel.style.visibility === "visible") { const r = panel.getBoundingClientRect(); G.rects.push([r.left - vr.left, r.top - vr.top, r.width, r.height, 26, Math.min(r.width, r.height) * .16, 1]); }
     if (!G.rects.length) return;
-    const v = G.vfcV, hasVfc = !!(v && v.requestVideoFrameCallback);
-    const playing = !!(v && !v.paused && !v.ended && v.readyState >= 2);
-    // Ada rVFC → update persis tiap frame video (24–60fps).
-    // Tidak ada rVFC → update tiap rAF saat playing. Diam → fallback 8fps utk animasi ambient.
-    if (G.bgDirty || (playing && !hasVfc) || t - G.lastBg > .12) { G.lastBg = t; G.bgDirty = false; paintBg(t); }
     const th = THEMES[themeName];
     const rect = new Float32Array(12), pr = new Float32Array(12);
     G.rects.forEach((r, i) => { rect.set(r.slice(0, 4), i * 4); pr.set([r[4], r[5], r[6], 0], i * 4); });
     gl.uniform2f(G.uni.uRes, vw, vh);
     gl.uniform1f(G.uni.uDpr, dpr); gl.uniform1f(G.uni.uTime, RM ? 0 : t); gl.uniform1f(G.uni.uPress, G.press);
-    gl.uniform2f(G.uni.uMouse, G.mouse[0], G.mouse[1]);
-    const tc = hex(th.tint), ac = hex(th.acc);
-    gl.uniform3f(G.uni.uTint, tc[0], tc[1], tc[2]); gl.uniform1f(G.uni.uTintA, th.light ? .5 : .34);
+    gl.uniform2f(G.uni.uMouse, G.mouse[0] - vr.left, G.mouse[1] - vr.top);
+    const ac = hex(th.acc), ac2 = hex(th.acc2);
     gl.uniform3f(G.uni.uAcc, ac[0], ac[1], ac[2]);
+    gl.uniform3f(G.uni.uAcc2, ac2[0], ac2[1], ac2[2]);
     gl.uniform1i(G.uni.uN, G.rects.length);
     gl.uniform4fv(G.uni.uRect, rect); gl.uniform4fv(G.uni.uPr, pr);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -467,9 +375,8 @@ void main(){
     applySize(); if (popOpen) placePop();
     toastMsg("Ukuran panel: " + sizeMode.toUpperCase());
   }
-  function onResize() { G.bgDirty = true; applySize(); if (popOpen) placePop(); }
+  function onResize() { applySize(); if (popOpen) placePop(); }
   function onFullscreen() {
-    G.bgDirty = true;
     const fs = document.fullscreenElement;
     if (fs) fs.appendChild(root); else document.documentElement.appendChild(root);
   }
@@ -545,7 +452,7 @@ void main(){
     themeName = name;
     try { localStorage.setItem("yt-af-theme", name); } catch (e) {}
     applyCssVars(THEMES[name]);
-    sprites.clear(); G.lastBg = 0; G.bgDirty = true; G.statKey = "";
+    sprites.clear();
     renderPop();
     toastMsg("Tema " + THEMES[name].name);
   }
