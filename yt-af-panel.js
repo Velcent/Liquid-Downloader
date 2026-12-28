@@ -53,7 +53,7 @@
   // ---------- tema ----------
   const THEMES = {
     dark:   { name: "Dark",   light: false, tint: "#0b0e13", acc: "#e9c87e", acc2: "#f6e3b4", txt: "#f5f2ea", sub: "#a7a294", onAcc: "#141210", spark: ["#f6e3b4", "#e9c87e", "#ffffff"] },
-    light:  { name: "Light",  light: true,  tint: "#f7f4ee", acc: "#b3874e", acc2: "#d9b98a", txt: "#2b2620", sub: "#8a8272", onAcc: "#ffffff", spark: ["#d9b98a", "#b3874e", "#ffffff"] },
+    light:  { name: "Light",  light: true,  tint: "#f7f3ea", acc: "#8f6128", acc2: "#b5813a", txt: "#241f18", sub: "#5f5747", onAcc: "#ffffff", spark: ["#b5813a", "#8f6128", "#ffffff"] },
     pink:   { name: "Pink",   light: false, tint: "#160d12", acc: "#ff7fb0", acc2: "#ffc2d8", txt: "#ffeef5", sub: "#c98ba4", onAcc: "#2a0f1c", spark: ["#ffc2d8", "#ff7fb0", "#fff1f7"] },
     green:  { name: "Green",  light: false, tint: "#0a120d", acc: "#3ddc97", acc2: "#a9f0cf", txt: "#eafcf2", sub: "#8fbfa8", onAcc: "#0a1f14", spark: ["#a9f0cf", "#3ddc97", "#ffffff"] },
     purple: { name: "Purple", light: false, tint: "#100c19", acc: "#b78cff", acc2: "#e0ccff", txt: "#f3edff", sub: "#a795c9", onAcc: "#1d1230", spark: ["#e0ccff", "#b78cff", "#ffffff"] },
@@ -68,15 +68,18 @@
   if (!THEMES[themeName]) themeName = "dark";
   function applyCssVars(th) {
     const s = root.style;
+    root.classList.toggle("ytaf-light", !!th.light);
     s.setProperty("--txt", th.txt); s.setProperty("--sub", th.sub);
     s.setProperty("--acc", th.acc); s.setProperty("--acc2", th.acc2); s.setProperty("--onAcc", th.onAcc);
-    s.setProperty("--hair", th.light ? "rgba(40,30,20,.16)" : "rgba(255,255,255,.12)");
-    s.setProperty("--hair2", th.light ? "rgba(40,30,20,.09)" : "rgba(255,255,255,.07)");
-    s.setProperty("--chip", th.light ? "rgba(40,30,20,.05)" : "rgba(255,255,255,.06)");
-    s.setProperty("--surfTint", rgba(th.tint, th.light ? .55 : .5));
-    s.setProperty("--popTint", rgba(th.tint, th.light ? .82 : .72));
-    s.setProperty("--edgeHi", th.light ? "rgba(255,255,255,.8)" : "rgba(255,255,255,.18)");
-    s.setProperty("--edgeIn", th.light ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.06)");
+    s.setProperty("--hair", th.light ? "rgba(70,52,28,.30)" : "rgba(255,255,255,.12)");
+    s.setProperty("--hair2", th.light ? "rgba(70,52,28,.16)" : "rgba(255,255,255,.07)");
+    s.setProperty("--chip", th.light ? "rgba(70,52,28,.08)" : "rgba(255,255,255,.06)");
+    s.setProperty("--surfTint", rgba(th.tint, th.light ? .88 : .5));
+    s.setProperty("--popTint", rgba(th.tint, th.light ? .97 : .72));
+    s.setProperty("--edgeHi", th.light ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.18)");
+    s.setProperty("--edgeIn", th.light ? "rgba(70,52,28,.18)" : "rgba(255,255,255,.06)");
+    s.setProperty("--shadow", th.light ? "0 24px 70px rgba(70,52,28,.30),0 4px 18px rgba(70,52,28,.16)" : "0 24px 70px rgba(0,0,0,.38)");
+    s.setProperty("--popShadow", th.light ? "0 18px 50px rgba(70,52,28,.28)" : "0 18px 50px rgba(0,0,0,.45)");
     s.setProperty("color-scheme", th.light ? "light" : "dark");
   }
 
@@ -119,7 +122,7 @@
 #ytaf-root [hidden]{display:none!important}
 #ytaf-root :focus-visible{outline:1.5px solid var(--acc);outline-offset:2px}
 #ytaf-root .ytaf-glass{position:absolute;pointer-events:auto;color:var(--txt);background:var(--surfTint);border:1px solid var(--hair2);
-  backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 24px 70px rgba(0,0,0,.38)}
+  backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--shadow)}
 #ytaf-root #ytaf-glass{position:absolute;inset:0;width:100%;height:100%;z-index:1002;pointer-events:none}
 #ytaf-root #ytaf-tog{right:16px;bottom:16px;z-index:1000;height:50px;padding:0;border-radius:999px;font-size:14px;font-weight:600;
   visibility:hidden;transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .25s}
@@ -235,6 +238,13 @@
 #ytaf-root #ytaf-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #ytaf-root #ytaf-toast.err{color:#ff8f8f}
 #ytaf-root #ytaf-fx{position:absolute;inset:0;width:100%;height:100%;z-index:1300;pointer-events:none}
+#ytaf-root.ytaf-light .ytaf-glass{backdrop-filter:blur(22px) saturate(1.15);-webkit-backdrop-filter:blur(22px) saturate(1.15)}
+#ytaf-root.ytaf-light .ytaf-num{font-weight:400}
+#ytaf-root.ytaf-light .ytaf-tbl h3 span,#ytaf-root.ytaf-light .ytaf-cur span{opacity:.9}
+#ytaf-root.ytaf-light #ytaf-tog b,#ytaf-root.ytaf-light .ytaf-sizelbl{background-image:linear-gradient(135deg,var(--acc) 35%,var(--acc2))}
+#ytaf-root.ytaf-light .ytaf-opt[aria-selected="true"]{color:var(--acc);font-weight:600}
+#ytaf-root.ytaf-light .ytaf-act .ytaf-ib:hover{color:#6e4a1c}
+#ytaf-root.ytaf-light #ytaf-toast.err{color:#b3261e}
 @media (max-width:560px){#ytaf-root #ytaf-panel{left:12px;right:12px;width:auto;bottom:78px}#ytaf-root #ytaf-tog{right:12px;bottom:12px}}
 @media (prefers-reduced-motion:reduce){#ytaf-root *{animation:none!important;transition:none!important}}
 `;
