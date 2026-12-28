@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
   "name": "YT All Formats",
-  "version": "2.1",
+  "version": "2.2",
   "minimum_chrome_version": "111",
-  "permissions": ["downloads"],
+  "permissions": ["downloads", "activeTab"],
+  "action": { "default_title": "YT All Formats" },
+  "background": { "service_worker": "yt-af-bg.js" },
   "content_scripts": [
     { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-page.js"], "run_at": "document_start", "world": "MAIN" },
     { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-panel.js"], "run_at": "document_idle" }

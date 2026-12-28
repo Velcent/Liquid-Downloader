@@ -99,6 +99,11 @@
   const I_OPEN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>`;
   const I_CLOSE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
   const I_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>`;
+  const I_DL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M4 16.5v1A3.5 3.5 0 0 0 7.5 21h9a3.5 3.5 0 0 0 3.5-3.5v-1"/></svg>`;
+  const I_PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.6" height="14" rx="1.8"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.8"/></svg>`;
+  const I_PLAY = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8.2 5.6v12.8L18.6 12Z"/></svg>`;
+  const I_TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5.6A1.6 1.6 0 0 1 11.1 4h1.8a1.6 1.6 0 0 1 1.6 1.6V7"/><path d="m6.3 7 .8 11.3a2 2 0 0 0 2 1.9h5.8a2 2 0 0 0 2-1.9L17.7 7"/><path d="M10 11.2v5M14 11.2v5"/></svg>`;
+  const I_GEAR = `<svg viewBox="0 0 24 24" fill="none" stroke="url(#ytg-g)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${grad("ytg-g")}<circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 
   // ---------- opsi dropdown ----------
   const KIND_OPTS = [["all", "Semua"], ["video", "Video"], ["audio", "Audio"], ["muxed", "Video + Audio"]];
@@ -249,6 +254,74 @@
 #ytaf-root.ytaf-light .ytaf-opt[aria-selected="true"]{color:var(--acc);font-weight:600}
 #ytaf-root.ytaf-light .ytaf-act .ytaf-ib:hover{color:#6e4a1c}
 #ytaf-root.ytaf-light #ytaf-toast.err{color:#b3261e}
+
+/* ===== download manager & tabs ===== */
+#ytaf-root .ytaf-tabs{position:relative;flex:none;display:flex;background:var(--chip);border:1px solid var(--hair2);border-radius:999px;padding:3px}
+#ytaf-root .ytaf-tabpill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:999px;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 2px 10px rgba(0,0,0,.28);transition:transform .34s cubic-bezier(.3,1.25,.4,1)}
+#ytaf-root #ytaf-panel[data-view="dl"] .ytaf-tabpill{transform:translateX(100%)}
+#ytaf-root .ytaf-tab{position:relative;z-index:1;flex:1;min-width:84px;height:30px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);transition:color .25s}
+#ytaf-root .ytaf-tab.on{color:var(--onAcc)}
+#ytaf-root .ytaf-tabb{font-size:9px;font-weight:700;line-height:1;padding:2.5px 6px;border-radius:999px;background:color-mix(in srgb,currentColor 16%,transparent);font-variant-numeric:tabular-nums}
+#ytaf-root .ytaf-tabb.pulse{animation:ytPulse .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes ytPulse{40%{transform:scale(1.35)}}
+#ytaf-root .ytaf-views{position:relative;flex:1;min-height:0;overflow:hidden}
+#ytaf-root .ytaf-view{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
+#ytaf-root .ytaf-vlist{transform:none;opacity:1;visibility:visible;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s ease,visibility 0s}
+#ytaf-root .ytaf-vdl{transform:translateX(102%);opacity:0;visibility:hidden;pointer-events:none;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s ease,visibility 0s .42s}
+#ytaf-root #ytaf-panel[data-view="dl"] .ytaf-vlist{transform:translateX(-26%);opacity:0;visibility:hidden;pointer-events:none;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s ease,visibility 0s .42s}
+#ytaf-root #ytaf-panel[data-view="dl"] .ytaf-vdl{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s ease,visibility 0s}
+#ytaf-root #ytaf-panel.ytaf-narrow .ytaf-ttl{display:none}
+#ytaf-root #ytaf-panel.ytaf-narrow .ytaf-tabs{margin-right:auto}
+#ytaf-root .ytaf-dlsum{flex:1;min-width:0;font-size:10px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ytaf-root .ytaf-dllist{padding:0 16px 16px}
+#ytaf-root .ytaf-dlrow{padding:12px 10px 13px;border-bottom:1px solid var(--hair2);border-radius:14px;transition:background .2s,opacity .24s,transform .24s}
+#ytaf-root .ytaf-dlrow:hover{background:var(--chip)}
+#ytaf-root .ytaf-dlrow:last-child{border-bottom:0}
+#ytaf-root .ytaf-dlrow.ytaf-anim{animation:ytRow .5s cubic-bezier(.22,1.2,.36,1) both}
+#ytaf-root .ytaf-dlrow.out{opacity:0;transform:translateX(26px)}
+#ytaf-root .ytaf-dlrow.flash{animation:ytFlash 1.1s ease}
+@keyframes ytFlash{0%,55%{background:color-mix(in srgb,var(--acc) 14%,transparent)}}
+#ytaf-root .ytaf-dltop{display:flex;align-items:center;gap:10px}
+#ytaf-root .ytaf-dlinfo{flex:1;min-width:0}
+#ytaf-root .ytaf-dlname{font-size:12.5px;font-weight:500;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ytaf-root .ytaf-dlmeta{font-size:9px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ytaf-root .ytaf-dltrack{position:relative;height:6px;margin-top:10px;border-radius:999px;background:var(--chip);overflow:hidden}
+#ytaf-root .ytaf-dlfill{position:absolute;top:0;bottom:0;left:0;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc2));box-shadow:0 0 10px color-mix(in srgb,var(--acc) 55%,transparent);transition:width .35s ease}
+#ytaf-root .ytaf-dlrow[data-state="downloading"] .ytaf-dlfill::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);animation:ytShim 1.6s linear infinite}
+@keyframes ytShim{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#ytaf-root .ytaf-dlrow[data-state="paused"] .ytaf-dlfill{opacity:.5;box-shadow:none}
+#ytaf-root .ytaf-dlrow[data-state="error"] .ytaf-dlfill{background:#ff8f8f;box-shadow:none}
+#ytaf-root .ytaf-dlfill.indet{width:100%!important;opacity:.35;animation:ytIndet 1.4s ease-in-out infinite}
+@keyframes ytIndet{50%{opacity:.15}}
+#ytaf-root .ytaf-dlstats{display:flex;align-items:center;gap:10px;margin-top:7px;font-size:10px;color:var(--sub);letter-spacing:.05em;font-variant-numeric:tabular-nums}
+#ytaf-root .ytaf-dlpct{font-size:11px;font-weight:700;color:var(--txt);min-width:34px}
+#ytaf-root .ytaf-dlstat{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ytaf-root .ytaf-dlstate{flex:none;display:flex;align-items:center;gap:5px;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+#ytaf-root .ytaf-dlstate::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+#ytaf-root .ytaf-dlrow[data-state="downloading"] .ytaf-dlstate{color:var(--acc)}
+#ytaf-root .ytaf-dlrow[data-state="downloading"] .ytaf-dlstate::before{animation:ytBlink 1s ease-in-out infinite}
+@keyframes ytBlink{50%{opacity:.25}}
+#ytaf-root .ytaf-dlrow[data-state="done"] .ytaf-dlstate{color:var(--acc2)}
+#ytaf-root .ytaf-dlrow[data-state="error"] .ytaf-dlstate{color:#ff8f8f}
+#ytaf-root .ytaf-ib.ytaf-danger:hover{border-color:#ff8f8f;color:#ff8f8f}
+#ytaf-root .ytaf-dlempty{padding:52px 16px;text-align:center;color:var(--sub)}
+#ytaf-root .ytaf-dlempty svg{width:38px;height:38px;margin:0 auto 12px;opacity:.5}
+#ytaf-root .ytaf-dlempty div{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+#ytaf-root .ytaf-dlempty p{margin-top:6px;font-size:10px;letter-spacing:.04em;opacity:.8}
+#ytaf-root #ytaf-pop.ytaf-popset{grid-template-columns:1fr;gap:13px}
+#ytaf-root .ytaf-setsec{display:flex;flex-direction:column;gap:8px}
+#ytaf-root .ytaf-setlbl{display:flex;align-items:baseline;justify-content:space-between;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--txt)}
+#ytaf-root .ytaf-setlbl span{font-size:8.5px;color:var(--sub);letter-spacing:.12em}
+#ytaf-root .ytaf-chips{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+#ytaf-root .ytaf-chip{aspect-ratio:1;border-radius:11px;border:1px solid var(--hair2);background:var(--chip);color:var(--sub);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .2s,color .2s,background .2s,box-shadow .2s}
+#ytaf-root .ytaf-chip:hover{border-color:var(--acc);color:var(--txt)}
+#ytaf-root .ytaf-chip:active{transform:scale(.88)}
+#ytaf-root .ytaf-chip.sel{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent;color:var(--onAcc);box-shadow:0 0 12px color-mix(in srgb,var(--acc) 55%,transparent)}
+#ytaf-root .ytaf-setnote{font-size:9.5px;line-height:1.5;color:var(--sub);letter-spacing:.03em}
+#ytaf-root.ytaf-light .ytaf-dlrow[data-state="error"] .ytaf-dlstate{color:#b3261e}
+#ytaf-root.ytaf-light .ytaf-dlrow[data-state="error"] .ytaf-dlfill{background:#b3261e}
+#ytaf-root.ytaf-light .ytaf-ib.ytaf-danger:hover{border-color:#b3261e;color:#b3261e}
+
 @media (max-width:560px){#ytaf-root #ytaf-panel{left:12px;right:12px;width:auto;bottom:78px}#ytaf-root #ytaf-tog{right:12px;bottom:12px}}
 @media (prefers-reduced-motion:reduce){#ytaf-root *{animation:none!important;transition:none!important}}
 `;
@@ -265,21 +338,40 @@
     root.insertAdjacentHTML("beforeend",
       '<canvas id="ytaf-glass"></canvas><canvas id="ytaf-fx"></canvas>' +
       '<button id="ytaf-tog" class="ytaf-glass" title="Buka panel format"></button>' +
-      '<section id="ytaf-panel" class="ytaf-glass"><div class="ytaf-pin">' +
-        '<header class="ytaf-head"><div class="ytaf-ttl"></div>' +
+      '<section id="ytaf-panel" class="ytaf-glass" data-view="list"><div class="ytaf-pin">' +
+        '<header class="ytaf-head">' +
+          '<div class="ytaf-tabs" role="tablist">' +
+            '<span class="ytaf-tabpill"></span>' +
+            '<button class="ytaf-tab on" data-act="view" data-view="list" role="tab" aria-selected="true" title="Daftar format">Format</button>' +
+            '<button class="ytaf-tab" data-act="view" data-view="dl" role="tab" aria-selected="false" title="Download manager">Unduhan<span class="ytaf-tabb" hidden>0</span></button>' +
+          '</div>' +
+          '<div class="ytaf-ttl"></div>' +
           '<button class="ytaf-ib" data-act="size" title="Ukuran panel (S/M/L)"><span class="ytaf-sizelbl">M</span></button>' +
           '<button class="ytaf-ib" data-act="close" title="Tutup">' + I_CLOSE + '</button></header>' +
-        '<div class="ytaf-bar"><input type="search" id="ytaf-q" placeholder="Cari format…">' +
-          '<span class="ytaf-selwrap"><button type="button" id="ytaf-fk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="fk" title="Jenis format" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Semua</span></button></span>' +
-          '<span class="ytaf-selwrap"><button type="button" id="ytaf-sk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="sk" title="Urutkan" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Kualitas</span></button></span>' +
-          '<button class="ytaf-ib" data-act="theme" title="Tema">' + I_THEME + '</button>' +
-          '<button class="ytaf-ib" data-act="refresh" title="Refresh">' + I_REFRESH + '</button></div>' +
-        '<h3 class="ytaf-cur" id="ytaf-cur" hidden></h3><div class="ytaf-tbl"></div></div></section>' +
+        '<div class="ytaf-views">' +
+          '<div class="ytaf-view ytaf-vlist">' +
+            '<div class="ytaf-bar"><input type="search" id="ytaf-q" placeholder="Cari format…">' +
+              '<span class="ytaf-selwrap"><button type="button" id="ytaf-fk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="fk" title="Jenis format" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Semua</span></button></span>' +
+              '<span class="ytaf-selwrap"><button type="button" id="ytaf-sk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="sk" title="Urutkan" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Kualitas</span></button></span>' +
+              '<button class="ytaf-ib" data-act="theme" title="Tema">' + I_THEME + '</button>' +
+              '<button class="ytaf-ib" data-act="refresh" title="Refresh">' + I_REFRESH + '</button></div>' +
+            '<h3 class="ytaf-cur" id="ytaf-cur" hidden></h3><div class="ytaf-tbl"></div>' +
+          '</div>' +
+          '<div class="ytaf-view ytaf-vdl">' +
+            '<div class="ytaf-bar ytaf-dlbar"><div class="ytaf-dlsum">Tidak ada unduhan</div>' +
+              '<button class="ytaf-ib" data-act="dlclear" title="Bersihkan yang selesai/gagal">' + I_TRASH + '</button>' +
+              '<button class="ytaf-ib" data-act="settings" title="Pengaturan unduhan">' + I_GEAR + '</button></div>' +
+            '<div class="ytaf-tbl ytaf-dllist"></div>' +
+          '</div>' +
+        '</div>' +
+      '</div></section>' +
       '<div id="ytaf-scrim"></div><div id="ytaf-pop"></div><div id="ytaf-dd" role="listbox" tabindex="-1" aria-label="Pilihan"></div><div id="ytaf-toast"></div>');
     document.documentElement.appendChild(root);
     tog = root.querySelector("#ytaf-tog"); panel = root.querySelector("#ytaf-panel");
-    tbl = root.querySelector(".ytaf-tbl"); ttl = root.querySelector(".ytaf-ttl");
+    tbl = root.querySelector(".ytaf-vlist .ytaf-tbl"); ttl = root.querySelector(".ytaf-ttl");
     cur = root.querySelector("#ytaf-cur");
+    dllist = root.querySelector(".ytaf-dllist"); dlsum = root.querySelector(".ytaf-dlsum");
+    tabb = root.querySelector(".ytaf-tabb");
     pop = root.querySelector("#ytaf-pop"); scrim = root.querySelector("#ytaf-scrim");
     toast = root.querySelector("#ytaf-toast"); fxCv = root.querySelector("#ytaf-fx");
     glassCv = root.querySelector("#ytaf-glass"); dd = root.querySelector("#ytaf-dd");
@@ -623,7 +715,8 @@ void main(){
     return `<div class="ytaf-row${anim ? " ytaf-anim" : ""}"${anim ? ` style="animation-delay:${Math.min(i * 22, 360)}ms"` : ""}>` +
       `<div class="ytaf-info"><div class="ytaf-q"><span class="ytaf-num">${esc(qy)}</span>${track}</div><div class="ytaf-meta">${esc(meta)}</div></div>` +
       `<span class="ytaf-selwrap ytaf-srcwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-act="dd" data-dd="src" data-key="${esc(fkey(f))}" title="Sumber URL" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">${lbl}</span></button></span>` +
-      `<div class="ytaf-act"><button class="ytaf-ib" data-act="copy" data-key="${esc(fkey(f))}" title="Salin URL">${I_COPY}</button>` +
+      `<div class="ytaf-act"><button class="ytaf-ib" data-act="dl" data-key="${esc(fkey(f))}" title="Unduh">${I_DL}</button>` +
+      `<button class="ytaf-ib" data-act="copy" data-key="${esc(fkey(f))}" title="Salin URL">${I_COPY}</button>` +
       `<button class="ytaf-ib" data-act="open" data-key="${esc(fkey(f))}" title="Buka di tab">${I_OPEN}</button></div></div>`;
   }
   function renderList(anim) {
@@ -657,15 +750,30 @@ void main(){
     tog.innerHTML = '<span class="ytaf-tog-in">' + I_LOGO + "<b>" + data.formats.length + "</b></span>";
     showTog();
     renderList(false);
+    renderDL();
     if (isOpen && panel.style.visibility !== "visible") openPanel();
   }
 
   // ---------- popover tema ----------
   function renderPop() {
-    pop.innerHTML = '<div class="ytaf-popttl">Tema<button class="ytaf-ib" data-act="closepop" title="Tutup">' + I_CLOSE + "</button></div>" +
-      ORDER.map(k => { const t = THEMES[k];
-        return `<button class="ytaf-sw${k === themeName ? " sel" : ""}" data-theme="${k}" title="${t.name}"><span class="ytaf-dotwrap"><span class="ytaf-dot" style="background:linear-gradient(135deg,${t.acc},${t.tint},${t.acc2})"></span><span class="ytaf-ck">${I_CHECK}</span></span><span>${t.name}</span></button>`;
-      }).join("");
+    if (popKind === "settings") {
+      pop.classList.add("ytaf-popset");
+      const chips = (attr, cur) => {
+        let h = "";
+        for (let n = 1; n <= 8; n++) h += `<button class="ytaf-chip${n === cur ? " sel" : ""}" data-${attr}="${n}" title="${n}">${n}</button>`;
+        return h;
+      };
+      pop.innerHTML = '<div class="ytaf-popttl">Pengaturan<button class="ytaf-ib" data-act="closepop" title="Tutup">' + I_CLOSE + "</button></div>" +
+        '<div class="ytaf-setsec"><div class="ytaf-setlbl">Koneksi / item <span>maks 8</span></div><div class="ytaf-chips">' + chips("setconn", maxConn) + "</div></div>" +
+        '<div class="ytaf-setsec"><div class="ytaf-setlbl">Unduhan paralel <span>maks 8</span></div><div class="ytaf-chips">' + chips("setpar", maxPar) + "</div></div>" +
+        '<div class="ytaf-setnote">Koneksi ganda mengunduh beberapa bagian file sekaligus. Perubahan langsung berlaku; antrean menyesuaikan otomatis.</div>';
+    } else {
+      pop.classList.remove("ytaf-popset");
+      pop.innerHTML = '<div class="ytaf-popttl">Tema<button class="ytaf-ib" data-act="closepop" title="Tutup">' + I_CLOSE + "</button></div>" +
+        ORDER.map(k => { const t = THEMES[k];
+          return `<button class="ytaf-sw${k === themeName ? " sel" : ""}" data-theme="${k}" title="${t.name}"><span class="ytaf-dotwrap"><span class="ytaf-dot" style="background:linear-gradient(135deg,${t.acc},${t.tint},${t.acc2})"></span><span class="ytaf-ck">${I_CHECK}</span></span><span>${t.name}</span></button>`;
+        }).join("");
+    }
   }
   function placePop() {
     const r = panel.getBoundingClientRect();
@@ -674,7 +782,7 @@ void main(){
     pop.style.left = (r.left + r.width / 2) + "px";
     pop.style.top = (r.top + r.height / 2) + "px";
   }
-  function openPop() { closeDD(false); popOpen = true; placePop(); pop.classList.add("open"); scrim.classList.add("open"); }
+  function openPop(kind) { popKind = kind || "theme"; renderPop(); closeDD(false); popOpen = true; placePop(); pop.classList.add("open"); scrim.classList.add("open"); }
   function closePop() { popOpen = false; pop.classList.remove("open"); scrim.classList.remove("open"); }
   function setTheme(name) {
     themeName = name;
@@ -685,22 +793,433 @@ void main(){
     toastMsg("Tema " + THEMES[name].name);
   }
 
+  // ---------- download manager ----------
+  let view = "list", popKind = "theme", dlLastT = 0;
+  let dllist, dlsum, tabb;
+  const DL = { items: [], nextId: 1 };
+  const DLREF = new Map();
+  let maxConn = 8, maxPar = 3;
+  try {
+    maxConn = parseInt(localStorage.getItem("yt-af-maxconn"), 10) || 8;
+    maxPar = parseInt(localStorage.getItem("yt-af-maxpar"), 10) || 3;
+  } catch (e) {}
+  maxConn = Math.min(8, Math.max(1, maxConn));
+  maxPar = Math.min(8, Math.max(1, maxPar));
+  const SEG = 4 * 1048576; // 4 MB per segmen
+  const STATE_LBL = { queued: "Antre", downloading: "Mengunduh", paused: "Dijeda", done: "Selesai", error: "Gagal" };
+  const sp = b => !b || b < 1 ? "0 KB/s" : size(b) + "/s";
+  const pad2 = n => (n < 10 ? "0" : "") + n;
+  function eta(s) {
+    if (!isFinite(s) || s < 0) return "—";
+    s = Math.round(s);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), d = s % 60;
+    return h ? h + ":" + pad2(m) + ":" + pad2(d) : m + ":" + pad2(d);
+  }
+  function setParam(u, name, val) {
+    const re = new RegExp("([?&])" + name + "=[^&]*");
+    const enc = encodeURIComponent(val);
+    return re.test(u) ? u.replace(re, (m, p1) => p1 + name + "=" + enc)
+                      : u + (u.indexOf("?") < 0 ? "?" : "&") + name + "=" + enc;
+  }
+  function stripParam(u, names) {
+    const i = u.indexOf("?");
+    if (i < 0) return u;
+    const qs = u.slice(i + 1).split("&").filter(kv => names.indexOf(kv.split("=")[0]) < 0);
+    return u.slice(0, i) + (qs.length ? "?" + qs.join("&") : "");
+  }
+  const rangeUrl = (u, s, e) => setParam(u, "range", s + "-" + (e === "" || e === Infinity ? "" : e));
+  const mkSeg = (s, e) => ({ s, e, pos: s, chunks: [], done: false, busy: false, fails: 0, err: "" });
+  function planSegs(it, total) {
+    it.segs = [];
+    for (let s = 0; s < total; s += SEG) it.segs.push(mkSeg(s, Math.min(total, s + SEG) - 1));
+  }
+  const dlById = id => DL.items.find(x => String(x.id) === String(id));
+  const activeCount = () => DL.items.filter(x => x.state === "downloading").length;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function setView(v) {
+    if (view === v) return;
+    view = v;
+    closeDD(false);
+    panel.dataset.view = v;
+    root.querySelectorAll(".ytaf-tab").forEach(t => {
+      const on = t.dataset.view === v;
+      t.classList.toggle("on", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (v === "dl") { renderDL(); tickDL(performance.now() / 1000); }
+  }
+  function pulseBadge() { if (!tabb) return; tabb.classList.remove("pulse"); void tabb.offsetWidth; tabb.classList.add("pulse"); }
+  function flashRow(id) {
+    const el = dllist && dllist.querySelector('.ytaf-dlrow[data-id="' + id + '"]');
+    if (el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+  }
+  function updateBadge() {
+    if (!tabb) return;
+    const n = DL.items.filter(x => x.state === "downloading" || x.state === "queued" || x.state === "paused").length;
+    tabb.textContent = n;
+    tabb.hidden = n === 0;
+  }
+  function dlMeta(it) {
+    const f = it.f;
+    const qy = f.kind === "audio" ? br(f.averageBitrate || f.bitrate) : (f.height ? f.height + "p" + (f.fps > 30 ? f.fps : "") : (f.quality || "?"));
+    const parts = [qy, codecText(f), "#" + f.itag, it.client || "?"];
+    if (it.state === "downloading" && it.loops > 0) parts.push(it.loops + "× sambungan");
+    return parts.join(" · ");
+  }
+  function dlStat(it) {
+    if (it.state === "downloading") {
+      const t = it.total ? " / " + size(it.total) : "";
+      const e = it.total && it.speed > 1024 ? " · " + eta((it.total - it.got) / it.speed) : "";
+      return size(it.got) + t + " · " + sp(it.speed) + e;
+    }
+    if (it.state === "queued") return "Menunggu giliran…";
+    if (it.state === "paused") return size(it.got) + (it.total ? " / " + size(it.total) : "") + " · dijeda";
+    if (it.state === "done") return size(it.total || it.got) + " · tersimpan di folder unduhan";
+    return it.err || "Gagal mengunduh";
+  }
+  function dlBtns(it) {
+    const b = (act, icon, title, danger) => `<button class="ytaf-ib${danger ? " ytaf-danger" : ""}" data-act="${act}" data-id="${it.id}" title="${title}">${icon}</button>`;
+    if (it.state === "done") return b("dlremove", I_TRASH, "Hapus dari daftar");
+    const first = it.state === "downloading" || it.state === "queued"
+      ? b("dlpause", I_PAUSE, "Jeda")
+      : b("dlstart", I_PLAY, it.state === "error" ? "Coba lagi" : "Lanjut");
+    return first + b("dlcancel", I_CLOSE, "Batalkan", true);
+  }
+  function dlRowHtml(it, anim) {
+    const pct = it.total ? Math.min(100, it.got / it.total * 100) : 0;
+    return `<div class="ytaf-dlrow${anim ? " ytaf-anim" : ""}" data-id="${it.id}" data-state="${it.state}">` +
+      `<div class="ytaf-dltop"><div class="ytaf-dlinfo"><div class="ytaf-dlname" title="${esc(it.name)}">${esc(it.name)}</div>` +
+      `<div class="ytaf-dlmeta">${esc(dlMeta(it))}</div></div><div class="ytaf-act">${dlBtns(it)}</div></div>` +
+      `<div class="ytaf-dltrack"><div class="ytaf-dlfill${it.state === "downloading" && !it.total ? " indet" : ""}" style="width:${pct}%"></div></div>` +
+      `<div class="ytaf-dlstats"><span class="ytaf-dlpct">${it.total ? Math.floor(pct) + "%" : "—"}</span>` +
+      `<span class="ytaf-dlstat">${esc(dlStat(it))}</span><span class="ytaf-dlstate">${STATE_LBL[it.state]}</span></div></div>`;
+  }
+  function renderDL(animId) {
+    if (!dllist) return;
+    updateBadge();
+    DLREF.clear();
+    if (!DL.items.length) {
+      dllist.innerHTML = `<div class="ytaf-dlempty">${I_DL}<div>Belum ada unduhan</div><p>Klik ikon unduh pada daftar format untuk mulai.</p></div>`;
+    } else {
+      dllist.innerHTML = DL.items.map(it => dlRowHtml(it, !RM && it.id === animId)).join("");
+      for (const it of DL.items) {
+        const el = dllist.querySelector('.ytaf-dlrow[data-id="' + it.id + '"]');
+        if (el) DLREF.set(it.id, {
+          el, fill: el.querySelector(".ytaf-dlfill"), pct: el.querySelector(".ytaf-dlpct"),
+          stat: el.querySelector(".ytaf-dlstat"), meta: el.querySelector(".ytaf-dlmeta")
+        });
+      }
+    }
+    tickDL(performance.now() / 1000, true);
+  }
+  function tickDL(t, force) {
+    let act = 0, que = 0, done = 0, agg = 0;
+    for (const it of DL.items) {
+      if (it.state === "downloading") {
+        act++;
+        const dt = t - (it.lastT || t);
+        if (dt >= 0.3) {
+          const inst = Math.max(0, (it.got - it.lastGot) / dt);
+          it.speed = it.speed ? it.speed * .6 + inst * .4 : inst;
+          it.lastT = t; it.lastGot = it.got;
+        }
+        agg += it.speed || 0;
+      } else if (it.state === "queued") que++;
+      else if (it.state === "done") done++;
+    }
+    if (dlsum) dlsum.textContent = DL.items.length
+      ? act + " aktif · " + que + " antre · " + done + " selesai" + (agg > 0 ? " · " + sp(agg) : "")
+      : "Tidak ada unduhan";
+    if (!force && (!isOpen || view !== "dl" || !panel || panel.style.visibility !== "visible")) return;
+    for (const it of DL.items) {
+      const r = DLREF.get(it.id);
+      if (!r) continue;
+      const pct = it.total ? Math.min(100, it.got / it.total * 100) : 0;
+      r.fill.style.width = pct + "%";
+      r.fill.classList.toggle("indet", it.state === "downloading" && !it.total);
+      r.pct.textContent = it.total ? Math.floor(pct) + "%" : "—";
+      r.stat.textContent = dlStat(it);
+      r.meta.textContent = dlMeta(it);
+    }
+  }
+
+  function pump() {
+    for (const it of DL.items) {
+      if (activeCount() >= maxPar) break;
+      if (it.state === "queued") startItem(it);
+    }
+  }
+  function startItem(it) {
+    it.state = "downloading";
+    it.err = "";
+    it.gen++;
+    it.ctrls = new Set();
+    it.lastT = performance.now() / 1000; it.lastGot = it.got; it.speed = 0;
+    renderDL();
+    const gen = it.gen;
+    (async () => {
+      try {
+        if (Date.now() - it.urlT > 600000) await refreshUrl(it);
+        if (it.state !== "downloading" || gen !== it.gen) return;
+        if (!it.segs) {
+          let ok = false;
+          for (let att = 0; att < 2 && !ok; att++) {
+            try { await initItem(it, gen); ok = true; }
+            catch (e) {
+              if (it.state !== "downloading" || gen !== it.gen) return;
+              if (att === 0) { await refreshUrl(it); continue; }
+              throw e;
+            }
+          }
+        }
+        if (it.state !== "downloading" || gen !== it.gen) return;
+        launchWorkers(it);
+      } catch (e) {
+        if (it.state === "downloading" && gen === it.gen) failItem(it, String(e && e.message || e));
+      }
+    })();
+  }
+  async function initItem(it, gen) {
+    const ctrl = new AbortController(); it.ctrls.add(ctrl);
+    try {
+      const total0 = it.f.clen || null;
+      const end = (total0 ? Math.min(SEG, total0) : SEG) - 1;
+      const res = await fetch(rangeUrl(it.url, 0, end), {
+        headers: { Range: "bytes=0-" + end }, credentials: "omit", signal: ctrl.signal
+      });
+      if (it.state !== "downloading" || gen !== it.gen) { try { res.body.cancel(); } catch (e) {} return; }
+      if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
+      const cr = res.headers.get("content-range");
+      let total = cr && cr.indexOf("/") >= 0 ? parseInt(cr.split("/")[1], 10) || null : null;
+      total = total || total0;
+      const cl = parseInt(res.headers.get("content-length"), 10) || null;
+      const partial = res.status === 206 || (cl && cl === end + 1 && total && cl < total);
+      if (partial && total) {
+        it.total = total;
+        planSegs(it, total);
+        await streamSeg(it, it.segs[0], res, gen);
+      } else if (partial) {
+        try { res.body.cancel(); } catch (e) {}
+        it.single = true; it.total = null;
+        it.segs = [mkSeg(0, Infinity)];
+      } else {
+        it.single = true;
+        it.total = total0 || cl;
+        it.segs = [mkSeg(0, it.total ? it.total - 1 : Infinity)];
+        await streamSeg(it, it.segs[0], res, gen);
+      }
+    } finally { it.ctrls.delete(ctrl); }
+  }
+  async function streamSeg(it, seg, res, gen) {
+    const rd = res.body.getReader();
+    for (;;) {
+      const r = await rd.read();
+      if (it.state !== "downloading" || gen !== it.gen) { try { rd.cancel(); } catch (e) {} return; }
+      if (r.done) break;
+      seg.chunks.push(r.value);
+      seg.pos += r.value.byteLength;
+      it.got += r.value.byteLength;
+    }
+    if (seg.e === Infinity) { seg.done = true; if (!it.total) it.total = seg.pos; }
+    else if (seg.pos > seg.e) seg.done = true;
+  }
+  async function fetchSeg(it, seg, gen) {
+    while (it.state === "downloading" && gen === it.gen && !seg.done) {
+      const ctrl = new AbortController(); it.ctrls.add(ctrl);
+      try {
+        const open = seg.e === Infinity;
+        const plain = it.single && open && seg.pos === 0;
+        const url = plain ? stripParam(it.url, ["range"]) : rangeUrl(it.url, seg.pos, open ? "" : seg.e);
+        const headers = plain ? {} : { Range: "bytes=" + seg.pos + "-" + (open ? "" : seg.e) };
+        const res = await fetch(url, { headers, credentials: "omit", signal: ctrl.signal });
+        if (it.state !== "downloading" || gen !== it.gen) { try { res.body.cancel(); } catch (e) {} return; }
+        if (res.status === 403 || res.status === 410) { await refreshUrl(it); throw new Error("HTTP " + res.status); }
+        if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
+        if (res.status === 200 && !it.single) throw new Error("Range diabaikan server");
+        if (res.status === 200 && it.single && seg.pos > 0) { it.got -= seg.pos; seg.pos = 0; seg.chunks.length = 0; }
+        await streamSeg(it, seg, res, gen);
+        if (seg.done || it.state !== "downloading" || gen !== it.gen) return;
+        seg.fails++; seg.err = "Stream terputus";
+        if (seg.fails >= 3) return;
+        await sleep(300 * seg.fails);
+      } catch (e) {
+        if (it.state !== "downloading" || gen !== it.gen) return;
+        seg.fails++; seg.err = String(e && e.message || e);
+        if (seg.fails >= 3) return;
+        await sleep(400 * Math.pow(2, seg.fails - 1));
+      } finally { it.ctrls.delete(ctrl); }
+    }
+  }
+  function launchWorkers(it) {
+    if (it.state !== "downloading" || !it.segs) return;
+    if (it.segs.every(s => s.done)) return finishItem(it);
+    const target = Math.min(maxConn, it.segs.filter(s => !s.done).length);
+    while (it.loops < target) workerLoop(it, it.gen);
+  }
+  async function workerLoop(it, gen) {
+    it.loops++;
+    try {
+      while (it.state === "downloading" && gen === it.gen) {
+        const remaining = it.segs.filter(s => !s.done);
+        if (!remaining.length) break;
+        if (it.loops > Math.min(maxConn, remaining.length)) break;
+        const seg = remaining.find(s => !s.busy);
+        if (!seg) break;
+        seg.busy = true;
+        try { await fetchSeg(it, seg, gen); }
+        finally { seg.busy = false; }
+        if (it.state !== "downloading" || gen !== it.gen) break;
+        if (!seg.done && seg.fails >= 3) { failItem(it, seg.err || "Gagal mengunduh"); break; }
+      }
+    } finally {
+      it.loops--;
+      if (it.state === "downloading") {
+        if (gen !== it.gen) launchWorkers(it);
+        else if (it.segs && it.segs.every(s => s.done)) finishItem(it);
+        else if (it.loops === 0) launchWorkers(it);
+      }
+    }
+  }
+  async function refreshUrl(it) {
+    const now = Date.now();
+    if (it.lastRefresh && now - it.lastRefresh < 15000) return;
+    it.lastRefresh = now;
+    if (!data || data.videoId !== it.vid) return;
+    try { const u = await freshUrl(it.f); if (u) { it.url = u; it.urlT = now; } } catch (e) {}
+  }
+  function finishItem(it) {
+    if (it.state !== "downloading") return;
+    const chunks = [];
+    for (const s of it.segs) for (const c of s.chunks) chunks.push(c);
+    const mime = (it.f.kind === "audio" ? "audio/" : "video/") + (it.f.container || "mp4");
+    const blob = new Blob(chunks, { type: mime });
+    it.segs = null;
+    if (!it.total) it.total = it.got;
+    it.speed = 0;
+    it.state = "done";
+    it.blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = it.blobUrl; a.download = it.name; a.style.display = "none";
+    root.appendChild(a); a.click(); a.remove();
+    setTimeout(() => { if (it.blobUrl) { URL.revokeObjectURL(it.blobUrl); it.blobUrl = null; } }, 120000);
+    renderDL(); pump(); pulseBadge();
+    toastMsg("Selesai ✔ " + it.name.slice(0, 48) + (it.name.length > 48 ? "…" : ""));
+    if (!RM && tabb) { const r = tabb.getBoundingClientRect(); if (r.width) burst(r.left + r.width / 2, r.top + r.height / 2); }
+  }
+  function failItem(it, msg) {
+    if (it.state !== "downloading") return;
+    it.state = "error"; it.err = msg; it.speed = 0; it.gen++;
+    for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
+    it.ctrls.clear();
+    if (it.segs) it.segs.forEach(s => { s.busy = false; });
+    renderDL(); pump();
+    toastMsg("Unduhan gagal: " + msg, true);
+  }
+  function pauseItem(it) {
+    if (it.state !== "downloading" && it.state !== "queued") return;
+    it.state = "paused"; it.speed = 0; it.gen++;
+    for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
+    it.ctrls.clear();
+    if (it.segs) it.segs.forEach(s => { s.busy = false; });
+    renderDL(); pump();
+  }
+  function resumeItem(it) {
+    if (it.state !== "paused" && it.state !== "error") return;
+    if (it.segs) it.segs.forEach(s => { s.fails = 0; s.err = ""; });
+    it.state = "queued";
+    renderDL(); pump();
+  }
+  function removeItem(it) {
+    if (it.removing) return;
+    it.removing = true;
+    it.gen++;
+    for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
+    it.ctrls.clear();
+    if (it.blobUrl && it.state !== "done") { URL.revokeObjectURL(it.blobUrl); it.blobUrl = null; }
+    const r = DLREF.get(it.id);
+    const drop = () => {
+      const i = DL.items.indexOf(it);
+      if (i >= 0) DL.items.splice(i, 1);
+      renderDL(); pump();
+    };
+    if (r && !RM) { r.el.classList.add("out"); setTimeout(drop, 240); } else drop();
+  }
+  function clearFinished() {
+    const targets = DL.items.filter(x => x.state === "done" || x.state === "error");
+    if (!targets.length) return toastMsg("Tidak ada unduhan selesai/gagal");
+    targets.forEach(removeItem);
+  }
+  function setMaxConn(n) {
+    maxConn = Math.min(8, Math.max(1, n));
+    try { localStorage.setItem("yt-af-maxconn", String(maxConn)); } catch (e) {}
+    renderPop();
+    DL.items.forEach(it => { if (it.state === "downloading" && it.segs) launchWorkers(it); });
+    toastMsg("Koneksi per item: " + maxConn);
+  }
+  function setMaxPar(n) {
+    maxPar = Math.min(8, Math.max(1, n));
+    try { localStorage.setItem("yt-af-maxpar", String(maxPar)); } catch (e) {}
+    renderPop(); pump();
+    toastMsg("Unduhan paralel: " + maxPar);
+  }
+
   // ---------- aksi ----------
   async function onClick(ev) {
     const b = ev.target.closest("button");
     if (!b) return;
     if (b.dataset.theme) { setTheme(b.dataset.theme); return; }
+    if (b.dataset.setconn) { setMaxConn(+b.dataset.setconn); return; }
+    if (b.dataset.setpar) { setMaxPar(+b.dataset.setpar); return; }
     const act = b.dataset.act;
     if (!act) return;
     if (act === "dd") { if (DD.open && DD.btn === b) closeDD(); else openDD(b); return; }
     if (act === "ddopt") { ddChoose(+b.dataset.i); return; }
     if (act === "close") return closePanel();
     if (act === "closepop") return closePop();
-    if (act === "theme") return popOpen ? closePop() : openPop();
+    if (act === "theme") return popOpen && popKind === "theme" ? closePop() : openPop("theme");
+    if (act === "settings") return popOpen && popKind === "settings" ? closePop() : openPop("settings");
+    if (act === "view") return setView(b.dataset.view);
     if (act === "size") return cycleSize();
     if (act === "refresh") { post("refresh"); b.classList.add("spin"); setTimeout(() => b.classList.remove("spin"), 650); toastMsg("Refresh…"); return; }
+    if (act === "dlclear") return clearFinished();
+    if (act === "dlpause" || act === "dlstart" || act === "dlcancel" || act === "dlremove") {
+      const it = dlById(b.dataset.id);
+      if (!it) return;
+      if (act === "dlpause") pauseItem(it);
+      else if (act === "dlstart") resumeItem(it);
+      else removeItem(it);
+      return;
+    }
     const f = data && data.formats.find(x => fkey(x) === b.dataset.key);
     if (!f) return;
+    if (act === "dl") {
+      if (data.isLive) return toastMsg("Live stream tidak bisa diunduh", true);
+      const key = "dl:" + fkey(f);
+      if (inflight.has(key)) return;
+      const dup = DL.items.find(x => x.key === fkey(f) && x.state !== "done" && x.state !== "error" && !x.removing);
+      if (dup) { setView("dl"); flashRow(dup.id); toastMsg("Sudah ada di daftar unduhan"); return; }
+      inflight.add(key); b.classList.add("ytaf-busy"); pendStart();
+      try {
+        const u = await freshUrl(f);
+        if (!u) return pendEnd("URL tidak tersedia 🔒", true);
+        const wasEmpty = !DL.items.length;
+        const it = {
+          id: DL.nextId++, key: fkey(f), f: JSON.parse(JSON.stringify(f)), vid: data.videoId,
+          client: (variantOf(f) || {}).client || "?", name: fileName(f),
+          url: u, urlT: Date.now(), lastRefresh: 0, total: f.clen || null, got: 0, speed: 0,
+          state: "queued", segs: null, single: false, loops: 0, gen: 0, ctrls: new Set(),
+          err: "", removing: false, blobUrl: null, lastT: 0, lastGot: 0
+        };
+        DL.items.push(it);
+        if (wasEmpty) setView("dl");
+        renderDL(it.id); pulseBadge();
+        pump();
+        pendEnd("Ditambahkan ke unduhan ✔");
+      } catch (e) { pendEnd("Gagal menyiapkan unduhan", true); }
+      finally { inflight.delete(key); b.classList.remove("ytaf-busy"); }
+      return;
+    }
     if (act === "copy" || act === "open") {
       const key = act + ":" + fkey(f);
       if (inflight.has(key)) return;
@@ -769,7 +1288,7 @@ void main(){
     G.mouse = [e.clientX, e.clientY]; G.press = 1;
     if (DD.open && !e.composedPath().includes(dd) && !e.composedPath().includes(DD.btn)) closeDD(false);
     if (!RM && inUI(e.clientX, e.clientY)) { burst(e.clientX, e.clientY); ripples.push({ x: e.clientX, y: e.clientY, t0: performance.now() / 1000 }); }
-    if (popOpen && !e.composedPath().includes(pop) && !e.composedPath().some(n => n.dataset && n.dataset.act === "theme")) closePop();
+    if (popOpen && !e.composedPath().includes(pop) && !e.composedPath().some(n => n.dataset && (n.dataset.act === "theme" || n.dataset.act === "settings"))) closePop();
   }
   function updateRects() {
     uiRects.length = 0;
@@ -828,6 +1347,7 @@ void main(){
     updateRects();
     drawGlass(t);
     drawFx(t, dt);
+    if (t - dlLastT > .4) { dlLastT = t; tickDL(t); }
   }
 
   // ---------- bridge ----------
