@@ -367,7 +367,8 @@ void main(){
   }
   function paintBg(t) {
     const th = THEMES[themeName];
-    const w = Math.max(2, Math.round(innerWidth / 2)), h = Math.max(2, Math.round(innerHeight / 2));
+    const vw = G.vw || innerWidth, vh = G.vh || innerHeight;
+    const w = Math.max(2, Math.round(vw / 2)), h = Math.max(2, Math.round(vh / 2));
     if (G.bg.width !== w || G.bg.height !== h) { G.bg.width = w; G.bg.height = h; G.statT = -1; }
     if (G.statKey !== themeName || t - G.statT > .12) { G.statKey = themeName; G.statT = t; paintStatic(t, w, h); }
     const x = G.bgx;
@@ -378,11 +379,11 @@ void main(){
     if (v && v.readyState >= 2 && v.videoWidth) {
       // KUNCI FIX: gambar video di posisi Layar sebenarnya, bukan cover fullscreen
       const r = v.getBoundingClientRect();
-      if (r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
-        const kx = w / innerWidth, ky = h / innerHeight;
-        const s = Math.min(r.width / v.videoWidth, r.height / v.videoHeight); // contain, sesuai perilaku player
+      if (r.width > 1 && r.height > 1 && r.right > G.vx && r.bottom > G.vy && r.left < G.vx + vw && r.top < G.vy + vh) {
+        const kx = w / vw, ky = h / vh;
+        const s = Math.min(r.width / v.videoWidth, r.height / v.videoHeight);
         const dw = v.videoWidth * s, dh = v.videoHeight * s;
-        const dx = r.left + (r.width - dw) / 2, dy = r.top + (r.height - dh) / 2;
+        const dx = (r.left - G.vx) + (r.width - dw) / 2, dy = (r.top - G.vy) + (r.height - dh) / 2;
         try { x.drawImage(v, dx * kx, dy * ky, dw * kx, dh * ky); } catch (e) {}
       }
     }
@@ -396,13 +397,18 @@ void main(){
   function drawGlass(t) {
     if (!G.ok) return;
     const gl = G.gl, dpr = Math.min(1.75, devicePixelRatio || 1);
-    const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+    const vr = glassCv.getBoundingClientRect();
+    const vw = vr.width || 1, vh = vr.height || 1;
+    G.vw = vw; G.vh = vh; G.vx = vr.left; G.vy = vr.top;
+    const W = Math.max(2, Math.round(vw * dpr)), H = Math.max(2, Math.round(vh * dpr));
     if (glassCv.width !== W || glassCv.height !== H) { glassCv.width = W; glassCv.height = H; }
     gl.viewport(0, 0, W, H);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     G.rects.length = 0;
-    if (tog.style.visibility === "visible") { const r = tog.getBoundingClientRect(); G.rects.push([r.left, r.top, r.width, r.height, 25, 14, 1]); }
-    if (panel.style.visibility === "visible") { const r = panel.getBoundingClientRect(); G.rects.push([r.left, r.top, r.width, r.height, 26, Math.min(r.width, r.height) * .16, 1]); }
+    if (tog.style.visibility === "visible") { const r = tog.getBoundingClientRect();
+      G.rects.push([r.left - vr.left, r.top - vr.top, r.width, r.height, 25, 14, 1]); }
+    if (panel.style.visibility === "visible") { const r = panel.getBoundingClientRect();
+      G.rects.push([r.left - vr.left, r.top - vr.top, r.width, r.height, 26, Math.min(r.width, r.height) * .16, 1]); }
     if (!G.rects.length) return;
     const v = G.vfcV, hasVfc = !!(v && v.requestVideoFrameCallback);
     const playing = !!(v && !v.paused && !v.ended && v.readyState >= 2);
@@ -412,7 +418,7 @@ void main(){
     const th = THEMES[themeName];
     const rect = new Float32Array(12), pr = new Float32Array(12);
     G.rects.forEach((r, i) => { rect.set(r.slice(0, 4), i * 4); pr.set([r[4], r[5], r[6], 0], i * 4); });
-    gl.uniform2f(G.uni.uRes, innerWidth, innerHeight);
+    gl.uniform2f(G.uni.uRes, vw, vh);
     gl.uniform1f(G.uni.uDpr, dpr); gl.uniform1f(G.uni.uTime, RM ? 0 : t); gl.uniform1f(G.uni.uPress, G.press);
     gl.uniform2f(G.uni.uMouse, G.mouse[0], G.mouse[1]);
     const tc = hex(th.tint), ac = hex(th.acc);
