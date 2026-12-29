@@ -223,12 +223,22 @@
       obs.observe(root, { childList: true, subtree: true });
       obsRoot = root;
     }
-    const sec = root.querySelector('.ytaf-tbl section.ytaf-sec[data-label="Video + Audio"]');
-    if (!sec) return;
+    const tbl = root.querySelector(".ytaf-tbl");
+    if (!tbl || !data) return;
     buildCM();
-    if (cm.parentElement !== sec) {
-      const h3 = sec.querySelector("h3");
-      sec.insertBefore(cm, h3 ? h3.nextSibling : sec.firstChild);
+    if (!videoFmts().length || !audioFmts().length) {   // merge mustahil → sembunyikan
+      if (cm.parentElement) cm.remove();
+      return;
+    }
+    const sec = tbl.querySelector('section.ytaf-sec[data-label="Video + Audio"]');
+    if (sec) {
+      if (cm.parentElement !== sec) {
+        const h3 = sec.querySelector("h3");
+        sec.insertBefore(cm, h3 ? h3.nextSibling : sec.firstChild);
+        renderCM();
+      }
+    } else if (cm.parentElement !== tbl) {
+      tbl.insertBefore(cm, tbl.firstChild);             // mandiri di puncak daftar
       renderCM();
     }
   }
