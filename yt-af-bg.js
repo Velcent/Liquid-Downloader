@@ -47,7 +47,7 @@ function plain(it) { return { id: it.id, key: it.key, name: it.name, mime: it.mi
   trackId: it.trackId, client: it.client, url: it.url, urlT: it.urlT, total: it.total, clen: it.clen,
   validator: it.validator, single: it.single, segs: it.segs.map(s => ({ s: s.s, e: s.e, done: s.done })),
   state: it.state, got: it.got, err: it.err, addedT: it.addedT, downloadId: it.downloadId || null }; }
-async function saveItem(it) { await kvPut("item:" + it.id, plain(it)); }
+async function saveItem(it) { if (it.state === "removed") return; await kvPut("item:" + it.id, plain(it)); }
 async function delItemData(it) { await kvDel("item:" + it.id); for (let i = 0; i < it.segs.length; i++) await kvDel("chunk:" + it.id + ":" + i); }
 
 // ---------- settings (chrome.storage.local, tersinkron dengan panel & popup) ----------
@@ -86,6 +86,8 @@ async function hydrate() {
       if (it.state === "downloading" || it.state === "saving") it.state = "downloading";
       items.push(it);
     }
+    const ids = new Set(items.map(x => x.id));
+    for (const k of keys) if (typeof k === "string" && k.indexOf("chunk:") === 0 && !ids.has(k.split(":")[1])) await kvDel(k);
     hydrated = true;
     pump();
     for (const it of items) if (it.state === "downloading") startItem(it);
@@ -159,13 +161,13 @@ async function worker(it) {
 async function fetchSeg(it, i) {
   const seg = it.segs[i];
   const open = seg.e < 0;
-  const url = stripParam(it.url, ["range"]);           // FIX: range hanya via header
+  const url = stripParam(it.url, ["range"]);
   const headers = open ? {} : { Range: "bytes=" + seg.s + "-" + seg.e };
   if (it.validator && !open) headers["If-Range"] = it.validator;
   const ctrl = new AbortController(); it.ctrls.add(ctrl);
   let stall = 0;
   const arm = () => { clearTimeout(stall); stall = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, STALL_MS); };
-  seg.part = 0;                                        // FIX: byte berjalan segmen ini
+  seg.part = 0;
   try {
     const res = await fetch(url, { headers, credentials: "omit", signal: ctrl.signal });
     if (res.status === 403 || res.status === 410) { const ok = await tryRefresh(it); return ok ? "retry" : "wait"; }
@@ -182,13 +184,13 @@ async function fetchSeg(it, i) {
       if (it.state !== "downloading") { try { rd.cancel(); } catch (e) {} return "aborted"; }
       if (r.done) break;
       chunks.push(r.value); n += r.value.byteLength;
-      seg.part = n;                                    // FIX: progres per-chunk (closed & open)
+      seg.part = n;
       it.got = calcGot(it) + it.segs.reduce((a, s) => a + (s.done ? 0 : (s.part || 0)), 0);
       arm();
     }
     clearTimeout(stall);
+    if (it.state !== "downloading") return "aborted";
     if (open) {
-      // FIX: EOF dini ≠ selesai. Bila lebih pendek dari clen, pindah ke mode segmen & ulang.
       if (it.clen && n < it.clen) {
         it.single = false; it.total = it.clen; plan(it); it.got = 0; await saveItem(it);
         return "changed";
@@ -236,11 +238,21 @@ function pauseItem(it) { if (it.state !== "downloading" && it.state !== "queued"
 function resumeItem(it) { if (it.state !== "paused" && it.state !== "error" && it.state !== "waiting") return;
   it.segs.forEach(s => { s.fails = 0; s.err = ""; }); it.state = "queued"; saveItem(it); pump(); broadcast(); }
 function waitItem(it, msg) { it.state = "waiting"; it.err = msg; it.speed = 0; saveItem(it); broadcast(); }
-function failItem(it, msg) { if (it.state === "done") return; it.state = "error"; it.err = msg; it.speed = 0;
+function failItem(it, msg) { if (it.state === "done" || it.state === "removed") return; it.state = "error"; it.err = msg; it.speed = 0;
   for (const c of it.ctrls) { try { c.abort(); } catch (e) {} } saveItem(it); broadcast(); pump(); }
 async function removeItem(it) {
+  const wasDone = it.state === "done";
+  it.state = "removed"; it.speed = 0;
   for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
   const i = items.indexOf(it); if (i >= 0) items.splice(i, 1);
+  if (!wasDone && it.downloadId != null) {
+    try { await chrome.downloads.cancel(it.downloadId); } catch (e) {}
+    try { await chrome.downloads.erase({ id: it.downloadId }); } catch (e) {}
+  }
+  if (it.blobUrl) {
+    try { await offscreenCall({ type: "revoke", url: it.blobUrl }); } catch (e) {}
+    it.blobUrl = null;
+  }
   await delItemData(it); broadcast(); pump();
 }
 function clearFinished() { items.filter(x => x.state === "done" || x.state === "error").forEach(removeItem); }
@@ -302,10 +314,21 @@ async function finishItem(it) {
   it.state = "saving"; await saveItem(it); broadcast();
   try {
     const blob = await assemble(it);
+    if (it.state !== "saving") return;
     const r = await offscreenCall({ type: "make-url", blob });
     if (!r || !r.url) throw new Error("blob gagal");
+    if (it.state !== "saving") {
+      try { await offscreenCall({ type: "revoke", url: r.url }); } catch (e) {}
+      return;
+    }
     it.blobUrl = r.url;
     const id = await chrome.downloads.download({ url: r.url, filename: it.name, conflictAction: "uniquify", saveAs: false });
+    if (it.state !== "saving") {
+      try { await chrome.downloads.cancel(id); } catch (e) {}
+      try { await chrome.downloads.erase({ id }); } catch (e) {}
+      try { await offscreenCall({ type: "revoke", url: r.url }); } catch (e) {}
+      return;
+    }
     it.downloadId = id; await saveItem(it); broadcast();
   } catch (e) { failItem(it, "Gagal menyimpan: " + (e && e.message || e)); }
 }
