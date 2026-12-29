@@ -119,7 +119,7 @@
   const I_S_TAG   = ico('<path d="M9.5 4.5 7.5 19.5M16.5 4.5l-2 15M4.5 9h15.5M3.5 15h15.5"/>');
   const sizeIco = m => {
     const r = { s: 2.5, m: 4, l: 5.5 }[m] || 4, x = 12 - r, w = r * 2;
-    return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${grad("ytg-sz")}<rect x="3.5" y="3.5" width="17" height="17" rx="4.5" stroke="url(#ytg-sz)" stroke-width="1.6"/><rect x="${x}" y="${y => y}" width="0" height="0" fill="none"/><rect x="${x}" y="${x}" width="${w}" height="${w}" rx="${r > 4 ? 2.5 : 1.6}" fill="url(#ytg-sz)" opacity=".92"/></svg>`;
+    return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${grad("ytg-sz")}<rect x="3.5" y="3.5" width="17" height="17" rx="4.5" stroke="url(#ytg-sz)" stroke-width="1.6"/><rect x="${x}" y="${x}" width="${w}" height="${w}" rx="${r > 4 ? 2.5 : 1.6}" fill="url(#ytg-sz)" opacity=".92"/></svg>`;
   };
 
   // ---------- opsi dropdown ----------
@@ -344,7 +344,7 @@
 #ytaf-root .ytaf-openframe{width:32px;height:32px;flex:none;border:0;background:transparent;display:block}
 @media (max-width:560px){#ytaf-root #ytaf-panel{left:12px;right:12px;width:auto;bottom:78px}#ytaf-root #ytaf-tog{right:12px;bottom:12px}}
 @media (prefers-reduced-motion:reduce){#ytaf-root *{animation:none!important;transition:none!important}}
-/* ===== UI ikon: tab pil bulat elastis, ukuran, filter/sort, opsi dropdown ===== */
+/* ===== UI ikon: tab, ukuran, judul, filter/sort, opsi ===== */
 #ytaf-root .ytaf-tabs{flex:none}
 #ytaf-root .ytaf-tab{flex:none;width:36px;min-width:0;height:30px;padding:0;border-radius:50%}
 #ytaf-root .ytaf-tab svg{width:16px;height:16px;transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
@@ -365,8 +365,11 @@
 #ytaf-root .ytaf-sizelbl{display:flex;align-items:center;justify-content:center;background:none;-webkit-background-clip:initial;background-clip:initial;color:inherit}
 #ytaf-root .ytaf-sizelbl svg{width:17px;height:17px;animation:ytSzPop .28s cubic-bezier(.34,1.56,.64,1)}
 @keyframes ytSzPop{from{transform:scale(.6);opacity:.4}}
+#ytaf-root #ytaf-panel.ytaf-narrow .ytaf-tabs{margin-right:0}
 #ytaf-root #ytaf-panel.ytaf-narrow .ytaf-ttl,
-#ytaf-root #ytaf-panel[data-size="s"] .ytaf-ttl{display:none!important}
+#ytaf-root #ytaf-panel[data-size="s"] .ytaf-ttl{display:block!important;flex:1 1 auto;min-width:0;font-size:12px;opacity:.92}
+#ytaf-root #ytaf-panel[data-size="s"] .ytaf-head{padding:14px 14px 8px 16px;gap:6px}
+#ytaf-root #ytaf-panel[data-size="s"] .ytaf-bar{padding:0 16px 12px;gap:6px}
 #ytaf-root .ytaf-srcwrap{justify-self:start;width:fit-content;max-width:100%}
 #ytaf-root .ytaf-selico .ytaf-sel{width:36px;max-width:none;padding:0;justify-content:center;background:transparent;color:var(--txt)}
 #ytaf-root .ytaf-selico .ytaf-sel svg{width:17px;height:17px}
