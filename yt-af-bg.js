@@ -29,6 +29,7 @@ function stripParam(u, names) { const i = u.indexOf("?"); if (i < 0) return u;
 const rangeUrl = (u, s, e) => setParam(u, "range", s + "-" + e);
 function concat(chunks, n) { const out = new Uint8Array(n); let o = 0; for (const c of chunks) { out.set(c, o); o += c.byteLength; } return out.buffer; }
 const calcGot = it => it.segs.reduce((a, s) => a + (s.done ? (s.e < 0 ? (it.total || 0) : s.e - s.s + 1) : 0), 0);
+const calcLive = it => calcGot(it) + it.segs.reduce((a, s) => a + (s.done ? 0 : (s.part || 0)), 0);
 
 // ---------- IndexedDB (byte segmen + metadata item; origin ekstensi) ----------
 let dbp = null;
@@ -98,28 +99,24 @@ function plan(it) { it.segs = []; for (let s = 0; s < it.total; s += SEG) it.seg
 async function probe(it) {
   const ctrl = new AbortController(); it.ctrls.add(ctrl);
   try {
-    const end = SEG - 1;
-    const res = await fetch(stripParam(it.url, ["range"]), { headers: { Range: "bytes=0-" + end }, credentials: "omit", signal: ctrl.signal });
+    const res = await fetch(stripParam(it.url, ["range"]), {
+      headers: { Range: "bytes=0-0" }, credentials: "omit", signal: ctrl.signal
+    });
     if (res.status === 403 || res.status === 410) { await tryRefresh(it); throw new Error("HTTP " + res.status); }
     if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
     const cr = res.headers.get("content-range");
     let total = cr && cr.indexOf("/") >= 0 ? parseInt(cr.split("/")[1], 10) || null : null;
     it.validator = res.headers.get("etag") || res.headers.get("last-modified") || null;
-    if (!total || total <= 1) total = it.clen || null;   // ukuran asli dari list, bukan Content-Length parsial
+    try { if (res.body) res.body.cancel(); } catch (e) {}
+    if (!total || total <= 1) total = it.clen || null;
     if (res.status === 206 && total && total > 1) {
       it.total = total; it.single = false; plan(it);
-      try {
-        const buf = await res.arrayBuffer();
-        const seg0 = it.segs[0];
-        if (buf.byteLength === seg0.e - seg0.s + 1) { await kvPut("chunk:" + it.id + ":0", buf); seg0.done = true; it.got = calcGot(it); }
-      } catch (e) {}
-      await saveItem(it);
     } else {
-      try { if (res.body) res.body.cancel(); } catch (e) {}
       it.single = true; it.total = total || it.clen || null;
       it.segs = [{ s: 0, e: -1, done: false, fails: 0, err: "" }];
-      await saveItem(it);
     }
+    it.got = calcGot(it);
+    await saveItem(it); broadcast();
   } finally { it.ctrls.delete(ctrl); }
 }
 
@@ -208,12 +205,16 @@ async function fetchSeg(it, i) {
     if (it.state !== "downloading") return "aborted";
     seg.err = String(e && e.message || e);
     return "retry";
-  } finally { it.ctrls.delete(ctrl); clearTimeout(stall); }
+  } finally {
+    it.ctrls.delete(ctrl); clearTimeout(stall);
+    if (!seg.done && seg.part) { seg.part = 0; it.got = calcLive(it); }
+  }
 }
 
 // ---------- mulai / jeda / lanjut / hapus ----------
 async function startItem(it) {
   it.err = "";
+  it.lastT = 0; it.lastGot = it.got;
   try {
     if (!it.segs || !it.segs.length) await probe(it);
     if (it.state !== "downloading") return;
@@ -351,9 +352,13 @@ function manageTimers() {
     speedTimer = setInterval(() => {
       const t = Date.now();
       for (const it of items) if (it.state === "downloading") {
-        const dt = (t - (it.lastT || t)) / 1000;
-        if (dt >= 0.4) { const inst = Math.max(0, (it.got - (it.lastGot || 0)) / dt);
-          it.speed = it.speed ? it.speed * 0.6 + inst * 0.4 : inst; it.lastT = t; it.lastGot = it.got; }
+        if (!it.lastT) { it.lastT = t; it.lastGot = it.got; continue; }
+        const dt = (t - it.lastT) / 1000;
+        if (dt >= 0.4) {
+          const inst = Math.max(0, (it.got - it.lastGot) / dt);
+          it.speed = it.speed ? it.speed * 0.6 + inst * 0.4 : inst;
+          it.lastT = t; it.lastGot = it.got;
+        }
       }
       doBroadcast();
     }, 700);

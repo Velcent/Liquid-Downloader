@@ -20,7 +20,11 @@ let themeName = "dark", maxConn = 8, maxPar = 3, items = [], popKind = null;
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const size = b => !b ? "—" : b >= 1073741824 ? (b/1073741824).toFixed(2)+" GB" : (b/1048576).toFixed(1)+" MB";
-const sp = b => !b || b < 1 ? "0 KB/s" : size(b)+"/s";
+const sp = b => !b || b < 1 ? "0 B/s"
+  : b >= 1073741824 ? (b / 1073741824).toFixed(2) + " GB/s"
+  : b >= 1048576    ? (b / 1048576).toFixed(1) + " MB/s"
+  : b >= 1024       ? (b / 1024).toFixed(1) + " KB/s"
+  : Math.round(b) + " B/s";
 const pad2 = n => (n<10?"0":"")+n;
 function eta(s){ if(!isFinite(s)||s<0) return "—"; s=Math.round(s); const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),d=s%60;
   return h? h+":"+pad2(m)+":"+pad2(d) : m+":"+pad2(d); }

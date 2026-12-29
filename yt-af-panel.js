@@ -809,7 +809,11 @@ void main(){
   const DLREF = new Map();
   let maxConn = 8, maxPar = 3;
   const STATE_LBL = { queued: "Antre", downloading: "Mengunduh", paused: "Dijeda", waiting: "Menunggu", saving: "Menyimpan", done: "Selesai", error: "Gagal" };
-  const sp = b => !b || b < 1 ? "0 KB/s" : size(b) + "/s";
+  const sp = b => !b || b < 1 ? "0 B/s"
+    : b >= 1073741824 ? (b / 1073741824).toFixed(2) + " GB/s"
+    : b >= 1048576    ? (b / 1048576).toFixed(1) + " MB/s"
+    : b >= 1024       ? (b / 1024).toFixed(1) + " KB/s"
+    : Math.round(b) + " B/s";
   const pad2 = n => (n < 10 ? "0" : "") + n;
   function eta(s) { if (!isFinite(s) || s < 0) return "—"; s = Math.round(s);
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), d = s % 60;
