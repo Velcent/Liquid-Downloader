@@ -390,6 +390,23 @@
 
   // ---------- sisipkan ke grup "Video + Audio" ----------
   let ownSec = null;
+  function ownCSS() {
+    let st = document.getElementById("ytaf-cm-own-css");
+    if (!st) { st = document.createElement("style"); st.id = "ytaf-cm-own-css"; document.head.appendChild(st); }
+    st.textContent =
+      "#ytaf-root .ytaf-tbl section[data-cm-own] ~ .ytaf-empty{display:none}" +
+      "#ytaf-root .ytaf-tbl section.ytaf-sec[data-cm-own] h3{display:flex}" +
+      "#ytaf-root #ytaf-panel.ytaf-cm-own #ytaf-cur{display:none!important}";
+  }
+  function syncOwn() {
+    const p = root && root.querySelector("#ytaf-panel");
+    if (p) p.classList.toggle("ytaf-cm-own", !!(ownSec && ownSec.parentElement));
+  }
+  function dropOwn() {
+    if (cm && cm.parentElement) cm.remove();
+    if (ownSec && ownSec.parentElement) ownSec.remove();
+    syncOwn();
+  }
   function mount(parent, ref) {
     if (cm.parentElement === parent) return;
     parent.insertBefore(cm, ref || null);
@@ -411,28 +428,25 @@
     if (!tbl || !data) return;
     buildRow();
     if (dd.parentElement !== r) r.appendChild(dd);
+    ownCSS();
 
     let kind = "all", q = "";
     try { kind = localStorage.getItem("yt-af-kind") || "all"; q = (localStorage.getItem("yt-af-q") || "").trim(); } catch (e) {}
     const hasMuxed = (data.formats || []).some(f => f.kind === "muxed");
     const sec = tbl.querySelector('section.ytaf-sec[data-label="Video + Audio"]:not([data-cm-own])');
 
-    // Filter video-only / audio-only, pencarian aktif, atau merge mustahil → hilang, JANGAN bikin grup.
     if (!videoFmts().length || !audioFmts().length || (kind !== "all" && kind !== "muxed") || q) {
-      closeDD(false);
-      if (cm.parentElement) cm.remove();
-      if (ownSec && ownSec.parentElement) ownSec.remove();
-      return;
+      closeDD(false); dropOwn(); return;
     }
-    if (sec) {                                   // grup asli ada → pindah ke sana, buang grup buatan
+    if (sec) {
       if (ownSec && ownSec.parentElement) ownSec.remove();
+      syncOwn();
       const h3 = sec.querySelector("h3");
       mount(sec, h3 ? h3.nextSibling : sec.firstChild);
       return;
     }
-    if (hasMuxed) { if (cm.parentElement) cm.remove(); return; }  // tunggu panel selesai render
+    if (hasMuxed) { dropOwn(); return; }
 
-    // Video ini tidak punya format muxed sama sekali → buat grup sendiri di posisi grup muxed.
     if (!ownSec || !tbl.contains(ownSec)) {
       ownSec = document.createElement("section");
       ownSec.className = "ytaf-sec";
@@ -440,14 +454,9 @@
       ownSec.setAttribute("data-cm-own", "1");
       ownSec.innerHTML = "<h3>Video + Audio <span>custom</span></h3>";
       tbl.insertBefore(ownSec, tbl.firstChild);
-      if (!document.getElementById("ytaf-cm-own-css")) {
-        const st = document.createElement("style");
-        st.id = "ytaf-cm-own-css";
-        st.textContent = "#ytaf-root .ytaf-tbl section[data-cm-own] ~ .ytaf-empty{display:none}";
-        document.head.appendChild(st);
-      }
     }
     mount(ownSec, null);
+    syncOwn();
   }
 
   window.addEventListener("message", ev => {
