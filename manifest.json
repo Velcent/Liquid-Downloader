@@ -9,7 +9,7 @@
   "background": { "service_worker": "yt-af-bg.js" },
   "content_scripts": [
     { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-page.js"], "run_at": "document_start", "world": "MAIN" },
-    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-panel.js"], "run_at": "document_idle" },
+    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-i18n.js", "yt-af-panel.js"], "run_at": "document_idle" },
     { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-custom.js"], "run_at": "document_idle" }
   ],
   "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },

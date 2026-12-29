@@ -1,4 +1,3 @@
-// yt-af-popup.js — panel unduhan di toolbar (style mengikuti panel di halaman).
 const TAG = "__YTAF_DL__";
 const $ = s => document.querySelector(s);
 const list = $("#list"), sum = $("#sum"), pop = $("#pop"), scrim = $("#scrim");
@@ -35,6 +34,7 @@ const rgba = (h,a)=>{const c=[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16
 const I = {
   theme:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.6 1.6 0 0 1 1.6-1.7h2c3 0 5.5-2.5 5.5-5.5C22 6 17.5 2 12 2z"/><circle cx="13.5" cy="6.5" r="1.1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1.1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1.1" fill="currentColor"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  lang:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.8 4.2H6.6a3.4 3.4 0 0 0-3.4 3.4v5.2a3.4 3.4 0 0 0 3.4 3.4h1v2.9c0 .55.64.85 1.06.5l3.94-3.4h4.8a3.4 3.4 0 0 0 3.4-3.4v-2.6"/><path d="M9.3 13.4 12 7.4l2.7 6M10.2 11.4h3.6" stroke-width="1.5"/><path d="M18.4 2.2 19.5 4.3 21.6 5.4 19.5 6.5 18.4 8.6 17.3 6.5 15.2 5.4 17.3 4.3Z" fill="currentColor" stroke="none"/></svg>',
   pause:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.6" height="14" rx="1.8"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.8"/></svg>',
   play:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8.2 5.6v12.8L18.6 12Z"/></svg>',
   close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -128,7 +128,6 @@ function applySnapshot(listData, settings){
   else tick();
   prevIds=new Set(items.map(x=>x.id));
 }
-
 function renderPop(){
   if(popKind==="settings"){
     pop.classList.add("popset");
@@ -137,6 +136,13 @@ function renderPop(){
       <div class="setsec"><div class="setlbl">Koneksi / item <span>maks 8</span></div><div class="chips">${chips("setconn",maxConn)}</div></div>
       <div class="setsec"><div class="setlbl">Unduhan paralel <span>maks 8</span></div><div class="chips">${chips("setpar",maxPar)}</div></div>
       <div class="setnote">Koneksi ganda mengunduh beberapa bagian file sekaligus. Perubahan langsung berlaku; antrean menyesuaikan otomatis.</div>`;
+  } else if(popKind==="lang"){
+    pop.classList.remove("popset");
+    pop.innerHTML=`<div class="popttl">Bahasa · Language<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>`+
+      (window.YTAF_I18N?YTAF_I18N.langs():[]).map(([k,label])=>{
+        const fl=YTAF_I18N.flag(k).replace('viewBox="0 0 20 14"','viewBox="0 0 20 14" preserveAspectRatio="xMidYMid slice"');
+        return `<button class="sw${k===YTAF_I18N.get()?" sel":""}" data-lang="${k}" title="${k==="en"?"Switch to English":"Ganti ke Bahasa Indonesia"}"><span class="dotwrap"><span class="dot" style="background:none;overflow:hidden">${fl}</span><span class="ck">${I.check}</span></span><span>${label}</span></button>`;
+      }).join("");
   } else {
     pop.classList.remove("popset");
     pop.innerHTML=`<div class="popttl">Tema<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>`+
@@ -159,6 +165,7 @@ $("#ytBtn").onclick=()=>chrome.tabs.create({url:"https://www.youtube.com/"});
 document.addEventListener("click", e=>{
   const b=e.target.closest("button"); if(!b) return;
   if(b.dataset.theme){ applyTheme(b.dataset.theme); cmd("settings",{set:{theme:b.dataset.theme}}); renderPop(); return; }
+  if(b.dataset.lang){ if(window.YTAF_I18N)YTAF_I18N.set(b.dataset.lang); closePop(); return; }
   if(b.dataset.setconn){ maxConn=+b.dataset.setconn; cmd("settings",{set:{maxConn}}); renderPop(); return; }
   if(b.dataset.setpar){ maxPar=+b.dataset.setpar; cmd("settings",{set:{maxPar}}); renderPop(); return; }
   const act=b.dataset.act; if(!act) return;
@@ -192,3 +199,14 @@ chrome.storage.onChanged.addListener((ch,area)=>{
   applyTheme(st.theme||"dark");
   if(!items.length) render();
 })();
+
+if (window.YTAF_I18N) {
+  const st = document.createElement("style");
+  st.textContent = "#pop .dot svg{width:100%;height:100%;display:block;border-radius:inherit}";
+  document.head.appendChild(st);
+  $("#setBtn").insertAdjacentHTML("beforebegin", '<button id="langBtn" class="ib" title="Bahasa · Language" aria-haspopup="dialog" aria-expanded="false"></button>');
+  $("#langBtn").innerHTML = I.lang;
+  $("#langBtn").onclick = () => popKind === "lang" ? closePop() : openPop("lang");
+  YTAF_I18N.observe(document.body);
+  YTAF_I18N.on(() => { render(); if (popKind) renderPop(); });
+}

@@ -94,6 +94,7 @@
   const I_LOGO = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${grad("ytg-logo")}<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" stroke="url(#ytg-logo)" stroke-width="1.6" stroke-linejoin="round"/><path d="m6.2 5.3 3.1 3.9m3.1-5.8 3.1 4" stroke="url(#ytg-logo)" stroke-width="1.4" stroke-linecap="round"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" stroke="url(#ytg-logo)" stroke-width="1.6" stroke-linejoin="round"/><path d="M10.4 13.9v4.2l3.6-2.1z" fill="url(#ytg-logo)"/></svg>`;
   const I_THEME = `<svg viewBox="0 0 24 24" fill="none">${grad("ytg-t")}<path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" stroke="url(#ytg-t)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="13.5" cy="6.5" r="1.1" style="fill:var(--acc)"/><circle cx="17.5" cy="10.5" r="1.1" style="fill:var(--acc2)"/><circle cx="8.5" cy="7.5" r="1.1" style="fill:var(--acc2)"/><circle cx="6.5" cy="12.5" r="1.1" style="fill:var(--acc)"/></svg>`;
   const I_REFRESH = `<svg viewBox="0 0 24 24" fill="none">${grad("ytg-r")}<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" stroke="url(#ytg-r)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 3v5h-5" stroke="url(#ytg-r)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const I_LANG = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${grad("ytg-lang")}<path d="M13.8 4.2H6.6a3.4 3.4 0 0 0-3.4 3.4v5.2a3.4 3.4 0 0 0 3.4 3.4h1v2.9c0 .55.64.85 1.06.5l3.94-3.4h4.8a3.4 3.4 0 0 0 3.4-3.4v-2.6" stroke="url(#ytg-lang)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.3 13.4 12 7.4l2.7 6M10.2 11.4h3.6" stroke="url(#ytg-lang)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.4 2.2 19.5 4.3 21.6 5.4 19.5 6.5 18.4 8.6 17.3 6.5 15.2 5.4 17.3 4.3Z" fill="url(#ytg-lang)"/></svg>`;
   const I_COPY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
   const I_OPEN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>`;
     const I_FOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
@@ -596,8 +597,9 @@
             '<div class="ytaf-bar"><input type="search" id="ytaf-q" placeholder="Cari format…">' +
               '<span class="ytaf-selwrap ytaf-selico"><button type="button" id="ytaf-fk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="fk" title="Jenis format" aria-haspopup="listbox" aria-expanded="false">' + I_FILTER + '</button></span>' +
               '<span class="ytaf-selwrap ytaf-selico"><button type="button" id="ytaf-sk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="sk" title="Urutkan" aria-haspopup="listbox" aria-expanded="false">' + I_SORT + '</button></span>' +
+              '<button class="ytaf-ib" data-act="refresh" title="Refresh">' + I_REFRESH + '</button>' +
               '<button class="ytaf-ib" data-act="theme" title="Tema">' + I_THEME + '</button>' +
-              '<button class="ytaf-ib" data-act="refresh" title="Refresh">' + I_REFRESH + '</button></div>' +
+              '<button class="ytaf-ib" data-act="dd" data-dd="lang" title="Bahasa · Language" aria-haspopup="listbox" aria-expanded="false">' + I_LANG + '</button></div>' +
             '<h3 class="ytaf-cur" id="ytaf-cur" hidden></h3><div class="ytaf-tbl"></div>' +
           '</div>' +
           '<div class="ytaf-view ytaf-vdl">' +
@@ -801,6 +803,10 @@ void main(){
     if (kind === "fk") items = KIND_OPTS.map(([value, label]) => ({ value, label, sel: value === kindFilter, icon: KIND_ICO[value], tip: KIND_TIP[value] }));
     else if (kind === "sk") items = SORT_OPTS.map(([value, label]) => ({ value, label, sel: value === sortBy, icon: SORT_ICO[value], tip: SORT_TIP[value] }));
     else if (kind === "sfmt") items = SUBFMT_OPTS.map(([value, label]) => ({ value, label, sel: value === (subSel[key] || subFmt), tip: SUBFMT_TIP[value] }));
+    else if (kind === "lang") items = window.YTAF_I18N ? YTAF_I18N.langs().map(([value, label]) => ({
+      value, label, sel: value === YTAF_I18N.get(), icon: YTAF_I18N.flag(value), mark: value.toUpperCase(),
+      tip: value === "en" ? "Switch the interface to English" : "Ganti antarmuka ke Bahasa Indonesia"
+    })) : [];
     else {
       const f = data && data.formats.find(x => fkey(x) === key);
       if (!f) return;
@@ -839,6 +845,7 @@ void main(){
     const it = DD.items[i];
     if (!it || it.disabled) return;
     const btn = DD.btn, kind = DD.kind, key = DD.key;
+    if (kind === "lang") { if (window.YTAF_I18N) YTAF_I18N.set(it.value); closeDD(); return; }
     if (kind === "fk") { kindFilter = it.value; try { localStorage.setItem("yt-af-kind", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); renderList(true); }
     else if (kind === "sk") { sortBy = it.value; try { localStorage.setItem("yt-af-sort", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); renderList(true); }
     else if (kind === "sfmt") { subSel[key] = it.value; subFmt = it.value; try { localStorage.setItem("yt-af-subfmt", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); }
@@ -1612,7 +1619,13 @@ void main(){
     }
   });
 
-  function boot() { build(); syncFs(); post("ready"); requestAnimationFrame(frame); }
+  function boot() {
+    build(); syncFs(); post("ready"); requestAnimationFrame(frame);
+    if (window.YTAF_I18N) {
+      YTAF_I18N.observe(root);
+      YTAF_I18N.on(() => { closeDD(false); lastSig = ""; if (data) renderList(true); renderDL(); if (popOpen) renderPop(); });
+    }
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();
 })();
