@@ -247,17 +247,27 @@
   }
   function schedule() { if (!queued) { queued = true; queueMicrotask(flush); } }
 
-  // RTL (Arab): arah teks + tambalan CSS agar padding/chevron/badge ikut bercermin
   const RTL_CSS = `
 #ytaf-root[dir="rtl"] *{letter-spacing:normal!important}
-#ytaf-root[dir="rtl"] .ytaf-selwrap:not(.ytaf-selico) .ytaf-sel{padding:0 14px 0 28px}
-#ytaf-root[dir="rtl"] .ytaf-srcwrap .ytaf-sel{padding:0 12px 0 24px}
+#ytaf-root[dir="rtl"] .ytaf-head{padding:18px 22px 10px 18px}
+/* pill tab: cermin posisi + koreografi transisi (sisi depan memimpin) */
+#ytaf-root[dir="rtl"] .ytaf-tabpill{left:42px;right:6px;
+  transition:right .4s cubic-bezier(.3,1.35,.35,1) 0s,left .4s cubic-bezier(.3,1.35,.35,1) .1s}
+#ytaf-root[dir="rtl"] #ytaf-panel[data-view="dl"] .ytaf-tabpill{left:6px;right:42px;
+  transition:left .4s cubic-bezier(.3,1.35,.35,1) 0s,right .4s cubic-bezier(.3,1.35,.35,1) .1s}
+#ytaf-root[dir="rtl"] .ytaf-tabb{right:auto;left:-4px}
+/* tombol dropdown: ruang chevron pindah ke kiri */
+#ytaf-root[dir="rtl"] .ytaf-sel{padding:0 14px 0 28px}
+#ytaf-root[dir="rtl"] .ytaf-src{padding:0 12px 0 24px}
+#ytaf-root[dir="rtl"] .ytaf-cm-sels .ytaf-sel{padding:0 12px 0 24px}
+#ytaf-root[dir="rtl"] .ytaf-selico .ytaf-sel{padding:0}
 #ytaf-root[dir="rtl"] .ytaf-selwrap::after{right:auto;left:12px}
 #ytaf-root[dir="rtl"] .ytaf-srcwrap::after{right:auto;left:10px}
 #ytaf-root[dir="rtl"] .ytaf-cm-sels .ytaf-selwrap::after{right:auto;left:10px}
 #ytaf-root[dir="rtl"] .ytaf-mark{margin-left:0;margin-right:auto;padding-left:0;padding-right:10px}
 #ytaf-root[dir="rtl"] .ytaf-dlname,#ytaf-root[dir="rtl"] .ytaf-ttl{unicode-bidi:plaintext}
 body[dir="rtl"] *{letter-spacing:normal!important}
+body[dir="rtl"] .popttl .ib{margin-left:0;margin-right:auto}
 body[dir="rtl"] .name,body[dir="rtl"] .meta{unicode-bidi:plaintext}
 `;
   function ensureCss() {
