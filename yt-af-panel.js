@@ -107,8 +107,8 @@
   const I_GEAR = `<svg viewBox="0 0 24 24" fill="none" stroke="url(#ytg-g)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${grad("ytg-g")}<circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
   const ico = s => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${s}</svg>`;
   const I_TAB_FMT = ico('<rect x="3.5" y="4.5" width="3" height="3" rx="1"/><rect x="3.5" y="10.5" width="3" height="3" rx="1"/><rect x="3.5" y="16.5" width="3" height="3" rx="1"/><path d="M10 6h10.5M10 12h7.5M10 18h9"/>');
-  const I_FILTER  = ico('<path d="M4.5 5.5h15l-5.8 6.8v5.2l-3.4 1.9v-7.1Z"/>');
-  const I_SORT    = ico('<path d="M4 6h11M4 12h8M4 18h5"/><path d="M18.5 8v10m0 0 3-3m-3 3-3-3"/>');
+  const I_FILTER = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${grad("ytg-f")}<path d="M4.5 5.5h15l-5.8 6.8v5.2l-3.4 1.9v-7.1Z" stroke="url(#ytg-f)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const I_SORT   = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${grad("ytg-s")}<path d="M4 6h11M4 12h8M4 18h5" stroke="url(#ytg-s)" stroke-width="1.6" stroke-linecap="round"/><path d="M18.5 8v10m0 0 3-3m-3 3-3-3" stroke="url(#ytg-s)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const I_K_ALL   = ico('<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>');
   const I_K_VID   = ico('<rect x="3.5" y="5" width="17" height="14" rx="3.5"/><path d="M10.2 9.4v5.2l4.6-2.6Z" fill="currentColor" stroke="none"/>');
   const I_K_AUD   = ico('<path d="M9.5 17.5V6.8l9-2v10.7"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16" cy="15.5" r="2.5"/>');
@@ -371,11 +371,13 @@
 #ytaf-root #ytaf-panel[data-size="s"] .ytaf-head{padding:14px 14px 8px 16px;gap:6px}
 #ytaf-root #ytaf-panel[data-size="s"] .ytaf-bar{padding:0 16px 12px;gap:6px}
 #ytaf-root .ytaf-srcwrap{justify-self:start;width:fit-content;max-width:100%}
-#ytaf-root .ytaf-selico .ytaf-sel{width:36px;max-width:none;padding:0;justify-content:center;background:transparent;color:var(--txt)}
+#ytaf-root .ytaf-selico .ytaf-sel{width:36px;max-width:none;padding:0;justify-content:center;background:transparent;
+  transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .25s,background .25s}
 #ytaf-root .ytaf-selico .ytaf-sel svg{width:17px;height:17px}
 #ytaf-root .ytaf-selico::after{display:none}
 #ytaf-root .ytaf-selico .ytaf-sel:hover,#ytaf-root .ytaf-selico .ytaf-sel:focus-visible{border-color:var(--acc);background:var(--chip)}
-#ytaf-root .ytaf-selico.dd-open .ytaf-sel{border-color:var(--acc);background:var(--chip);color:var(--acc)}
+#ytaf-root .ytaf-selico .ytaf-sel:active{transform:scale(.9)}
+#ytaf-root .ytaf-selico.dd-open .ytaf-sel{border-color:var(--acc);background:var(--chip)}
 #ytaf-root .ytaf-optico{flex:none;width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:var(--sub);transition:color .15s}
 #ytaf-root .ytaf-optico svg{width:15px;height:15px}
 #ytaf-root .ytaf-opt.sel,#ytaf-root .ytaf-opt.sel .ytaf-optico{color:var(--acc)}
