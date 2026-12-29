@@ -45,7 +45,7 @@ async function kvKeys() { const d = await db(); return new Promise((res, rej) =>
 
 function plain(it) { return { id: it.id, key: it.key, name: it.name, mime: it.mime, vid: it.vid, itag: it.itag,
   trackId: it.trackId, client: it.client, url: it.url, urlT: it.urlT, total: it.total, clen: it.clen,
-  validator: it.validator, single: it.single, segs: it.segs.map(s => ({ s: s.s, e: s.e, done: s.done })),
+  validator: it.validator, single: it.single, segs: it.segs.map(s => ({ s: s.s, e: s.e, done: s.done, part: s.done ? 0 : (s.part || 0) })),
   state: it.state, got: it.got, err: it.err, addedT: it.addedT, downloadId: it.downloadId || null }; }
 async function saveItem(it) { if (it.state === "removed") return; await kvPut("item:" + it.id, plain(it)); }
 async function delItemData(it) { await kvDel("item:" + it.id); for (let i = 0; i < it.segs.length; i++) await kvDel("chunk:" + it.id + ":" + i); }
@@ -81,8 +81,8 @@ async function hydrate() {
       if (!p) continue;
       if (!p.id) { await kvDel(k); continue; }
       const it = Object.assign({ workers: 0, busy: new Set(), ctrls: new Set(), lastRefresh: 0, speed: 0, lastGot: 0, lastT: 0 }, p);
-      it.segs = (p.segs || []).map(s => ({ s: s.s, e: s.e, done: !!s.done, fails: 0, err: "" }));
-      it.got = calcGot(it);
+      it.segs = (p.segs || []).map(s => ({ s: s.s, e: s.e, done: !!s.done, part: s.done ? 0 : (s.part || 0), fails: 0, err: "" }));
+      it.got = calcLive(it);
       if (it.state === "downloading" || it.state === "saving") it.state = "downloading";
       items.push(it);
     }
@@ -161,23 +161,37 @@ async function worker(it) {
 async function fetchSeg(it, i) {
   const seg = it.segs[i];
   const open = seg.e < 0;
+  const need = open ? 0 : seg.e - seg.s + 1;
+  const chunks = []; let n = 0, stored = 0, drop = false;
+
+  if (!open) {
+    const b = await kvGet("chunk:" + it.id + ":" + i);
+    if (b && b.byteLength === need) {
+      seg.done = true; seg.part = 0; seg.fails = 0; seg.err = "";
+      it.got = calcGot(it); await saveItem(it); broadcast(); return "done";
+    }
+    if (b && b.byteLength > 0 && b.byteLength < need) { chunks.push(new Uint8Array(b)); n = b.byteLength; stored = n; }
+    seg.part = n; it.got = calcLive(it);
+  }
+  if (it.state !== "downloading") return "aborted";
+
   const url = stripParam(it.url, ["range"]);
-  const headers = open ? {} : { Range: "bytes=" + seg.s + "-" + seg.e };
+  const headers = open ? {} : { Range: "bytes=" + (seg.s + n) + "-" + seg.e };
   if (it.validator && !open) headers["If-Range"] = it.validator;
   const ctrl = new AbortController(); it.ctrls.add(ctrl);
   let stall = 0;
   const arm = () => { clearTimeout(stall); stall = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, STALL_MS); };
-  seg.part = 0;
   try {
     const res = await fetch(url, { headers, credentials: "omit", signal: ctrl.signal });
     if (res.status === 403 || res.status === 410) { const ok = await tryRefresh(it); return ok ? "retry" : "wait"; }
     if (!res.ok && res.status !== 206) { seg.err = "HTTP " + res.status; return "retry"; }
     if (res.status === 200 && !open) {
       try { if (res.body) res.body.cancel(); } catch (e) {}
+      drop = true;
       for (let k = 0; k < it.segs.length; k++) await kvDel("chunk:" + it.id + ":" + k);
       it.single = true; it.segs = [{ s: 0, e: -1, done: false, fails: 0, err: "" }]; it.got = 0; await saveItem(it); return "retry";
     }
-    const rd = res.body.getReader(); const chunks = []; let n = 0;
+    const rd = res.body.getReader();
     arm();
     for (;;) {
       const r = await rd.read();
@@ -192,12 +206,13 @@ async function fetchSeg(it, i) {
     if (it.state !== "downloading") return "aborted";
     if (open) {
       if (it.clen && n < it.clen) {
+        drop = true;
         it.single = false; it.total = it.clen; plan(it); it.got = 0; await saveItem(it);
         return "changed";
       }
       it.total = n;
     }
-    if (!open && n !== (seg.e - seg.s + 1)) { seg.err = "pendek " + n; return "retry"; }
+    if (!open && n !== need) { seg.err = "pendek " + n; return "retry"; }
     await kvPut("chunk:" + it.id + ":" + i, concat(chunks, n));
     seg.done = true; seg.part = 0; seg.fails = 0; seg.err = "";
     it.got = calcGot(it);
@@ -209,7 +224,13 @@ async function fetchSeg(it, i) {
     return "retry";
   } finally {
     it.ctrls.delete(ctrl); clearTimeout(stall);
-    if (!seg.done && seg.part) { seg.part = 0; it.got = calcLive(it); }
+    if (!seg.done && !open && !drop && it.state !== "removed") {
+      if (n > stored) {
+        seg.part = n;
+        try { await kvPut("chunk:" + it.id + ":" + i, concat(chunks, n)); await saveItem(it); } catch (e) {}
+      }
+      it.got = calcLive(it);
+    }
   }
 }
 
