@@ -509,6 +509,35 @@
 
 /* ===== fullscreen: seluruh UI ekstensi disembunyikan ===== */
 #ytaf-root.ytaf-fs{display:none!important}
+
+/* ===== dock & drag: toggle 4 pojok · panel 4 pojok + tengah ===== */
+#ytaf-root #ytaf-panel{width:var(--pw,644px);max-width:calc(100vw - 24px)}
+#ytaf-root #ytaf-tog{touch-action:none}
+#ytaf-root .ytaf-head,#ytaf-root .ytaf-bar,#ytaf-root .ytaf-cur{touch-action:none}
+#ytaf-root .ytaf-head,#ytaf-root .ytaf-cur,#ytaf-root .ytaf-ttl{cursor:grab}
+#ytaf-root.ytaf-dragging{user-select:none;-webkit-user-select:none}
+#ytaf-root.ytaf-dragging *{cursor:grabbing!important}
+#ytaf-root #ytaf-tog.ytaf-glide{transition:left .5s cubic-bezier(.22,1,.36,1),top .5s cubic-bezier(.22,1,.36,1),transform .18s cubic-bezier(.34,1.56,.64,1),border-color .25s}
+#ytaf-root #ytaf-panel.ytaf-glide{transition:left .5s cubic-bezier(.22,1,.36,1),top .5s cubic-bezier(.22,1,.36,1),width .3s cubic-bezier(.22,1,.36,1),height .3s cubic-bezier(.22,1,.36,1)}
+#ytaf-root #ytaf-tog.ytaf-drag{transform:scale(1.07);border-color:var(--acc);box-shadow:var(--popShadow);z-index:1006}
+#ytaf-root #ytaf-panel.ytaf-drag{border-color:var(--hair);box-shadow:var(--popShadow)}
+#ytaf-root #ytaf-guides{position:absolute;inset:0;z-index:1004;pointer-events:none}
+#ytaf-root .ytaf-guide{position:absolute;width:96px;height:66px;border-radius:20px;border:1.5px dashed var(--hair);background:var(--chip);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--sub);opacity:0;transform:scale(.86);transition:opacity .22s ease,transform .28s cubic-bezier(.34,1.56,.64,1),border-color .2s,background .2s,color .2s,box-shadow .2s}
+#ytaf-root .ytaf-guide svg{width:17px;height:17px}
+#ytaf-root .ytaf-guide span{font-size:8px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+#ytaf-root .ytaf-guide[data-zone="tl"]{left:14px;top:14px}
+#ytaf-root .ytaf-guide[data-zone="tr"]{right:14px;top:14px}
+#ytaf-root .ytaf-guide[data-zone="bl"]{left:14px;bottom:14px}
+#ytaf-root .ytaf-guide[data-zone="br"]{right:14px;bottom:14px}
+#ytaf-root .ytaf-guide.ytaf-gc{left:50%;top:50%;width:112px;height:74px;transform:translate(-50%,-50%) scale(.86)}
+#ytaf-root.ytaf-guides-on .ytaf-guide{opacity:1;transform:scale(1)}
+#ytaf-root.ytaf-guides-on .ytaf-guide.ytaf-gc{transform:translate(-50%,-50%) scale(1)}
+#ytaf-root.ytaf-guides-on .ytaf-guide[data-zone="tr"]{transition-delay:.03s}
+#ytaf-root.ytaf-guides-on .ytaf-guide[data-zone="bl"]{transition-delay:.06s}
+#ytaf-root.ytaf-guides-on .ytaf-guide[data-zone="br"]{transition-delay:.09s}
+#ytaf-root.ytaf-guides-on .ytaf-guide.ytaf-gc{transition-delay:.12s}
+#ytaf-root .ytaf-guide.on{border-style:solid;border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--chip));box-shadow:0 0 18px color-mix(in srgb,var(--acc) 45%,transparent),inset 0 1px 0 var(--edgeHi)}
+#ytaf-root[data-dragkind="tog"] .ytaf-guide.ytaf-gc{display:none}
 `;
 
   // ---------- DOM ----------
@@ -966,6 +995,7 @@ void main(){
   }
   function render() {
     build();
+    ensureDock();
     const has = data && data.formats && data.formats.length;
     if (!has) { hideTog(); if (isOpen) closePanel(); lastSig = ""; return; }
     tog.innerHTML = '<span class="ytaf-tog-in">' + I_LOGO + "<b>" + data.formats.length + "</b></span>";
@@ -1382,6 +1412,132 @@ void main(){
   }
   document.addEventListener("fullscreenchange", syncFs);
   document.addEventListener("webkitfullscreenchange", syncFs);
+
+  // ---------- dock & drag ----------
+  const DOCKS = ["tl", "tr", "bl", "br"];
+  const ZLBL = { tl: "Kiri atas", tr: "Kanan atas", bl: "Kiri bawah", br: "Kanan bawah", c: "Tengah" };
+  const M_TOG = 16, M_PAN = 12, GAP = 18;
+  let dock = "br", centered = false, drag = null, guidesEl = null, dockInited = false;
+  try { dock = localStorage.getItem("yt-af-dock") || "br"; centered = localStorage.getItem("yt-af-center") === "1"; } catch (e) {}
+  if (DOCKS.indexOf(dock) < 0) dock = "br";
+  const glideT = new Map();
+  function glide(el, on) {
+    clearTimeout(glideT.get(el));
+    el.classList.toggle("ytaf-glide", !!on && !RM);
+    if (on && !RM) glideT.set(el, setTimeout(() => { el.classList.remove("ytaf-glide"); place(false); }, 560));
+  }
+  function dockGeom() {
+    const vw = innerWidth, vh = innerHeight;
+    const tw = tog.offsetWidth || 132, th = tog.offsetHeight || 50;
+    const pw = panel.offsetWidth || 644, ph = panel.offsetHeight || 520;
+    const L = dock.endsWith("l"), T = dock.startsWith("t");
+    const tx = L ? M_TOG : vw - M_TOG - tw, ty = T ? M_TOG : vh - M_TOG - th;
+    let px = centered ? (vw - pw) / 2 : (L ? M_PAN : vw - M_PAN - pw);
+    let py = centered ? (vh - ph) / 2 : (T ? M_TOG + th + GAP : vh - M_TOG - th - GAP - ph);
+    px = Math.max(8, Math.min(px, vw - pw - 8));
+    py = Math.max(8, Math.min(py, vh - ph - 8));
+    return { vw, vh, tw, th, pw, ph, tx, ty, px, py };
+  }
+  function placeTog(anim) { glide(tog, anim); const g = dockGeom(); tog.style.right = tog.style.bottom = "auto"; tog.style.left = g.tx + "px"; tog.style.top = g.ty + "px"; }
+  function placePanel(anim) { glide(panel, anim); const g = dockGeom(); panel.style.right = panel.style.bottom = "auto"; panel.style.left = g.px + "px"; panel.style.top = g.py + "px"; }
+  function place(anim) { if (!root || !tog || !panel || fsOn) return; placeTog(anim); placePanel(anim); }
+  function zoneFor(cx, cy, allowCenter) {
+    const vw = innerWidth, vh = innerHeight;
+    if (allowCenter && Math.abs(cx - vw / 2) < vw * .16 && Math.abs(cy - vh / 2) < vh * .16) return "c";
+    return (cy < vh / 2 ? "t" : "b") + (cx < vw / 2 ? "l" : "r");
+  }
+  const gIco = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
+  function buildGuides() {
+    guidesEl = document.createElement("div");
+    guidesEl.id = "ytaf-guides"; guidesEl.setAttribute("aria-hidden", "true");
+    const defs = [
+      ["tl", "Kiri atas", '<path d="M15 15 9 9"/><path d="M9 14V9h5"/>'],
+      ["tr", "Kanan atas", '<path d="M9 15l6-6"/><path d="M10 9h5v5"/>'],
+      ["bl", "Kiri bawah", '<path d="M15 9l-6 6"/><path d="M9 10v5h5"/>'],
+      ["br", "Kanan bawah", '<path d="M9 9l6 6"/><path d="M15 10v5h-5"/>'],
+      ["c", "Tengah", '<rect x="7.5" y="7.5" width="9" height="9" rx="2.5"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5"/>']
+    ];
+    guidesEl.innerHTML = defs.map(([z, l, d]) => '<div class="ytaf-guide' + (z === "c" ? " ytaf-gc" : "") + '" data-zone="' + z + '">' + gIco(d) + "<span>" + l + "</span></div>").join("");
+    root.appendChild(guidesEl);
+  }
+  function guideZone(z) { if (guidesEl) guidesEl.querySelectorAll(".ytaf-guide").forEach(el => el.classList.toggle("on", el.dataset.zone === z)); }
+  function onDockDown(ev) {
+    if (drag || fsOn || (ev.button != null && ev.button !== 0)) return;
+    const t = ev.target;
+    let kind, el;
+    if (tog.contains(t)) { kind = "tog"; el = tog; }
+    else if (panel.contains(t) && panel.style.visibility === "visible") {
+      if (t.closest("button,input,select,textarea,a,.ytaf-tabs,.ytaf-selwrap")) return;
+      if (!t.closest(".ytaf-head,.ytaf-bar,.ytaf-cur")) return;
+      kind = "panel"; el = panel;
+    } else return;
+    const r = el.getBoundingClientRect();
+    drag = { kind, el, id: ev.pointerId, dx: ev.clientX - r.left, dy: ev.clientY - r.top,
+      sx: ev.clientX, sy: ev.clientY, moved: false, zone: kind === "tog" ? dock : (centered ? "c" : dock) };
+    try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+  }
+  function onDockMove(ev) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 6) return;
+      drag.moved = true;
+      glide(drag.el, false);
+      drag.el.classList.add("ytaf-drag");
+      root.classList.add("ytaf-dragging", "ytaf-guides-on");
+      root.dataset.dragkind = drag.kind;
+      guideZone(drag.zone);
+      closeDD(false); if (popOpen) closePop();
+    }
+    const g = dockGeom();
+    const w = drag.kind === "tog" ? g.tw : g.pw, h = drag.kind === "tog" ? g.th : g.ph;
+    const x = Math.max(6, Math.min(ev.clientX - drag.dx, g.vw - w - 6));
+    const y = Math.max(6, Math.min(ev.clientY - drag.dy, g.vh - h - 6));
+    drag.el.style.left = x + "px"; drag.el.style.top = y + "px";
+    const z = zoneFor(x + w / 2, y + h / 2, drag.kind === "panel");
+    if (z !== drag.zone) {
+      drag.zone = z; guideZone(z);
+      if (drag.kind === "tog") { dock = z; centered = false; placePanel(true); }
+      else if (z === "c") { centered = true; }
+      else { dock = z; centered = false; placeTog(true); }
+    }
+  }
+  function onDockUp(ev) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    try { d.el.releasePointerCapture(ev.pointerId); } catch (e) {}
+    d.el.classList.remove("ytaf-drag");
+    root.classList.remove("ytaf-dragging", "ytaf-guides-on");
+    delete root.dataset.dragkind;
+    guideZone("");
+    if (!d.moved) return; // bukan drag → klik normal toggle tetap jalan
+    if (d.kind === "tog") {
+      const kill = e => { e.stopPropagation(); e.preventDefault(); tog.removeEventListener("click", kill, true); };
+      tog.addEventListener("click", kill, true);
+      setTimeout(() => tog.removeEventListener("click", kill, true), 400);
+    }
+    const r = d.el.getBoundingClientRect();
+    try { localStorage.setItem("yt-af-dock", dock); localStorage.setItem("yt-af-center", centered ? "1" : "0"); } catch (e) {}
+    place(true);
+    if (!RM) { burst(r.left + r.width / 2, r.top + r.height / 2); ripples.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, t0: performance.now() / 1000 }); G.press = 1; }
+    toastMsg(d.kind === "tog" ? "Toggle → " + ZLBL[dock] : (centered ? "Panel di tengah · toggle " + ZLBL[dock] : "Panel → " + ZLBL[dock]));
+  }
+  function ensureDock() {
+    if (dockInited || !root || !tog || !panel) return;
+    dockInited = true;
+    buildGuides();
+    place(false);
+    const ro = new ResizeObserver(() => {
+      if (drag || fsOn) return;
+      if (tog.classList.contains("ytaf-glide") || panel.classList.contains("ytaf-glide")) return;
+      place(false);
+    });
+    ro.observe(tog); ro.observe(panel);
+    window.addEventListener("resize", () => { if (!drag) place(false); });
+    root.addEventListener("pointerdown", onDockDown);
+    window.addEventListener("pointermove", onDockMove);
+    window.addEventListener("pointerup", onDockUp);
+    window.addEventListener("pointercancel", onDockUp);
+  }
 
   // ---------- loop ----------
   let lastT = performance.now() / 1000, lastW = 0;
