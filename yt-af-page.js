@@ -281,8 +281,19 @@
       current.captions = cts.map(t => ({
         lang: t.languageCode || "",
         name: (t.name && (t.name.simpleText || (t.name.runs || []).map(r => r.text).join(""))) || t.languageCode || "Subtitle",
-        kind: t.kind || "", vssId: t.vssId || "", baseUrl: abs(t.baseUrl)
+        kind: t.kind || "", vssId: t.vssId || "", baseUrl: abs(t.baseUrl),
+        isTranslatable: t.isTranslatable !== false
       })).filter(t => t.baseUrl);
+    }
+    // daftar bahasa "Terjemahkan otomatis" yang tersembunyi di menu YouTube
+    const tls = (ctr && ctr.translationLanguages) || [];
+    if (tls.length && tls.length >= ((current.subLangs || []).length)) {
+      const seen = new Set();
+      current.subLangs = tls.map(l => ({
+        lang: l.languageCode || "",
+        name: (l.languageName && (l.languageName.simpleText || (l.languageName.runs || []).map(r => r.text).join(""))) || l.languageCode || ""
+      })).filter(l => { if (!l.lang || seen.has(l.lang)) return false; seen.add(l.lang); return true; })
+        .sort((a, b) => a.name.localeCompare(b.name));
     }
     if (current.clients.indexOf(client) < 0) current.clients.push(client);
     for (const nf of normFormats(pr, client)) {
@@ -322,7 +333,7 @@
     lastData = {
       videoId: current.videoId, title: current.title, author: current.author,
       durationS: current.durationS, isLive: current.isLive, clients: current.clients,
-      solver: { sig: !!solver.sig, n: !!solver.n }, formats, captions: current.captions || [], ts: Date.now()
+      solver: { sig: !!solver.sig, n: !!solver.n }, formats, captions: current.captions || [], subLangs: current.subLangs || [], ts: Date.now()
     };
     post("data", lastData);
   }

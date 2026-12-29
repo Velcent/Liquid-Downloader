@@ -113,6 +113,7 @@
   const I_K_VID   = ico('<rect x="3.5" y="5" width="17" height="14" rx="3.5"/><path d="M10.2 9.4v5.2l4.6-2.6Z" fill="currentColor" stroke="none"/>');
   const I_K_AUD   = ico('<path d="M9.5 17.5V6.8l9-2v10.7"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16" cy="15.5" r="2.5"/>');
   const I_K_MUX   = ico('<rect x="3" y="5" width="12.5" height="11.5" rx="3"/><path d="M7.4 8.4v4.7l4.1-2.35Z" fill="currentColor" stroke="none"/><path d="M20.6 15.6V6.4l-3.6.9"/><circle cx="18.8" cy="15.9" r="1.8"/>');
+  const I_K_SUB   = ico('<rect x="3" y="5.5" width="18" height="13" rx="3.5"/><path d="M10.6 10.4c-.5-.6-1.2-.9-2-.9-1.5 0-2.6 1.1-2.6 2.5s1.1 2.5 2.6 2.5c.8 0 1.5-.3 2-.9M17.9 10.4c-.5-.6-1.2-.9-2-.9-1.5 0-2.6 1.1-2.6 2.5s1.1 2.5 2.6 2.5c.8 0 1.5-.3 2-.9"/>');
   const I_S_QUA   = ico('<path d="M10.5 5.5 12 9.5l4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z"/><path d="M18 4v4M20 6h-4"/><path d="M17.5 16.5v3M19 18h-3"/>');
   const I_S_SIZ   = ico('<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8V6"/><path d="M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/>');
   const I_S_BIT   = ico('<path d="M4.5 18.5a9 9 0 1 1 15 0"/><path d="M12 14.5 15.8 9.6"/><circle cx="12" cy="14.5" r="1.5"/>');
@@ -123,9 +124,9 @@
   };
 
   // ---------- opsi dropdown ----------
-  const KIND_OPTS = [["all", "Semua"], ["video", "Video"], ["audio", "Audio"], ["muxed", "Video + Audio"]];
+  const KIND_OPTS = [["all", "Semua"], ["video", "Video"], ["audio", "Audio"], ["muxed", "Video + Audio"], ["subtitle", "Subtitles"]];
   const SORT_OPTS = [["quality", "Kualitas"], ["size", "Ukuran"], ["bitrate", "Bitrate"], ["itag", "Itag"]];
-  const KIND_ICO = { all: I_K_ALL, video: I_K_VID, audio: I_K_AUD, muxed: I_K_MUX };
+  const KIND_ICO = { all: I_K_ALL, video: I_K_VID, audio: I_K_AUD, muxed: I_K_MUX, subtitle: I_K_SUB };
   const SORT_ICO = { quality: I_S_QUA, size: I_S_SIZ, bitrate: I_S_BIT, itag: I_S_TAG };
   // ---------- muat preferensi yang tersimpan ----------
   try {
@@ -137,6 +138,125 @@
   if (!SORT_OPTS.some(o => o[0] === sortBy)) sortBy = "quality";
   const varMark = x => !x.url ? "no url" : x.cipher ? "🔒" : x.throttled ? "🐌" : "";
 
+  // ---------- subtitle (asli + terjemahan otomatis) ----------
+  const SUBFMT_OPTS = [["srt", "SRT"], ["vtt", "VTT"], ["txt", "TXT"], ["xml", "XML"]];
+  const SUB_MIME = { srt: "application/x-subrip", vtt: "text/vtt", txt: "text/plain", xml: "text/xml" };
+  let subFmt = "srt";
+  try { subFmt = localStorage.getItem("yt-af-subfmt") || "srt"; } catch (e) {}
+  if (!SUBFMT_OPTS.some(o => o[0] === subFmt)) subFmt = "srt";
+  const subSel = {};
+  const setQParam = (url, name, val) => {
+    const re = new RegExp("([?&])" + name + "=[^&]*");
+    const enc = encodeURIComponent(val);
+    return re.test(url) ? url.replace(re, (m, p1) => p1 + name + "=" + enc)
+                        : url + (url.indexOf("?") < 0 ? "?" : "&") + name + "=" + enc;
+  };
+  const b64u8 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
+  function subSource() {
+    const cs = (data && data.captions) || [];
+    return cs.find(c => c.kind !== "asr" && c.isTranslatable !== false) || cs.find(c => c.isTranslatable !== false) || null;
+  }
+  function subEntries() {
+    const cs = (data && data.captions) || [];
+    const orig = cs.map(c => ({ key: "sub|" + (c.vssId || c.lang + "|" + c.name), c, tl: false }));
+    const src = subSource();
+    const tl = src ? ((data && data.subLangs) || []).map(l => ({ key: "tl|" + l.lang, l, src, tl: true })) : [];
+    return { orig, tl };
+  }
+  function vttToSrt(vtt) {
+    const fix = t => {
+      const m = t.trim().match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\.(\d{3})$/);
+      if (!m) return null;
+      return (m[1] || "0").padStart(2, "0") + ":" + m[2].padStart(2, "0") + ":" + m[3] + "," + m[4];
+    };
+    const out = []; let n = 1;
+    for (let b of String(vtt || "").replace(/\r/g, "").split(/\n{2,}/)) {
+      b = b.trim();
+      if (!b || /^(WEBVTT|NOTE|STYLE|REGION)/.test(b)) continue;
+      const lines = b.split("\n");
+      const ti = lines.findIndex(l => l.includes("-->"));
+      if (ti < 0) continue;
+      const sides = lines[ti].split("-->");
+      const s = fix(sides[0]), e = fix((sides[1] || "").trim().split(/\s+/)[0]);
+      if (!s || !e) continue;
+      const text = lines.slice(ti + 1).join("\n").replace(/<[^>]*>/g, "")
+        .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").trim();
+      if (!text) continue;
+      out.push(n++ + "\n" + s + " --> " + e + "\n" + text);
+    }
+    return out.join("\n\n") + "\n";
+  }
+  function vttToTxt(vtt) {
+    const out = []; let prev = "";
+    for (let b of String(vtt || "").replace(/\r/g, "").split(/\n{2,}/)) {
+      b = b.trim();
+      if (!b || /^(WEBVTT|NOTE|STYLE|REGION)/.test(b)) continue;
+      const lines = b.split("\n");
+      const ti = lines.findIndex(l => l.includes("-->"));
+      if (ti < 0) continue;
+      const text = lines.slice(ti + 1).join(" ").replace(/<[^>]*>/g, "")
+        .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+      if (text && text !== prev) { out.push(text); prev = text; }
+    }
+    return out.join("\n") + "\n";
+  }
+  function subRowHtml(e, i, anim) {
+    const fmt = subSel[e.key] || subFmt;
+    const fmtLbl = (SUBFMT_OPTS.find(o => o[0] === fmt) || SUBFMT_OPTS[0])[1];
+    const num = e.tl ? e.l.name : e.c.name;
+    const badge = e.tl ? esc(e.l.lang) + " · auto" : esc(e.c.lang) + (e.c.kind === "asr" ? " · auto" : "");
+    const meta = e.tl
+      ? ["Terjemahan otomatis", "sumber: " + e.src.name, "tlang=" + e.l.lang].join(" · ")
+      : ["Subtitle", e.c.kind === "asr" ? "auto-generated" : "manual", e.c.vssId || e.c.lang].join(" · ");
+    return `<div class="ytaf-row${anim ? " ytaf-anim" : ""}"${anim ? ` style="animation-delay:${Math.min(i * 22, 360)}ms"` : ""}>` +
+      `<div class="ytaf-info"><div class="ytaf-q"><span class="ytaf-num">${esc(num)}</span><span class="ytaf-badge">${badge}</span></div><div class="ytaf-meta">${esc(meta)}</div></div>` +
+      `<span class="ytaf-selwrap ytaf-srcwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-act="dd" data-dd="sfmt" data-key="${esc(e.key)}" title="Format subtitle" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">${esc(fmtLbl)}</span></button></span>` +
+      `<div class="ytaf-act"><button class="ytaf-ib" data-act="dl" data-key="${esc(e.key)}" title="Unduh subtitle">${I_DL}</button>` +
+      `<button class="ytaf-ib" data-act="copy" data-key="${esc(e.key)}" title="Salin URL">${I_COPY}</button>` +
+      `<button class="ytaf-ib" data-act="open" data-key="${esc(e.key)}" title="Buka di tab">${I_OPEN}</button></div></div>`;
+  }
+  async function subAct(act, key, b) {
+    const se = subEntries();
+    const e = se.orig.find(x => x.key === key) || se.tl.find(x => x.key === key);
+    if (!e) return;
+    const fmt = subSel[key] || subFmt;
+    const base = e.tl ? setQParam(e.src.baseUrl, "tlang", e.l.lang) : e.c.baseUrl;
+    const lang = e.tl ? e.l.lang : e.c.lang;
+    const url = setQParam(base, "fmt", fmt === "xml" ? "srv3" : (fmt === "srt" || fmt === "txt") ? "vtt" : fmt);
+    if (act === "copy") {
+      try { await navigator.clipboard.writeText(url); toastMsg("URL subtitle disalin ✔"); }
+      catch (err) { toastMsg("Gagal menyalin", true); }
+      return;
+    }
+    if (act === "open") { window.open(url, "_blank"); toastMsg("Link dibuka di tab baru ✔"); return; }
+    if (data.isLive) return toastMsg("Live stream tidak bisa diunduh", true);
+    const dkey = key + "|" + fmt;
+    const dup = DL.items.find(x => x.key === dkey && x.state !== "done" && x.state !== "error");
+    if (dup) { setView("dl"); flashRow(dup.id); toastMsg("Sudah ada di daftar unduhan"); return; }
+    const ik = "dl:" + dkey;
+    if (inflight.has(ik)) return;
+    inflight.add(ik); b.classList.add("ytaf-busy"); pendStart();
+    try {
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      let txt = await res.text();
+      if (!txt.trim()) throw new Error("subtitle kosong — coba Refresh");
+      if (fmt === "srt") txt = vttToSrt(txt);
+      else if (fmt === "txt") txt = vttToTxt(txt);
+      const bytes = new TextEncoder().encode(txt);
+      const name = sanitize(data.title) + " [" + lang + (e.tl ? " auto" : "") + " " + fmt + "]." + fmt;
+      const wasEmpty = !DL.items.length;
+      await sendCmd("add", { item: {
+        key: dkey, vid: data.videoId, itag: 0, trackId: "", client: "subtitle",
+        name, mime: SUB_MIME[fmt] || "text/plain",
+        url: "data:application/octet-stream;base64," + b64u8(bytes),
+        urlT: Date.now(), clen: bytes.length, total: bytes.length
+      }});
+      if (wasEmpty) setView("dl");
+      pulseBadge(); pendEnd("Subtitle ditambahkan ✔");
+    } catch (err) { pendEnd("Gagal: " + (err && err.message || err), true); }
+    finally { inflight.delete(ik); b.classList.remove("ytaf-busy"); }
+  }
   // ---------- CSS (semua di-scope #ytaf-root; padding menang atas reset) ----------
   const CSS = `
 #ytaf-root,#ytaf-root *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -617,6 +737,7 @@ void main(){
     let items = [];
     if (kind === "fk") items = KIND_OPTS.map(([value, label]) => ({ value, label, sel: value === kindFilter, icon: KIND_ICO[value] }));
     else if (kind === "sk") items = SORT_OPTS.map(([value, label]) => ({ value, label, sel: value === sortBy, icon: SORT_ICO[value] }));
+    else if (kind === "sfmt") items = SUBFMT_OPTS.map(([value, label]) => ({ value, label, sel: value === (subSel[key] || subFmt) }));
     else {
       const f = data && data.formats.find(x => fkey(x) === key);
       if (!f) return;
@@ -657,6 +778,7 @@ void main(){
     const btn = DD.btn, kind = DD.kind, key = DD.key;
     if (kind === "fk") { kindFilter = it.value; try { localStorage.setItem("yt-af-kind", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); renderList(true); }
     else if (kind === "sk") { sortBy = it.value; try { localStorage.setItem("yt-af-sort", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); renderList(true); }
+    else if (kind === "sfmt") { subSel[key] = it.value; subFmt = it.value; try { localStorage.setItem("yt-af-subfmt", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); }
     else { sel[key] = it.value; setDDLbl(btn, it.label + (it.mark ? " " + it.mark : "")); closeDD(); }
   }
   function onRootKey(e) {
@@ -800,7 +922,7 @@ void main(){
   }
   function renderList(anim) {
     if (!data || !data.formats || !data.formats.length) return;
-    const sig = [data.ts, q, kindFilter, sortBy, data.formats.length].join("|");
+    const sig = [data.ts, q, kindFilter, sortBy, data.formats.length, (data.captions || []).length, (data.subLangs || []).length].join("|");
     if (sig === lastSig) return;
     lastSig = sig;
     closeDD(false);
@@ -817,7 +939,22 @@ void main(){
       for (const f of rows) html += rowHtml(f, idx++, anim && !RM);
       html += `</section>`;
     }
-    if (!shown) html = '<div class="ytaf-empty">Tidak ada format yang cocok</div>';
+    if (kindFilter === "all" || kindFilter === "subtitle") {
+      const se = subEntries();
+      const t = q.trim().toLowerCase();
+      const match = s => !t || String(s || "").toLowerCase().includes(t);
+      for (const g of [["Subtitles", se.orig], ["Auto-translate", se.tl]]) {
+        const rows = g[1].filter(e => e.tl ? match(e.l.name) || match(e.l.lang)
+                                           : match(e.c.name) || match(e.c.lang) || match(e.c.vssId));
+        if (!rows.length) continue;
+        shown += rows.length;
+        html += `<section class="ytaf-sec" data-label="${esc(g[0])}" data-count="${rows.length}">` +
+                `<h3>${g[0]} <span>${rows.length}</span></h3>`;
+        for (const e of rows) html += subRowHtml(e, idx++, anim && !RM);
+        html += `</section>`;
+      }
+    }
+    if (!shown) html = '<div class="ytaf-empty">' + (kindFilter === "subtitle" ? "Tidak ada subtitle yang cocok" : "Tidak ada format yang cocok") + '</div>';
     tbl.innerHTML = html;
     tbl.scrollTop = scroll;
     updateCur();
@@ -1078,6 +1215,8 @@ void main(){
       else removeItem(it);
       return;
     }
+    const sk = b.dataset.key || "";
+    if ((act === "dl" || act === "copy" || act === "open") && (sk.indexOf("sub|") === 0 || sk.indexOf("tl|") === 0)) return subAct(act, sk, b);
     const f = data && data.formats.find(x => fkey(x) === b.dataset.key);
     if (!f) return;
     if (act === "dl") {

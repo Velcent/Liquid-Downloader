@@ -23,6 +23,17 @@
   const aq = f => br(f.averageBitrate || f.bitrate) + " " + FRIENDLY(f.acodec);
   const trackLang = f => (f.trackId || "").split(".")[0] || "";
   const subKey = c => c.vssId || (c.lang + "|" + c.name);
+  const tlKey = l => "tl|" + l.lang;
+  const subSource = () => {
+    const cs = (data && data.captions) || [];
+    return cs.find(c => c.kind !== "asr" && c.isTranslatable !== false) || cs.find(c => c.isTranslatable !== false) || null;
+  };
+  const setParam = (url, name, val) => {
+    const re = new RegExp("([?&])" + name + "=[^&]*");
+    const enc = encodeURIComponent(val);
+    return re.test(url) ? url.replace(re, (m, p1) => p1 + name + "=" + enc)
+                        : url + (url.indexOf("?") < 0 ? "?" : "&") + name + "=" + enc;
+  };
   const sendCmd = (cmd, extra) => chrome.runtime.sendMessage(Object.assign({ [TAGDL]: "cmd", cmd }, extra || {})).catch(() => null);
   const videoFmts = () => (data && data.formats || []).filter(f => f.kind === "video");
   const audioFmts = () => (data && data.formats || []).filter(f => f.kind === "audio");
@@ -132,14 +143,22 @@
   }
   function openDD(btn) {
     const kind = btn.dataset.cm;
+    dd.style.maxHeight = "";
     let items = [];
     if (kind === "v") items = panelSorted(videoFmts()).map(f => ({ value: fkey(f), label: vq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === selV }));
     else if (kind === "a") items = panelSorted(audioChoices()).map(f => ({ value: fkey(f), label: aq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: selA.has(fkey(f)) }));
     else {
       const cs = (data && data.captions) || [];
       if (!cs.length) return;
-      items = [{ act: "all", label: "Semua", icon: I_CHECK }, { act: "none", label: "Kosongkan", icon: I_CLOSE }]
+      items = [{ act: "all", label: "Semua (asli)", icon: I_CHECK }, { act: "none", label: "Kosongkan", icon: I_CLOSE }]
         .concat(cs.map(c => ({ value: subKey(c), label: c.name + (c.lang ? " (" + c.lang + ")" : ""), mark: c.kind === "asr" ? "auto" : "", sel: selS.has(subKey(c)) })));
+      const src = subSource();
+      const tls = src ? ((data && data.subLangs) || []) : [];
+      if (tls.length) {
+        items.push({ act: "hdr", label: "Terjemahan otomatis · " + tls.length + " bahasa" });
+        for (const l of tls) items.push({ value: tlKey(l), label: l.name + " (" + l.lang + ")", mark: "auto", sel: selS.has(tlKey(l)) });
+        dd.style.maxHeight = "min(420px,calc(100vh - 24px))";
+      }
     }
     if (!items.length) return;
     DD.open = true; DD.btn = btn; DD.kind = kind; DD.items = items;
@@ -177,16 +196,16 @@
   }
   function ddChoose(i) {
     const it = DD.items[i]; if (!it) return;
-    if (DD.kind === "v") {           // single-select: pilih lalu tutup (seperti ddChoose panel)
+    if (it.act === "hdr") return;
+    if (DD.kind === "v") {
       selV = it.value;
       DD.items.forEach((x, k) => { x.sel = x === it; syncOpt(k); });
       closeDD(); update(); return;
     }
-    if (DD.kind === "a") {           // multi-select: toggle, dropdown tetap terbuka
+    if (DD.kind === "a") {
       const f = audioChoices().find(x => fkey(x) === it.value); if (!f) return;
       if (selA.has(it.value)) selA.delete(it.value);
       else {
-        // satu kualitas per track: pilih bitrate lain di bahasa yang sama = mengganti
         for (const k of [...selA]) { const o = audioChoices().find(x => fkey(x) === k); if (o && (o.trackId || "") === (f.trackId || "")) selA.delete(k); }
         selA.add(it.value);
       }
@@ -300,18 +319,20 @@
     data = d;
     closeDD(false);
     if (!data) { if (cm && cm.parentElement) cm.remove(); return; }
-    if (data.videoId !== initedVid) {          // video baru → reset pilihan ke default
+    if (data.videoId !== initedVid) {
       initedVid = data.videoId;
       const vs = videoFmts(); selV = vs.length ? fkey(vs[0]) : "";
       selA.clear(); selS.clear();
       const as = audioChoices();
       const p = as.find(f => f.itag === 140 && f.isDefault) || as.find(f => f.isDefault) || as[0];
       if (p) selA.add(fkey(p));
-    } else {                                    // refresh data video sama → buang pilihan yang hilang
+    } else {
       const vs = videoFmts(), as = audioChoices(), cs = data.captions || [];
       if (!vs.some(f => fkey(f) === selV)) selV = vs.length ? fkey(vs[0]) : "";
       for (const k of [...selA]) if (!as.some(f => fkey(f) === k)) selA.delete(k);
-      for (const k of [...selS]) if (!cs.some(c => subKey(c) === k)) selS.delete(k);
+      const validS = new Set(cs.map(subKey));
+      if (subSource()) for (const l of (data.subLangs || [])) validS.add(tlKey(l));
+      for (const k of [...selS]) if (!validS.has(k)) selS.delete(k);
     }
     update(); ensure();
   }
@@ -324,8 +345,18 @@
     const as = selAudios();
     if (!v || !as.length) return toast("Pilih video dan audio dulu", true);
     const a0 = as[0];
-    const subs = (data.captions || []).filter(c => selS.has(subKey(c)));
-    const key = "merge:" + data.videoId + ":" + v.itag + ":" + as.map(f => fkey(f)).join(",") + ":" + subs.map(subKey).join(",");
+    const subs = [];
+    for (const k of selS) {
+      if (k.indexOf("tl|") === 0) {
+        const l = ((data && data.subLangs) || []).find(x => tlKey(x) === k);
+        const src = subSource();
+        if (l && src) subs.push({ url: setParam(src.baseUrl, "tlang", l.lang), lang: l.lang, name: l.name, kind: "" });
+      } else {
+        const c = (data.captions || []).find(x => subKey(x) === k);
+        if (c) subs.push({ url: c.baseUrl, lang: c.lang, name: c.name, kind: c.kind });
+      }
+    }
+    const key = "merge:" + data.videoId + ":" + v.itag + ":" + as.map(f => fkey(f)).join(",") + ":" + [...selS].join(",");
     if (dlItems.find(x => x.key === key && x.state !== "done" && x.state !== "error")) {
       const tab = root && root.querySelector('.ytaf-tab[data-view="dl"]'); if (tab) tab.click();
       return toast("Sudah ada di daftar unduhan");
@@ -349,7 +380,7 @@
       }
       const name = sanitize(data.title) + " [" + vq(v) + "+" + br(a0.averageBitrate || a0.bitrate) + (as.length > 1 ? " ×" + as.length : "") + " merge].mp4";
       const r = await sendCmd("add-merge", { item: { key, vid: data.videoId, name, mime: "video/mp4",
-        durationS: data.durationS || 0, parts, subs: subs.map(c => ({ url: c.baseUrl, lang: c.lang, name: c.name, kind: c.kind })) } });
+        durationS: data.durationS || 0, parts, subs } });
       if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
       toast(skipped.length ? "Ditambahkan ✔ (audio dilewati: " + skipped.join(", ") + ")" : "Ditambahkan ✔ semua bagian diunduh → merge .mp4 otomatis");
       const tab = root && root.querySelector('.ytaf-tab[data-view="dl"]'); if (tab) tab.click();
