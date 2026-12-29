@@ -1,6 +1,8 @@
 # YT-All-Formats
 ## Youtube Raw Downloader
 
+<video src="https://github.com/user-attachments/assets/ef899fef-4e02-44e3-be2f-47f385b609e1" width="auto" height="auto"></video>
+
 **English** · [Bahasa Indonesia](README.id.md)
 
 A browser extension that shows a panel containing **all download formats** for YouTube videos.
