@@ -1,7 +1,7 @@
 # YT-All-Formats
 ## Youtube Raw Downloader
 
-<img width="500" height="422" alt="Preview" src="https://github.com/user-attachments/assets/0334ae7e-9a18-4f30-a816-9f8e73d08d01" />
+<a href="#"><img src="https://github.com/user-attachments/assets/0334ae7e-9a18-4f30-a816-9f8e73d08d01" width="800"></a>
 
 **English** · [Bahasa Indonesia](README.id.md)
 
