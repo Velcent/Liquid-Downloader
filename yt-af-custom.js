@@ -27,7 +27,20 @@
   const videoFmts = () => (data && data.formats || []).filter(f => f.kind === "video");
   const audioFmts = () => (data && data.formats || []).filter(f => f.kind === "audio");
   const variantOf = f => f.variants.find(v => v.url && !v.cipher) || f.variants.find(v => v.url) || f.variants[0] || null;
-  function audioChoices() { // buang duplikat tanpa label track (sama seperti primaryAudioList lama)
+  // ---------- urutkan mengikuti setting "Urutkan" panel (yt-af-sort) ----------
+  const SORT_KEY = {
+    quality: f => (f.height || 0) * 100 + (f.fps || 0),
+    size:    f => f.clen || 0,
+    bitrate: f => f.bitrate || 0,
+    itag:    f => -f.itag
+  };
+  function panelSorted(list) {
+    let s = "quality";
+    try { s = localStorage.getItem("yt-af-sort") || "quality"; } catch (e) {}
+    const key = SORT_KEY[s] || SORT_KEY.quality;
+    return list.slice().sort((a, b) => key(b) - key(a));
+  }
+  function audioChoices() {
     const all = audioFmts();
     const hasTrack = new Set(all.filter(f => f.trackId).map(f => f.itag));
     const list = all.filter(f => f.trackId || !hasTrack.has(f.itag));
@@ -120,8 +133,8 @@
   function openDD(btn) {
     const kind = btn.dataset.cm;
     let items = [];
-    if (kind === "v") items = videoFmts().map(f => ({ value: fkey(f), label: vq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === selV }));
-    else if (kind === "a") items = audioChoices().map(f => ({ value: fkey(f), label: aq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: selA.has(fkey(f)) }));
+    if (kind === "v") items = panelSorted(videoFmts()).map(f => ({ value: fkey(f), label: vq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === selV }));
+    else if (kind === "a") items = panelSorted(audioChoices()).map(f => ({ value: fkey(f), label: aq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: selA.has(fkey(f)) }));
     else {
       const cs = (data && data.captions) || [];
       if (!cs.length) return;
