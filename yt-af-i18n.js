@@ -3,7 +3,29 @@
   const KEY = "ytafSettings", LS = "yt-af-lang";
   const LANGS = [["id", "Indonesia"], ["en", "English"]];
   let lang = "id";
-  try { lang = localStorage.getItem(LS) === "en" ? "en" : "id"; } catch (e) {}
+  const toLang = c => /^(id|in)([-_]|$)/i.test(String(c || "")) ? "id" : "en";
+  const onYT = () => /(^|\.)youtube\.com$/.test(location.hostname);
+  function detect() {
+    if (onYT()) {
+      const hl = document.documentElement.getAttribute("lang");
+      if (hl) return toLang(hl);
+      try {
+        const pref = (document.cookie.match(/(?:^|;\s*)PREF=([^;]*)/) || [])[1] || "";
+        const h = (pref.match(/(?:^|&)hl=([^&]+)/) || [])[1];
+        if (h) return toLang(decodeURIComponent(h));
+      } catch (e) {}
+    }
+    try {
+      const b = (typeof chrome !== "undefined" && chrome.i18n && chrome.i18n.getUILanguage)
+        ? chrome.i18n.getUILanguage() : navigator.language;
+      if (b) return toLang(b);
+    } catch (e) {}
+    return "id";
+  }
+  try {
+    const c = localStorage.getItem(LS);
+    lang = (c === "en" || c === "id") ? c : detect();
+  } catch (e) { lang = detect(); }
   const listeners = new Set(), roots = [];
   const nodeOrig = new Map(), attrOrig = new Map();
   const ATTRS = ["title", "placeholder", "aria-label"];
@@ -195,19 +217,29 @@
   function apply() { for (const r of roots) if (r.el.isConnected) walk(r.el); }
   function notify() { listeners.forEach(fn => { try { fn(lang); } catch (e) {} }); }
   function cache() { try { localStorage.setItem(LS, lang); } catch (e) {} }
-  function persist() {
+  function persist(isAuto) {
     if (typeof chrome === "undefined" || !chrome.storage) return;
-    chrome.storage.local.get(KEY).then(o => chrome.storage.local.set({ [KEY]: Object.assign({}, o[KEY], { lang }) })).catch(() => {});
+    chrome.storage.local.get(KEY).then(o => chrome.storage.local.set({ [KEY]: Object.assign({}, o[KEY], { lang, langAuto: isAuto ? 1 : 0 }) })).catch(() => {});
   }
   function set(code) {
-    if ((code !== "id" && code !== "en") || code === lang) return;
-    lang = code; cache(); notify(); apply(); persist();
+    if (code !== "id" && code !== "en") return;
+    if (code === lang) { persist(false); return; } // klik bahasa yang sudah aktif = tegaskan pilihan manual
+    lang = code; cache(); notify(); apply(); persist(false);
   }
   if (typeof chrome !== "undefined" && chrome.storage) {
     chrome.storage.local.get(KEY).then(o => {
       const s = o[KEY] || {};
-      if ((s.lang === "en" || s.lang === "id") && s.lang !== lang) { lang = s.lang; cache(); notify(); apply(); }
-      else if (o[KEY] && !s.lang) persist();
+      if (s.lang === "en" || s.lang === "id") {
+        if (s.langAuto && onYT()) {
+          const d = detect();
+          if (d !== s.lang) { lang = d; cache(); notify(); apply(); persist(true); return; }
+        }
+        if (s.lang !== lang) { lang = s.lang; cache(); notify(); apply(); }
+      } else {
+        const d = detect();
+        if (d !== lang) { lang = d; cache(); notify(); apply(); }
+        persist(true);
+      }
     }).catch(() => {});
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== "local" || !ch[KEY]) return;
