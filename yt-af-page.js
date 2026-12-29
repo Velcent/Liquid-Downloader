@@ -1,6 +1,3 @@
-// yt-af-page.js — MAIN world youtube.com.
-// Kumpulkan SEMUA format (muxed / video-only / audio-only) dari player response,
-// pecahkan signature & n-param bila perlu, kirim hasilnya ke panel (isolated world).
 (() => {
   if (window.__YTAFPage) return;
   window.__YTAFPage = true;

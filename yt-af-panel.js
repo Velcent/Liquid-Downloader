@@ -1,4 +1,3 @@
-// yt-af-panel.js — YT All Formats v2.3
 (() => {
   if (window.__YTAFPanel) return;
   window.__YTAFPanel = true;
@@ -257,7 +256,7 @@
     } catch (err) { pendEnd("Gagal: " + (err && err.message || err), true); }
     finally { inflight.delete(ik); b.classList.remove("ytaf-busy"); }
   }
-  // ---------- CSS (semua di-scope #ytaf-root; padding menang atas reset) ----------
+  // ---------- CSS (semua di-scope #ytaf-root) ----------
   const CSS = `
 #ytaf-root,#ytaf-root *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 #ytaf-root{position:fixed;inset:0;z-index:2147483647;pointer-events:none;color:var(--txt);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
@@ -656,7 +655,7 @@
     pending = Math.max(0, pending - 1);
     if (pending > 0) pendRender(); else toastMsg(msg, err);
   }
-  // ---------- edge gloss engine (WebGL di atas blur CSS; interior transparan) ----------
+  // ---------- edge gloss engine (WebGL di atas blur CSS) ----------
   const G = { ok: false, gl: null, uni: {}, rects: [], mouse: [0, 0], press: 0 };
   const VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   const FS = `
@@ -1051,8 +1050,6 @@ void main(){
   }
 
   // ---------- download manager (bridge ke service worker yt-af-bg.js) ----------
-  // Unduhan dijalankan di background ekstensi: tetap lanjut walau tab ditutup.
-  // Panel ini hanya klien: kirim perintah + render snapshot yang disiarkan SW.
   const TAGDL = "__YTAF_DL__";
   let view = "list", popKind = "theme", dlLastT = 0, lastStructSig = "";
   let dllist, dlsum, tabb;
@@ -1413,7 +1410,7 @@ void main(){
     fsOn = on;
     root.classList.toggle("ytaf-fs", on);
     if (on) { closeDD(false); if (popOpen) closePop(); }
-    else lastW = 0; // paksa hitung ulang lebar/narrow setelah keluar fullscreen
+    else lastW = 0;
   }
   document.addEventListener("fullscreenchange", syncFs);
   document.addEventListener("webkitfullscreenchange", syncFs);

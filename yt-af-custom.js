@@ -1,6 +1,3 @@
-// yt-af-custom.js — baris "Custom Merge" (gaya sama persis dengan baris list panel).
-// 1 baris: [MP4 · info] [Video ▾] [Audio ▾ multi] [Subtitle ▾ multi] [ikon unduh].
-// Tanpa tombol copy / buka tab. Merge tetap lewat background (add-merge) → 1 entri unduhan .mp4.
 (() => {
   if (window.__YTAFCustom) return;
   window.__YTAFCustom = true;

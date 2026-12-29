@@ -1,6 +1,3 @@
-// yt-af-merge.js — merge lokal ffmpeg.wasm (TANPA API eksternal, TANPA re-encode).
-// Membaca chunk unduhan langsung dari IndexedDB ekstensi (origin sama dengan SW),
-// remux ke .mp4: -c:v copy -c:a copy, multi-audio + multi-subtitle (mov_text) per bahasa.
 (() => {
   const TAGDL = "__YTAF_DL__";
   const LIMIT = 1.5 * 1073741824; // batas praktis memori wasm/browser

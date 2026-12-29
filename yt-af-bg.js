@@ -1,15 +1,8 @@
-// yt-af-bg.js — YT All Formats v2.4
-// Mesin unduh di service worker: multi-koneksi per item, resume tahan-restart,
-// retry/backoff, deteksi stall, refresh URL googlevideo lewat tab YouTube,
-// simpan file lewat offscreen + chrome.downloads.
-// Konsep diadaptasi dari mdm-engine (misterdownloadmanager): probe -> planner ->
-// N worker -> state segmen tersimpan -> resume dengan validator -> refresh address.
-
 const TAG = "__YTAF_DL__";
-const SEG = 4 * 1048576;          // 4 MB per segmen (chunk kerja)
-const MAXFAIL = 6;                // gagal per segmen sebelum item error
-const BACKOFF = 500;              // ms dasar backoff
-const STALL_MS = 20000;           // tak ada byte 20 dtk -> abort & ulang
+const SEG = 4 * 1048576;
+const MAXFAIL = 6;
+const BACKOFF = 500;
+const STALL_MS = 20000;
 const BROADCAST_MS = 400;
 
 let maxConn = 8, maxPar = 3;
