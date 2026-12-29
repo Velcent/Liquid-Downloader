@@ -314,7 +314,6 @@ chrome.downloads.onChanged.addListener(async d => {
   if (!it) return;
   if (d.state.current === "complete") {
     it.state = "done"; it.speed = 0; await saveItem(it);
-    if (it.blobUrl) { try { await offscreenCall({ type: "revoke", url: it.blobUrl }); } catch (e) {} it.blobUrl = null; }
     for (let i = 0; i < it.segs.length; i++) await kvDel("chunk:" + it.id + ":" + i);
     broadcast(); pump();
   } else if (d.state.current === "interrupted") {

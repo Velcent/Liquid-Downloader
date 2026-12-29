@@ -323,6 +323,7 @@
 #ytaf-root.ytaf-light .ytaf-dlrow[data-state="error"] .ytaf-dlfill{background:#b3261e}
 #ytaf-root.ytaf-light .ytaf-ib.ytaf-danger:hover{border-color:#b3261e;color:#b3261e}
 #ytaf-root #ytaf-panel:not(.ytaf-open) .ytaf-view{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
+#ytaf-root .ytaf-openframe{width:32px;height:32px;flex:none;border:0;background:transparent;display:block}
 @media (max-width:560px){#ytaf-root #ytaf-panel{left:12px;right:12px;width:auto;bottom:78px}#ytaf-root #ytaf-tog{right:12px;bottom:12px}}
 @media (prefers-reduced-motion:reduce){#ytaf-root *{animation:none!important;transition:none!important}}
 `;
@@ -843,7 +844,21 @@ void main(){
   }
   function dlBtns(it) {
     const b = (act, icon, title, danger) => `<button class="ytaf-ib${danger ? " ytaf-danger" : ""}" data-act="${act}" data-id="${it.id}" title="${title}">${icon}</button>`;
-    if (it.state === "done") return b("dlopen", I_OPEN, "Buka file") + b("dlshow", I_FOLDER, "Tampilkan di folder") + b("dlremove", I_TRASH, "Hapus dari daftar");
+    if (it.state === "done") {
+      const th = THEMES[themeName] || THEMES.dark;
+      const hair2 = th.light ? "rgba(70,52,28,.16)" : "rgba(255,255,255,.07)";
+      const chip  = th.light ? "rgba(70,52,28,.08)" : "rgba(255,255,255,.06)";
+      const src = chrome.runtime.getURL("yt-af-open.html") + "?id=" + it.downloadId
+        + "&acc="  + encodeURIComponent(th.acc)
+        + "&acc2=" + encodeURIComponent(th.acc2)
+        + "&hair2=" + encodeURIComponent(hair2)
+        + "&chip="  + encodeURIComponent(chip)
+        + "&light=" + (th.light ? 1 : 0);
+      const open = it.downloadId != null
+        ? `<iframe class="ytaf-openframe" allowtransparency="true" title="Buka file" src="${src}"></iframe>`
+        : b("dlopen", I_OPEN, "Buka file");
+      return open + b("dlshow", I_FOLDER, "Tampilkan di folder") + b("dlremove", I_TRASH, "Hapus dari daftar");
+    }
     const first = (it.state === "downloading" || it.state === "queued" || it.state === "saving")
       ? b("dlpause", I_PAUSE, "Jeda") : b("dlstart", I_PLAY, it.state === "error" ? "Coba lagi" : "Lanjut");
     return first + b("dlcancel", I_CLOSE, "Batalkan", true);
