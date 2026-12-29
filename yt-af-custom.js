@@ -344,7 +344,15 @@
     finally { busy = false; update(); }
   }
 
-  // ---------- sisipkan sebagai baris pertama grup "Video + Audio", tahan re-render ----------
+  // ---------- sisipkan ke grup "Video + Audio" ----------
+  let ownSec = null;
+  function mount(parent, ref) {
+    if (cm.parentElement === parent) return;
+    parent.insertBefore(cm, ref || null);
+    if (!RM) { cm.classList.remove("ytaf-anim"); void cm.offsetWidth; cm.classList.add("ytaf-anim"); }
+    update();
+    if (DD.open) { if (!DD.btn || !DD.btn.isConnected) closeDD(false); else placeDD(); }
+  }
   function ensure() {
     const r = document.getElementById("ytaf-root");
     if (!r) return;
@@ -359,16 +367,43 @@
     if (!tbl || !data) return;
     buildRow();
     if (dd.parentElement !== r) r.appendChild(dd);
-    if (!videoFmts().length || !audioFmts().length) { if (cm.parentElement) cm.remove(); closeDD(false); return; }
-    const sec = tbl.querySelector('section.ytaf-sec[data-label="Video + Audio"]');
-    const parent = sec || tbl;
-    if (cm.parentElement !== parent) {
-      if (sec) { const h3 = sec.querySelector("h3"); sec.insertBefore(cm, h3 ? h3.nextSibling : sec.firstChild); }
-      else tbl.insertBefore(cm, tbl.firstChild);
-      if (!RM) { cm.classList.remove("ytaf-anim"); void cm.offsetWidth; cm.classList.add("ytaf-anim"); }
-      update();
-      if (DD.open) { if (!DD.btn || !DD.btn.isConnected) closeDD(false); else placeDD(); }
+
+    let kind = "all", q = "";
+    try { kind = localStorage.getItem("yt-af-kind") || "all"; q = (localStorage.getItem("yt-af-q") || "").trim(); } catch (e) {}
+    const hasMuxed = (data.formats || []).some(f => f.kind === "muxed");
+    const sec = tbl.querySelector('section.ytaf-sec[data-label="Video + Audio"]:not([data-cm-own])');
+
+    // Filter video-only / audio-only, pencarian aktif, atau merge mustahil → hilang, JANGAN bikin grup.
+    if (!videoFmts().length || !audioFmts().length || (kind !== "all" && kind !== "muxed") || q) {
+      closeDD(false);
+      if (cm.parentElement) cm.remove();
+      if (ownSec && ownSec.parentElement) ownSec.remove();
+      return;
     }
+    if (sec) {                                   // grup asli ada → pindah ke sana, buang grup buatan
+      if (ownSec && ownSec.parentElement) ownSec.remove();
+      const h3 = sec.querySelector("h3");
+      mount(sec, h3 ? h3.nextSibling : sec.firstChild);
+      return;
+    }
+    if (hasMuxed) { if (cm.parentElement) cm.remove(); return; }  // tunggu panel selesai render
+
+    // Video ini tidak punya format muxed sama sekali → buat grup sendiri di posisi grup muxed.
+    if (!ownSec || !tbl.contains(ownSec)) {
+      ownSec = document.createElement("section");
+      ownSec.className = "ytaf-sec";
+      ownSec.dataset.label = "Video + Audio";
+      ownSec.setAttribute("data-cm-own", "1");
+      ownSec.innerHTML = "<h3>Video + Audio <span>custom</span></h3>";
+      tbl.insertBefore(ownSec, tbl.firstChild);
+      if (!document.getElementById("ytaf-cm-own-css")) {
+        const st = document.createElement("style");
+        st.id = "ytaf-cm-own-css";
+        st.textContent = "#ytaf-root .ytaf-tbl section[data-cm-own] ~ .ytaf-empty{display:none}";
+        document.head.appendChild(st);
+      }
+    }
+    mount(ownSec, null);
   }
 
   window.addEventListener("message", ev => {
