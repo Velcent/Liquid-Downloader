@@ -76,6 +76,7 @@
   const I_DL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M4 16.5v1A3.5 3.5 0 0 0 7.5 21h9a3.5 3.5 0 0 0 3.5-3.5v-1"/></svg>`;
   const I_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>`;
   const I_CLOSE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+  const I_MINUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg>`;
 
   // ---------- toast: pakai elemen toast panel biar gaya & animasi sama ----------
   function toast(msg, err, load) {
@@ -105,6 +106,11 @@
 #ytaf-root .ytaf-cm-sels .ytaf-selwrap.dd-open::after{margin-top:-1px}
 #ytaf-root .ytaf-opt.cm-mini{color:var(--acc)}
 #ytaf-root .ytaf-opt.cm-mini .ytaf-optico{color:currentColor}
+#ytaf-root .ytaf-opt.cm-grp{color:var(--acc);cursor:pointer}
+#ytaf-root .ytaf-opt.cm-grp .ytaf-optlbl{font-weight:600}
+#ytaf-root .ytaf-opt.cm-grp.part .ytaf-ck2{opacity:.55}
+#ytaf-root .ytaf-opt.cm-grp .ytaf-mark{font-variant-numeric:tabular-nums}
+#ytaf-root .ytaf-opt.cm-grp ~ .ytaf-opt.cm-grp{margin-top:4px;border-top:1px solid var(--hair2)}
 #ytaf-root #ytaf-cmdd{position:absolute;z-index:1150;min-width:132px;max-width:280px;max-height:min(300px,calc(100vh - 24px));overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:16px;background:var(--popTint);border:1px solid var(--hair2);box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 var(--edgeHi);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);scrollbar-width:thin;scrollbar-color:var(--acc) transparent;opacity:0;visibility:hidden;transform:translateY(-4px) scale(.97);transform-origin:top left;transition:opacity .16s,transform .18s cubic-bezier(.22,1.2,.36,1),visibility .16s;pointer-events:none;outline:none}
 #ytaf-root #ytaf-cmdd.up{transform-origin:bottom left;transform:translateY(4px) scale(.97)}
 #ytaf-root #ytaf-cmdd.open{opacity:1;visibility:visible;transform:none;pointer-events:auto}
@@ -148,15 +154,17 @@
     else {
       const cs = (data && data.captions) || [];
       if (!cs.length) return;
-      items = [{ act: "all", label: "Semua (asli)", icon: I_CHECK }, { act: "none", label: "Kosongkan", icon: I_CLOSE }]
-        .concat(cs.map(c => ({ value: subKey(c), label: c.name + (c.lang ? " (" + c.lang + ")" : ""), mark: c.kind === "asr" ? "auto" : "", sel: selS.has(subKey(c)) })));
       const src = subSource();
       const tls = src ? ((data && data.subLangs) || []) : [];
+      // 2 grup — judul grup bisa diklik: pilih semua / hapus semua anggota grupnya
+      items = [{ act: "grp", grp: "orig", label: "Terjemahan Asli" }]
+        .concat(cs.map(c => ({ value: subKey(c), grp: "orig", label: c.name + (c.lang ? " (" + c.lang + ")" : ""), mark: c.kind === "asr" ? "auto" : "", sel: selS.has(subKey(c)) })));
       if (tls.length) {
-        items.push({ act: "hdr", label: "Terjemahan otomatis · " + tls.length + " bahasa" });
-        for (const l of tls) items.push({ value: tlKey(l), label: l.name + " (" + l.lang + ")", mark: "auto", sel: selS.has(tlKey(l)) });
+        items.push({ act: "grp", grp: "tl", label: "Terjemahan Otomatis" });
+        for (const l of tls) items.push({ value: tlKey(l), grp: "tl", label: l.name + " (" + l.lang + ")", mark: "auto", sel: selS.has(tlKey(l)) });
         dd.style.maxHeight = "min(420px,calc(100vh - 24px))";
       }
+      syncGrps(items);
     }
     if (!items.length) return;
     DD.open = true; DD.btn = btn; DD.kind = kind; DD.items = items;
@@ -164,8 +172,9 @@
     dd.setAttribute("aria-multiselectable", kind === "v" ? "false" : "true");
     dd.setAttribute("aria-label", kind === "v" ? "Pilih video" : kind === "a" ? "Pilih audio (multi)" : "Pilih subtitle (multi)");
     dd.innerHTML = items.map((it, i) =>
-      `<button type="button" role="option" id="ytaf-cmopt-${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.sel ? " sel" : ""}${it.act ? " cm-mini" : ""}" data-cm-opt="${i}" aria-selected="${it.sel ? "true" : "false"}">` +
-      (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${I_CHECK}</span>`) +
+      `<button type="button" role="option" id="ytaf-cmopt-${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.sel ? " sel" : ""}${it.act ? " cm-mini" : ""}${it.act === "grp" ? " cm-grp" : ""}${it.part ? " part" : ""}" data-cm-opt="${i}" aria-selected="${it.sel ? "true" : "false"}"` +
+      (it.act === "grp" ? ' title="Klik: pilih semua / hapus semua grup ini"' : "") + `>` +
+      (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${it.act === "grp" && !it.sel ? I_MINUS : I_CHECK}</span>`) +
       `<span class="ytaf-optlbl">${esc(it.label)}</span>` +
       (it.mark ? `<span class="ytaf-mark">${esc(it.mark)}</span>` : "") + `</button>`).join("");
     btn.setAttribute("aria-expanded", "true");
@@ -191,10 +200,24 @@
     const el = dd.children[k], it = DD.items[k]; if (!el || !it) return;
     el.classList.toggle("sel", !!it.sel);
     el.setAttribute("aria-selected", it.sel ? "true" : "false");
+    if (it.act === "grp") {
+      el.classList.toggle("part", !!it.part);
+      const ck = el.querySelector(".ytaf-ck2"); if (ck) ck.innerHTML = it.sel ? I_CHECK : I_MINUS;
+      const mk = el.querySelector(".ytaf-mark"); if (mk) mk.textContent = it.mark || "";
+    }
+  }
+  function syncGrps(items) {
+    for (const h of items) {
+      if (h.act !== "grp") continue;
+      const mem = items.filter(x => x.grp === h.grp && x.value);
+      const n = mem.reduce((t, x) => t + (x.sel ? 1 : 0), 0);
+      h.sel = mem.length > 0 && n === mem.length;
+      h.part = n > 0 && !h.sel;
+      h.mark = n + "/" + mem.length;
+    }
   }
   function ddChoose(i) {
     const it = DD.items[i]; if (!it) return;
-    if (it.act === "hdr") return;
     if (DD.kind === "v") {
       selV = it.value;
       DD.items.forEach((x, k) => { x.sel = x === it; syncOpt(k); });
@@ -210,11 +233,14 @@
       DD.items.forEach((x, k) => { x.sel = selA.has(x.value); syncOpt(k); });
       update(); return;
     }
-    const cs = (data && data.captions) || [];   // subtitle multi + semua/kosongkan
-    if (it.act === "all") cs.forEach(c => selS.add(subKey(c)));
-    else if (it.act === "none") selS.clear();
-    else selS.has(it.value) ? selS.delete(it.value) : selS.add(it.value);
-    DD.items.forEach((x, k) => { x.sel = x.value ? selS.has(x.value) : false; syncOpt(k); });
+    if (it.act === "grp") {
+      const mem = DD.items.filter(x => x.grp === it.grp && x.value);
+      const all = mem.length > 0 && mem.every(x => selS.has(x.value));
+      mem.forEach(x => all ? selS.delete(x.value) : selS.add(x.value));
+    } else selS.has(it.value) ? selS.delete(it.value) : selS.add(it.value);
+    DD.items.forEach(x => { if (x.value) x.sel = selS.has(x.value); });
+    syncGrps(DD.items);
+    DD.items.forEach((x, k) => syncOpt(k));
     update();
   }
   function onDDKey(e) {
