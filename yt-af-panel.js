@@ -463,7 +463,7 @@
 #ytaf-root.ytaf-light .ytaf-ib.ytaf-danger:hover{border-color:#b3261e;color:#b3261e}
 #ytaf-root #ytaf-panel:not(.ytaf-open) .ytaf-view{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
 #ytaf-root .ytaf-openframe{width:32px;height:32px;flex:none;border:0;background:transparent;display:block}
-@media (max-width:560px){#ytaf-root #ytaf-panel{left:12px;right:12px;width:auto;bottom:78px}#ytaf-root #ytaf-tog{right:12px;bottom:12px}}
+@media (max-width:560px){#ytaf-root #ytaf-panel{left:16px;right:16px;width:auto;bottom:84px}#ytaf-root #ytaf-tog{right:16px;bottom:16px}}
 @media (prefers-reduced-motion:reduce){#ytaf-root *{animation:none!important;transition:none!important}}
 
 /* ===== UI ikon: tab, ukuran, judul, filter/sort, opsi ===== */
@@ -511,7 +511,7 @@
 #ytaf-root.ytaf-fs{display:none!important}
 
 /* ===== dock & drag: toggle 4 pojok · panel 4 pojok + tengah ===== */
-#ytaf-root #ytaf-panel{width:var(--pw,644px);max-width:calc(100vw - 24px)}
+#ytaf-root #ytaf-panel{width:var(--pw,644px);max-width:calc(100vw - 32px)}
 #ytaf-root #ytaf-tog{touch-action:none}
 #ytaf-root .ytaf-head,#ytaf-root .ytaf-bar,#ytaf-root .ytaf-cur{touch-action:none}
 #ytaf-root .ytaf-head,#ytaf-root .ytaf-cur,#ytaf-root .ytaf-ttl{cursor:grab}
@@ -525,10 +525,10 @@
 #ytaf-root .ytaf-guide{position:absolute;width:96px;height:66px;border-radius:20px;border:1.5px dashed var(--hair);background:var(--chip);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--sub);opacity:0;transform:scale(.86);transition:opacity .22s ease,transform .28s cubic-bezier(.34,1.56,.64,1),border-color .2s,background .2s,color .2s,box-shadow .2s}
 #ytaf-root .ytaf-guide svg{width:17px;height:17px}
 #ytaf-root .ytaf-guide span{font-size:8px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
-#ytaf-root .ytaf-guide[data-zone="tl"]{left:14px;top:14px}
-#ytaf-root .ytaf-guide[data-zone="tr"]{right:14px;top:14px}
-#ytaf-root .ytaf-guide[data-zone="bl"]{left:14px;bottom:14px}
-#ytaf-root .ytaf-guide[data-zone="br"]{right:14px;bottom:14px}
+#ytaf-root .ytaf-guide[data-zone="tl"]{left:16px;top:16px}
+#ytaf-root .ytaf-guide[data-zone="tr"]{right:16px;top:16px}
+#ytaf-root .ytaf-guide[data-zone="bl"]{left:16px;bottom:16px}
+#ytaf-root .ytaf-guide[data-zone="br"]{right:16px;bottom:16px}
 #ytaf-root .ytaf-guide.ytaf-gc{left:50%;top:50%;width:112px;height:74px;transform:translate(-50%,-50%) scale(.86)}
 #ytaf-root.ytaf-guides-on .ytaf-guide{opacity:1;transform:scale(1)}
 #ytaf-root.ytaf-guides-on .ytaf-guide.ytaf-gc{transform:translate(-50%,-50%) scale(1)}
@@ -1416,7 +1416,7 @@ void main(){
   // ---------- dock & drag ----------
   const DOCKS = ["tl", "tr", "bl", "br"];
   const ZLBL = { tl: "Kiri atas", tr: "Kanan atas", bl: "Kiri bawah", br: "Kanan bawah", c: "Tengah" };
-  const M_TOG = 16, M_PAN = 12, GAP = 18;
+  const M_TOG = 16, GAP = 18;
   let dock = "br", centered = false, drag = null, guidesEl = null, dockInited = false;
   try { dock = localStorage.getItem("yt-af-dock") || "br"; centered = localStorage.getItem("yt-af-center") === "1"; } catch (e) {}
   if (DOCKS.indexOf(dock) < 0) dock = "br";
@@ -1432,7 +1432,7 @@ void main(){
     const pw = panel.offsetWidth || 644, ph = panel.offsetHeight || 520;
     const L = dock.endsWith("l"), T = dock.startsWith("t");
     const tx = L ? M_TOG : vw - M_TOG - tw, ty = T ? M_TOG : vh - M_TOG - th;
-    let px = centered ? (vw - pw) / 2 : (L ? M_PAN : vw - M_PAN - pw);
+    let px = centered ? (vw - pw) / 2 : (L ? M_TOG : vw - M_TOG - pw);
     let py = centered ? (vh - ph) / 2 : (T ? M_TOG + th + GAP : vh - M_TOG - th - GAP - ph);
     px = Math.max(8, Math.min(px, vw - pw - 8));
     py = Math.max(8, Math.min(py, vh - ph - 8));
