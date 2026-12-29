@@ -149,19 +149,24 @@
     const kind = btn.dataset.cm;
     dd.style.maxHeight = "";
     let items = [];
-    if (kind === "v") items = panelSorted(videoFmts()).map(f => ({ value: fkey(f), label: vq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === selV }));
-    else if (kind === "a") items = panelSorted(audioChoices()).map(f => ({ value: fkey(f), label: aq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: selA.has(fkey(f)) }));
+    if (kind === "v") items = panelSorted(videoFmts()).map(f => ({ value: fkey(f), label: vq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === selV,
+      tip: "Video-only (tanpa audio)\n" + vq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) + "\nKlik untuk memilih — hanya 1 video" }));
+    else if (kind === "a") items = panelSorted(audioChoices()).map(f => ({ value: fkey(f), label: aq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: selA.has(fkey(f)),
+      tip: "Audio-only\n" + aq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) + "\nBisa pilih banyak bahasa · 1 kualitas per bahasa" }));
     else {
       const cs = (data && data.captions) || [];
       if (!cs.length) return;
       const src = subSource();
       const tls = src ? ((data && data.subLangs) || []) : [];
-      // 2 grup — judul grup bisa diklik: pilih semua / hapus semua anggota grupnya
-      items = [{ act: "grp", grp: "orig", label: "Terjemahan Asli" }]
-        .concat(cs.map(c => ({ value: subKey(c), grp: "orig", label: c.name + (c.lang ? " (" + c.lang + ")" : ""), mark: c.kind === "asr" ? "auto" : "", sel: selS.has(subKey(c)) })));
+      items = [{ act: "grp", grp: "orig", label: "Terjemahan Asli",
+          tip: "Subtitle asli video ini · " + cs.length + " bahasa\nKlik: pilih semua / hapus semua seleksi grup ini" }]
+        .concat(cs.map(c => ({ value: subKey(c), grp: "orig", label: c.name + (c.lang ? " (" + c.lang + ")" : ""), mark: c.kind === "asr" ? "auto" : "", sel: selS.has(subKey(c)),
+          tip: (c.kind === "asr" ? "Auto-generated (ASR) oleh YouTube" : "Subtitle manual dari kreator") + "\nBahasa: " + c.name + (c.lang ? " (" + c.lang + ")" : "") + "\nKlik untuk pilih / batal pilih" })));
       if (tls.length) {
-        items.push({ act: "grp", grp: "tl", label: "Terjemahan Otomatis" });
-        for (const l of tls) items.push({ value: tlKey(l), grp: "tl", label: l.name + " (" + l.lang + ")", mark: "auto", sel: selS.has(tlKey(l)) });
+        items.push({ act: "grp", grp: "tl", label: "Terjemahan Otomatis",
+          tip: "Terjemahan mesin YouTube · " + tls.length + " bahasa\nKlik: pilih semua / hapus semua seleksi grup ini" });
+        for (const l of tls) items.push({ value: tlKey(l), grp: "tl", label: l.name + " (" + l.lang + ")", mark: "auto", sel: selS.has(tlKey(l)),
+          tip: "Terjemahan otomatis YouTube (tlang=" + l.lang + ")\nBahasa tujuan: " + l.name + "\nSumber: " + src.name + "\nKlik untuk pilih / batal pilih" });
         dd.style.maxHeight = "min(420px,calc(100vh - 24px))";
       }
       syncGrps(items);
@@ -172,8 +177,7 @@
     dd.setAttribute("aria-multiselectable", kind === "v" ? "false" : "true");
     dd.setAttribute("aria-label", kind === "v" ? "Pilih video" : kind === "a" ? "Pilih audio (multi)" : "Pilih subtitle (multi)");
     dd.innerHTML = items.map((it, i) =>
-      `<button type="button" role="option" id="ytaf-cmopt-${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.sel ? " sel" : ""}${it.act ? " cm-mini" : ""}${it.act === "grp" ? " cm-grp" : ""}${it.part ? " part" : ""}" data-cm-opt="${i}" aria-selected="${it.sel ? "true" : "false"}"` +
-      (it.act === "grp" ? ' title="Klik: pilih semua / hapus semua grup ini"' : "") + `>` +
+      `<button type="button" role="option" id="ytaf-cmopt-${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.sel ? " sel" : ""}${it.act ? " cm-mini" : ""}${it.act === "grp" ? " cm-grp" : ""}${it.part ? " part" : ""}" data-cm-opt="${i}" aria-selected="${it.sel ? "true" : "false"}"${it.tip ? ` title="${esc(it.tip)}"` : ""}>` +
       (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${it.act === "grp" && !it.sel ? I_MINUS : I_CHECK}</span>`) +
       `<span class="ytaf-optlbl">${esc(it.label)}</span>` +
       (it.mark ? `<span class="ytaf-mark">${esc(it.mark)}</span>` : "") + `</button>`).join("");

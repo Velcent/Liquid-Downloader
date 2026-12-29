@@ -127,6 +127,31 @@
   const SORT_OPTS = [["quality", "Kualitas"], ["size", "Ukuran"], ["bitrate", "Bitrate"], ["itag", "Itag"]];
   const KIND_ICO = { all: I_K_ALL, video: I_K_VID, audio: I_K_AUD, muxed: I_K_MUX, subtitle: I_K_SUB };
   const SORT_ICO = { quality: I_S_QUA, size: I_S_SIZ, bitrate: I_S_BIT, itag: I_S_TAG };
+    const KIND_TIP = {
+    all: "Tampilkan semua jenis: video, audio, video+audio & subtitle",
+    video: "Hanya video-only (tanpa audio) — perlu digabung dengan audio",
+    audio: "Hanya audio-only (musik / dub bahasa lain)",
+    muxed: "Hanya video+audio dalam 1 file, siap putar tanpa merge",
+    subtitle: "Hanya subtitle asli & terjemahan otomatis"
+  };
+  const SORT_TIP = {
+    quality: "Urutkan dari resolusi / kualitas tertinggi",
+    size: "Urutkan dari ukuran file terbesar",
+    bitrate: "Urutkan dari bitrate tertinggi",
+    itag: "Urutkan berdasarkan nomor itag"
+  };
+  const SUBFMT_TIP = {
+    srt: "SubRip (.srt) — format subtitle paling umum, didukung hampir semua pemutar",
+    vtt: "WebVTT (.vtt) — format subtitle web / HTML5",
+    txt: "Teks polos (.txt) — isi subtitle tanpa timestamp",
+    xml: "XML timedtext (.xml) — format asli YouTube (srv3)"
+  };
+  const SRC_TIP = x => "Sumber URL: " + x.client + "\n" + (
+    !x.url ? "Tidak ada URL dari sumber ini — tidak bisa dipilih"
+    : x.cipher ? "🔒 URL terenkripsi — perlu dekripsi signature dulu, sedikit lebih lambat"
+    : x.throttled ? "🐌 URL kena throttle YouTube — unduhan bisa sangat lambat"
+    : "URL langsung — siap dipakai, tanpa proses tambahan")
+    + "\nKlik untuk memakai sumber ini";
   // ---------- muat preferensi yang tersimpan ----------
   try {
     q = localStorage.getItem("yt-af-q") || "";
@@ -773,20 +798,20 @@ void main(){
     closePop();
     const kind = btn.dataset.dd, key = btn.dataset.key || "";
     let items = [];
-    if (kind === "fk") items = KIND_OPTS.map(([value, label]) => ({ value, label, sel: value === kindFilter, icon: KIND_ICO[value] }));
-    else if (kind === "sk") items = SORT_OPTS.map(([value, label]) => ({ value, label, sel: value === sortBy, icon: SORT_ICO[value] }));
-    else if (kind === "sfmt") items = SUBFMT_OPTS.map(([value, label]) => ({ value, label, sel: value === (subSel[key] || subFmt) }));
+    if (kind === "fk") items = KIND_OPTS.map(([value, label]) => ({ value, label, sel: value === kindFilter, icon: KIND_ICO[value], tip: KIND_TIP[value] }));
+    else if (kind === "sk") items = SORT_OPTS.map(([value, label]) => ({ value, label, sel: value === sortBy, icon: SORT_ICO[value], tip: SORT_TIP[value] }));
+    else if (kind === "sfmt") items = SUBFMT_OPTS.map(([value, label]) => ({ value, label, sel: value === (subSel[key] || subFmt), tip: SUBFMT_TIP[value] }));
     else {
       const f = data && data.formats.find(x => fkey(x) === key);
       if (!f) return;
       const v = variantOf(f);
-      items = f.variants.map(x => ({ value: x.client, label: x.client, mark: varMark(x), disabled: !x.url, sel: !!v && x.client === v.client }));
+      items = f.variants.map(x => ({ value: x.client, label: x.client, mark: varMark(x), disabled: !x.url, sel: !!v && x.client === v.client, tip: SRC_TIP(x) }));
     }
     if (!items.length) return;
     DD.open = true; DD.btn = btn; DD.kind = kind; DD.key = key; DD.items = items;
     DD.act = Math.max(0, items.findIndex(i => i.sel));
     dd.innerHTML = items.map((it, i) =>
-      `<button type="button" role="option" id="ytaf-opt-${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.sel ? " sel" : ""}" data-act="ddopt" data-i="${i}" aria-selected="${it.sel ? "true" : "false"}"${it.disabled ? " disabled" : ""}>` +
+      `<button type="button" role="option" id="ytaf-opt-${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.sel ? " sel" : ""}" data-act="ddopt" data-i="${i}" aria-selected="${it.sel ? "true" : "false"}"${it.disabled ? " disabled" : ""}${it.tip ? ` title="${esc(it.tip)}"` : ""}>` +
       (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${I_CHECK}</span>`) +
       `<span class="ytaf-optlbl">${esc(it.label)}</span>` +
       (it.mark ? `<span class="ytaf-mark">${esc(it.mark)}</span>` : "") + `</button>`).join("");
