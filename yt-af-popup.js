@@ -141,7 +141,7 @@ function renderPop(){
     pop.innerHTML=`<div class="popttl">Bahasa · Language<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>`+
       (window.YTAF_I18N?YTAF_I18N.langs():[]).map(([k,label])=>{
         const fl=YTAF_I18N.flag(k).replace('viewBox="0 0 20 14"','viewBox="0 0 20 14" preserveAspectRatio="xMidYMid slice"');
-        return `<button class="sw${k===YTAF_I18N.get()?" sel":""}" data-lang="${k}" title="${k==="en"?"Switch to English":"Ganti ke Bahasa Indonesia"}"><span class="dotwrap"><span class="dot" style="background:none;overflow:hidden">${fl}</span><span class="ck">${I.check}</span></span><span>${label}</span></button>`;
+        return `<button class="sw${k===YTAF_I18N.get()?" sel":""}" data-lang="${k}" title="${YTAF_I18N.tip(k)}"><span class="dotwrap"><span class="dot" style="background:none;overflow:hidden">${fl}</span><span class="ck">${I.check}</span></span><span>${label}</span></button>`;
       }).join("");
   } else {
     pop.classList.remove("popset");

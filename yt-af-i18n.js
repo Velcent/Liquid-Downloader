@@ -1,9 +1,24 @@
+// yt-af-i18n.js — 6 bahasa (ID/EN/ZH/JA/RU/AR), sinkron via chrome.storage.local (ytafSettings.lang)
 (() => {
   if (self.YTAF_I18N) return;
   const KEY = "ytafSettings", LS = "yt-af-lang";
-  const LANGS = [["id", "Indonesia"], ["en", "English"]];
-  let lang = "id";
-  const toLang = c => /^(id|in)([-_]|$)/i.test(String(c || "")) ? "id" : "en";
+  const LANGS = [["id", "Indonesia"], ["en", "English"], ["zh", "简体中文"], ["ja", "日本語"], ["ru", "Русский"], ["ar", "العربية"]];
+  const LANG_SET = new Set(LANGS.map(l => l[0]));
+  const COL = { en: 1, zh: 2, ja: 3, ru: 4, ar: 5 };
+  const TIPS = {
+    id: "Ganti antarmuka ke Bahasa Indonesia", en: "Switch the interface to English",
+    zh: "将界面切换为简体中文", ja: "表示言語を日本語に切り替えます",
+    ru: "Переключить интерфейс на русский язык", ar: "تغيير واجهة الاستخدام إلى العربية"
+  };
+  const toLang = c => {
+    c = String(c || "").toLowerCase();
+    if (/^(id|in)([-_]|$)/.test(c)) return "id";
+    if (/^zh([-_]|$)/.test(c)) return "zh";
+    if (/^ja([-_]|$)/.test(c)) return "ja";
+    if (/^ru([-_]|$)/.test(c)) return "ru";
+    if (/^ar([-_]|$)/.test(c)) return "ar";
+    return "en";
+  };
   const onYT = () => /(^|\.)youtube\.com$/.test(location.hostname);
   function detect() {
     if (onYT()) {
@@ -22,154 +37,178 @@
     } catch (e) {}
     return "id";
   }
-  try {
-    const c = localStorage.getItem(LS);
-    lang = (c === "en" || c === "id") ? c : detect();
-  } catch (e) { lang = detect(); }
+  let lang = "id";
+  try { const c = localStorage.getItem(LS); lang = LANG_SET.has(c) ? c : detect(); } catch (e) { lang = detect(); }
   const listeners = new Set(), roots = [];
   const nodeOrig = new Map(), attrOrig = new Map();
   const ATTRS = ["title", "placeholder", "aria-label"];
 
-  // pasangan [Indonesia, English] — diganti sebagai substring, terpanjang dulu
+  // label utuh (satu text node) — dicek sebelum kamus substring
+  const EXACT = {
+    "Video":          ["Video", "视频", "動画", "Видео", "فيديو"],
+    "Audio":          ["Audio", "音频", "音声", "Аудио", "صوت"],
+    "Subtitle":       ["Subtitle", "字幕", "字幕", "Субтитры", "الترجمات"],
+    "Subtitles":      ["Subtitles", "字幕", "字幕", "Субтитры", "الترجمات"],
+    "Auto-translate": ["Auto-translate", "自动翻译", "自動翻訳", "Автоперевод", "ترجمة آلية"]
+  };
+  // pasangan [ID, EN, ZH, JA, RU, AR] — diganti sebagai substring, terpanjang dulu
   const DICT = [
-    ["Koneksi ganda mengunduh beberapa bagian file sekaligus. Perubahan langsung berlaku; antrean menyesuaikan otomatis.", "Multiple connections fetch several parts of a file at once. Changes apply immediately; the queue adapts automatically."],
-    ["Klik ikon unduh pada daftar format untuk mulai. Unduhan tetap lanjut walau tab ditutup.", "Click a download icon in the format list to start. Downloads keep going even if the tab is closed."],
-    ["Buka file perlu gesture browser — ditampilkan di folder", "Opening a file needs a browser gesture — shown in the folder instead"],
-    ["Ditambahkan ✔ semua bagian diunduh → merge .mp4 otomatis", "Added ✔ all parts will download → automatic .mp4 merge"],
-    ["🔒 URL terenkripsi — perlu dekripsi signature dulu, sedikit lebih lambat", "🔒 Encrypted URL — signature must be decrypted first, a bit slower"],
-    ["🐌 URL kena throttle YouTube — unduhan bisa sangat lambat", "🐌 Throttled by YouTube — downloads can be very slow"],
-    ["Tidak ada URL dari sumber ini — tidak bisa dipilih", "No URL from this source — cannot be selected"],
-    ["URL langsung — siap dipakai, tanpa proses tambahan", "Direct URL — ready to use, no extra processing"],
-    ["Tampilkan semua jenis: video, audio, video+audio & subtitle", "Show all types: video, audio, video+audio & subtitles"],
-    ["Hanya video-only (tanpa audio) — perlu digabung dengan audio", "Video-only (no audio) — needs to be merged with audio"],
-    ["Hanya video+audio dalam 1 file, siap putar tanpa merge", "Video+audio in a single file, ready to play without merging"],
-    ["Hanya audio-only (musik / dub bahasa lain)", "Audio-only (music / dubs in other languages)"],
-    ["Hanya subtitle asli & terjemahan otomatis", "Original subtitles & auto-translations only"],
-    ["Urutkan dari resolusi / kualitas tertinggi", "Sort by highest resolution / quality"],
-    ["Urutkan dari ukuran file terbesar", "Sort by largest file size"],
-    ["Urutkan dari bitrate tertinggi", "Sort by highest bitrate"],
-    ["Urutkan berdasarkan nomor itag", "Sort by itag number"],
-    ["SubRip (.srt) — format subtitle paling umum, didukung hampir semua pemutar", "SubRip (.srt) — the most common subtitle format, supported by almost every player"],
-    ["WebVTT (.vtt) — format subtitle web / HTML5", "WebVTT (.vtt) — web / HTML5 subtitle format"],
-    ["Teks polos (.txt) — isi subtitle tanpa timestamp", "Plain text (.txt) — subtitle text without timestamps"],
-    ["XML timedtext (.xml) — format asli YouTube (srv3)", "XML timedtext (.xml) — YouTube's native format (srv3)"],
-    ["Custom Merge — merge lokal (ffmpeg.wasm) · tanpa re-encode · codec asli · 1 entri unduhan", "Custom Merge — local merge (ffmpeg.wasm) · no re-encode · original codecs · 1 download entry"],
-    ["Bisa pilih banyak bahasa · 1 kualitas per bahasa", "Multiple languages allowed · 1 quality per language"],
-    ["Klik: pilih semua / hapus semua seleksi grup ini", "Click: select all / clear all selections in this group"],
-    ["Auto-generated (ASR) oleh YouTube", "Auto-generated (ASR) by YouTube"],
-    ["Subtitle manual dari kreator", "Manual subtitles from the creator"],
-    ["Klik untuk pilih / batal pilih", "Click to select / deselect"],
-    ["Klik untuk memilih — hanya 1 video", "Click to select — only 1 video"],
-    ["Terjemahan otomatis YouTube (tlang=", "YouTube auto-translate (tlang="],
-    ["Terjemahan mesin YouTube · ", "YouTube machine translation · "],
-    ["Subtitle asli video ini · ", "Original subtitles of this video · "],
-    ["Video (video-only) — pilih 1", "Video (video-only) — pick 1"],
-    ["Audio (audio-only) — bisa pilih banyak bahasa", "Audio (audio-only) — multiple languages allowed"],
-    ["Subtitle — bisa pilih banyak bahasa", "Subtitles — multiple languages allowed"],
-    ["Unduh & Gabung (.mp4)", "Download & Merge (.mp4)"],
-    ["Tidak ada unduhan selesai/gagal", "No finished/failed downloads"],
-    ["Menyimpan ke folder unduhan…", "Saving to downloads folder…"],
-    ["tersimpan di folder unduhan", "saved to the downloads folder"],
-    ["Sudah ada di daftar unduhan", "Already in the download list"],
-    ["Live stream tidak bisa diunduh", "Live streams can't be downloaded"],
-    ["Tidak ada subtitle yang cocok", "No matching subtitles"],
-    ["Tidak ada format yang cocok", "No matching formats"],
-    ["subtitle kosong — coba Refresh", "empty subtitle — try Refresh"],
-    ["URL subtitle disalin ✔", "Subtitle URL copied ✔"],
-    ["Subtitle ditambahkan ✔", "Subtitle added ✔"],
-    ["Ditambahkan ke unduhan ✔", "Added to downloads ✔"],
-    ["Gagal menyiapkan unduhan", "Failed to prepare the download"],
-    ["Gagal memproses link", "Failed to process the link"],
-    ["Gagal menambah unduhan", "Failed to add the download"],
-    ["Ditambahkan ✔ (audio dilewati: ", "Added ✔ (audio skipped: "],
-    ["Link dibuka di tab baru ✔", "Link opened in a new tab ✔"],
-    ["URL tidak tersedia 🔒", "URL unavailable 🔒"],
-    ["URL disalin ✔", "URL copied ✔"],
-    ["Gagal menyalin", "Copy failed"],
-    ["Gagal mengunduh", "Download failed"],
-    ["Menunggu link baru…", "Waiting for a fresh link…"],
-    ["Menunggu giliran…", "Waiting in queue…"],
-    ["Menggabungkan…", "Merging…"],
-    ["Belum ada unduhan", "No downloads yet"],
-    ["Tidak ada unduhan", "No downloads"],
-    ["Koneksi per item: ", "Connections per item: "],
-    ["Unduhan paralel", "Parallel downloads"],
-    ["Koneksi / item", "Connections / item"],
-    ["Ukuran panel (S/M/L)", "Panel size (S/M/L)"],
-    ["Ukuran panel: ", "Panel size: "],
-    ["Panel di tengah · toggle ", "Panel centered · toggle "],
-    ["Daftar format", "Format list"],
-    ["Cari format…", "Search formats…"],
-    ["Jenis format: ", "Format type: "],
-    ["Jenis format", "Format type"],
-    ["Urutkan: ", "Sort by: "],
-    ["Urutkan", "Sort by"],
-    ["Sumber URL: ", "URL source: "],
-    ["Sumber URL", "URL source"],
-    ["Klik untuk memakai sumber ini", "Click to use this source"],
-    ["Unduh subtitle", "Download subtitle"],
-    ["Format subtitle", "Subtitle format"],
-    ["Salin URL", "Copy URL"],
-    ["Buka di tab", "Open in tab"],
-    ["Tampilkan di folder", "Show in folder"],
-    ["Hapus dari daftar", "Remove from list"],
-    ["Buka file", "Open file"],
-    ["Buka YouTube", "Open YouTube"],
-    ["Bersihkan", "Clear"],
-    ["Coba lagi", "Retry"],
-    ["Batalkan", "Cancel"],
-    ["Pengaturan", "Settings"],
-    ["Tema", "Theme"],
-    ["Tutup", "Close"],
-    ["Jeda", "Pause"],
-    ["Lanjut", "Resume"],
-    ["maks 8", "max 8"],
-    ["Kualitas", "Quality"],
-    ["Ukuran ≈ ", "Size ≈ "],
-    ["Ukuran", "Size"],
-    ["Semua", "All"],
-    ["Kiri atas", "Top left"],
-    ["Kanan atas", "Top right"],
-    ["Kiri bawah", "Bottom left"],
-    ["Kanan bawah", "Bottom right"],
-    ["Tengah", "Center"],
-    ["Antre", "Queued"],
-    ["Mengunduh", "Downloading"],
-    ["Dijeda", "Paused"],
-    ["Menunggu", "Waiting"],
-    ["Menyimpan", "Saving"],
-    ["Selesai", "Done"],
-    ["Gagal", "Failed"],
-    ["dijeda", "paused"],
-    [" aktif · ", " active · "],
-    [" antre · ", " queued · "],
-    [" selesai", " done"],
-    [" bagian", " parts"],
-    [" bahasa", " languages"],
-    ["Bahasa tujuan: ", "Target language: "],
-    ["Bahasa: ", "Language: "],
-    ["Terjemahan Otomatis", "Auto-Translate"],
-    ["Terjemahan Asli", "Original Subtitles"],
-    ["Terjemahan otomatis", "Auto-translate"],
-    ["sumber: ", "source: "],
-    ["Sumber: ", "Source: "],
-    ["Pilih video & audio dulu", "Pick video & audio first"],
-    ["Pilih video dan audio dulu", "Pick video and audio first"],
-    ["Pilih subtitle (multi)", "Pick subtitles (multi)"],
-    ["Pilih audio (multi)", "Pick audio (multi)"],
-    ["Pilih video", "Pick video"],
-    ["Pilihan", "Options"]
+    ["Koneksi ganda mengunduh beberapa bagian file sekaligus. Perubahan langsung berlaku; antrean menyesuaikan otomatis.", "Multiple connections fetch several parts of a file at once. Changes apply immediately; the queue adapts automatically.", "多连接可同时下载文件的多个部分。更改立即生效，队列会自动调整。", "複数接続でファイルの各部分を同時にダウンロードします。変更は即時に適用され、キューは自動で調整されます。", "Несколько соединений загружают части файла одновременно. Изменения применяются сразу; очередь адаптируется автоматически.", "تُنزِّل الاتصالات المتعددة أجزاءً من الملف في آنٍ واحد. تسري التغييرات فورًا وتتكيّف قائمة الانتظار تلقائيًا."],
+    ["Klik ikon unduh pada daftar format untuk mulai. Unduhan tetap lanjut walau tab ditutup.", "Click a download icon in the format list to start. Downloads keep going even if the tab is closed.", "点击格式列表中的下载图标即可开始。即使关闭标签页，下载仍会继续。", "フォーマット一覧のダウンロードアイコンをクリックして開始します。タブを閉じてもダウンロードは続行されます。", "Нажмите значок загрузки в списке форматов, чтобы начать. Загрузка продолжается даже после закрытия вкладки.", "انقر أيقونة التنزيل في قائمة الصيغ للبدء. يستمر التنزيل حتى بعد إغلاق التبويب."],
+    ["Buka file perlu gesture browser — ditampilkan di folder", "Opening a file needs a browser gesture — shown in the folder instead", "打开文件需要浏览器手势 — 已改为在文件夹中显示", "ファイルを開くにはブラウザ操作が必要です — フォルダーに表示しました", "Открытие файла требует действия пользователя — показан в папке", "فتح الملف يتطلب إجراءً من المتصفح — تم عرضه في المجلد"],
+    ["Ditambahkan ✔ semua bagian diunduh → merge .mp4 otomatis", "Added ✔ all parts will download → automatic .mp4 merge", "已添加 ✔ 所有部分将下载 → 自动合并为 .mp4", "追加しました ✔ 全パートをダウンロード → 自動で .mp4 に結合", "Добавлено ✔ все части будут загружены → автослияние в .mp4", "تمت الإضافة ✔ سيتم تنزيل جميع الأجزاء → دمج تلقائي إلى .mp4"],
+    ["🔒 URL terenkripsi — perlu dekripsi signature dulu, sedikit lebih lambat", "🔒 Encrypted URL — signature must be decrypted first, a bit slower", "🔒 加密 URL — 需先解密签名，速度稍慢", "🔒 暗号化 URL — 先に署名の復号が必要で、少し遅くなります", "🔒 Зашифрованный URL — сначала нужно расшифровать подпись, чуть медленнее", "🔒 رابط مشفّر — يلزم فك تشفير التوقيع أولًا، أبطأ قليلًا"],
+    ["🐌 URL kena throttle YouTube — unduhan bisa sangat lambat", "🐌 Throttled by YouTube — downloads can be very slow", "🐌 URL 被 YouTube 限速 — 下载可能非常慢", "🐌 YouTube により速度制限された URL — ダウンロードが非常に遅くなる場合があります", "🐌 URL ограничен YouTube — загрузка может быть очень медленной", "🐌 رابط خنقته YouTube — قد يكون التنزيل بطيئًا جدًا"],
+    ["Tidak ada URL dari sumber ini — tidak bisa dipilih", "No URL from this source — cannot be selected", "此来源没有 URL — 无法选择", "このソースには URL がありません — 選択できません", "От этого источника нет URL — выбрать нельзя", "لا يوجد رابط من هذا المصدر — لا يمكن اختياره"],
+    ["URL langsung — siap dipakai, tanpa proses tambahan", "Direct URL — ready to use, no extra processing", "直链 URL — 可直接使用，无需额外处理", "直接 URL — 追加処理なしですぐ使えます", "Прямой URL — готов к использованию без дополнительной обработки", "رابط مباشر — جاهز للاستخدام دون معالجة إضافية"],
+    ["Tampilkan semua jenis: video, audio, video+audio & subtitle", "Show all types: video, audio, video+audio & subtitles", "显示所有类型：视频、音频、视频+音频和字幕", "すべての種類を表示：動画・音声・動画+音声・字幕", "Показать все типы: видео, аудио, видео+аудио и субтитры", "عرض كل الأنواع: فيديو وصوت وفيديو+صوت وترجمات"],
+    ["Hanya video-only (tanpa audio) — perlu digabung dengan audio", "Video-only (no audio) — needs to be merged with audio", "仅纯视频（无音频）— 需与音频合并", "動画のみ（音声なし）— 音声と結合する必要があります", "Только видео (без аудио) — нужно объединить с аудио", "فيديو فقط (بدون صوت) — يلزم دمجه مع الصوت"],
+    ["Hanya video+audio dalam 1 file, siap putar tanpa merge", "Video+audio in a single file, ready to play without merging", "视频+音频合于 1 个文件，无需合并即可播放", "動画+音声が 1 ファイルに収録 — 結合なしで再生可能", "Видео+аудио в одном файле, готово к воспроизведению без слияния", "فيديو+صوت في ملف واحد، جاهز للتشغيل دون دمج"],
+    ["Hanya audio-only (musik / dub bahasa lain)", "Audio-only (music / dubs in other languages)", "仅纯音频（音乐 / 其他语言配音）", "音声のみ（音楽 / 他言語の吹き替え）", "Только аудио (музыка / дубляж на других языках)", "صوت فقط (موسيقى / دبلجة بلغات أخرى)"],
+    ["Hanya subtitle asli & terjemahan otomatis", "Original subtitles & auto-translations only", "仅原始字幕和自动翻译", "オリジナル字幕と自動翻訳のみ", "Только оригинальные субтитры и автоперевод", "الترجمات الأصلية والترجمة الآلية فقط"],
+    ["Urutkan dari resolusi / kualitas tertinggi", "Sort by highest resolution / quality", "按最高分辨率 / 质量排序", "解像度 / 画質の高い順に並べ替え", "Сортировать по наибольшему разрешению / качеству", "الفرز حسب أعلى دقة / جودة"],
+    ["Urutkan dari ukuran file terbesar", "Sort by largest file size", "按文件体积从大到小排序", "ファイルサイズの大きい順に並べ替え", "Сортировать по наибольшему размеру файла", "الفرز حسب أكبر حجم ملف"],
+    ["Urutkan dari bitrate tertinggi", "Sort by highest bitrate", "按最高比特率排序", "ビットレートの高い順に並べ替え", "Сортировать по наибольшему битрейту", "الفرز حسب أعلى معدل بت"],
+    ["Urutkan berdasarkan nomor itag", "Sort by itag number", "按 itag 编号排序", "itag 番号順に並べ替え", "Сортировать по номеру itag", "الفرز حسب رقم itag"],
+    ["SubRip (.srt) — format subtitle paling umum, didukung hampir semua pemutar", "SubRip (.srt) — the most common subtitle format, supported by almost every player", "SubRip (.srt) — 最常见的字幕格式，几乎所有播放器都支持", "SubRip (.srt) — 最も一般的な字幕形式。ほぼすべてのプレーヤーが対応", "SubRip (.srt) — самый распространённый формат субтитров, поддерживается почти всеми плеерами", "SubRip (.srt) — أكثر صيغ الترجمات شيوعًا، يدعمها معظم المشغّلات"],
+    ["WebVTT (.vtt) — format subtitle web / HTML5", "WebVTT (.vtt) — web / HTML5 subtitle format", "WebVTT (.vtt) — 网页 / HTML5 字幕格式", "WebVTT (.vtt) — Web / HTML5 向け字幕形式", "WebVTT (.vtt) — веб-формат субтитров / HTML5", "WebVTT (.vtt) — صيغة ترجمات الويب / HTML5"],
+    ["Teks polos (.txt) — isi subtitle tanpa timestamp", "Plain text (.txt) — subtitle text without timestamps", "纯文本 (.txt) — 无时间戳的字幕内容", "プレーンテキスト (.txt) — タイムスタンプなしの字幕本文", "Обычный текст (.txt) — текст субтитров без таймкодов", "نص عادي (.txt) — محتوى الترجمة دون طوابع زمنية"],
+    ["XML timedtext (.xml) — format asli YouTube (srv3)", "XML timedtext (.xml) — YouTube's native format (srv3)", "XML timedtext (.xml) — YouTube 原生格式 (srv3)", "XML timedtext (.xml) — YouTube ネイティブ形式 (srv3)", "XML timedtext (.xml) — родной формат YouTube (srv3)", "XML timedtext (.xml) — صيغة YouTube الأصلية (srv3)"],
+    ["Custom Merge — merge lokal (ffmpeg.wasm) · tanpa re-encode · codec asli · 1 entri unduhan", "Custom Merge — local merge (ffmpeg.wasm) · no re-encode · original codecs · 1 download entry", "自定义合并 — 本地合并 (ffmpeg.wasm) · 不重新编码 · 原始编解码器 · 1 个下载条目", "カスタム結合 — ローカル結合 (ffmpeg.wasm) · 再エンコードなし · 元のコーデック · ダウンロード 1 件", "Своё слияние — локальное слияние (ffmpeg.wasm) · без перекодирования · исходные кодеки · 1 запись загрузки", "دمج مخصص — دمج محلي (ffmpeg.wasm) · دون إعادة ترميز · الترميزات الأصلية · عنصر تنزيل واحد"],
+    ["Bisa pilih banyak bahasa · 1 kualitas per bahasa", "Multiple languages allowed · 1 quality per language", "可选多种语言 · 每种语言 1 个质量", "複数言語を選択可能 · 言語ごとに 1 画質", "Можно выбрать несколько языков · 1 качество на язык", "يمكن اختيار عدة لغات · جودة واحدة لكل لغة"],
+    ["Klik: pilih semua / hapus semua seleksi grup ini", "Click: select all / clear all selections in this group", "点击：全选 / 清除本组的所有选择", "クリック：このグループをすべて選択 / すべて解除", "Клик: выбрать все / снять все выборы в этой группе", "انقر: تحديد الكل / إلغاء كل تحديدات هذه المجموعة"],
+    ["Auto-generated (ASR) oleh YouTube", "Auto-generated (ASR) by YouTube", "由 YouTube 自动生成 (ASR)", "YouTube による自動生成 (ASR)", "Создано автоматически YouTube (ASR)", "أنشأته YouTube تلقائيًا (ASR)"],
+    ["Subtitle manual dari kreator", "Manual subtitles from the creator", "创作者上传的手动字幕", "クリエイターによる手動字幕", "Ручные субтитры от автора", "ترجمات يدوية من منشئ المحتوى"],
+    ["Klik untuk pilih / batal pilih", "Click to select / deselect", "点击选择 / 取消选择", "クリックで選択 / 解除", "Клик: выбрать / отменить выбор", "انقر للتحديد / إلغاء التحديد"],
+    ["Klik untuk memilih — hanya 1 video", "Click to select — only 1 video", "点击选择 — 仅限 1 个视频", "クリックで選択 — 動画は 1 つのみ", "Клик: выбрать — только 1 видео", "انقر للاختيار — فيديو واحد فقط"],
+    ["Terjemahan otomatis YouTube (tlang=", "YouTube auto-translate (tlang=", "YouTube 自动翻译 (tlang=", "YouTube 自動翻訳 (tlang=", "Автоперевод YouTube (tlang=", "ترجمة YouTube الآلية (tlang="],
+    ["Terjemahan mesin YouTube · ", "YouTube machine translation · ", "YouTube 机器翻译 · ", "YouTube 機械翻訳 · ", "Машинный перевод YouTube · ", "ترجمة YouTube الآلية · "],
+    ["Subtitle asli video ini · ", "Original subtitles of this video · ", "此视频的原始字幕 · ", "この動画のオリジナル字幕 · ", "Оригинальные субтитры этого видео · ", "الترجمات الأصلية لهذا الفيديو · "],
+    ["Video (video-only) — pilih 1", "Video (video-only) — pick 1", "视频（纯视频）— 选 1 个", "動画（動画のみ）— 1 つ選択", "Видео (только видео) — выберите 1", "فيديو (فيديو فقط) — اختر واحدًا"],
+    ["Audio (audio-only) — bisa pilih banyak bahasa", "Audio (audio-only) — multiple languages allowed", "音频（纯音频）— 可选多种语言", "音声（音声のみ）— 複数言語を選択可能", "Аудио (только аудио) — можно выбрать несколько языков", "صوت (صوت فقط) — يمكن اختيار عدة لغات"],
+    ["Subtitle — bisa pilih banyak bahasa", "Subtitles — multiple languages allowed", "字幕 — 可选多种语言", "字幕 — 複数言語を選択可能", "Субтитры — можно выбрать несколько языков", "ترجمات — يمكن اختيار عدة لغات"],
+    ["Unduh & Gabung (.mp4)", "Download & Merge (.mp4)", "下载并合并 (.mp4)", "ダウンロードして結合 (.mp4)", "Скачать и объединить (.mp4)", "تنزيل ودمج (.mp4)"],
+    ["Tidak ada unduhan selesai/gagal", "No finished/failed downloads", "没有已完成/失败的下载", "完了/失敗したダウンロードはありません", "Нет завершённых/неудачных загрузок", "لا توجد تنزيلات مكتملة/فاشلة"],
+    ["Menyimpan ke folder unduhan…", "Saving to downloads folder…", "正在保存到下载文件夹…", "ダウンロードフォルダーに保存中…", "Сохранение в папку загрузок…", "جارٍ الحفظ في مجلد التنزيلات…"],
+    ["tersimpan di folder unduhan", "saved to the downloads folder", "已保存到下载文件夹", "ダウンロードフォルダーに保存済み", "сохранено в папку загрузок", "تم الحفظ في مجلد التنزيلات"],
+    ["Sudah ada di daftar unduhan", "Already in the download list", "已在下载列表中", "すでにダウンロード一覧にあります", "Уже в списке загрузок", "موجود بالفعل في قائمة التنزيلات"],
+    ["Live stream tidak bisa diunduh", "Live streams can't be downloaded", "直播无法下载", "ライブ配信はダウンロードできません", "Прямые трансляции нельзя скачать", "لا يمكن تنزيل البث المباشر"],
+    ["Tidak ada subtitle yang cocok", "No matching subtitles", "没有匹配的字幕", "一致する字幕がありません", "Нет подходящих субтитров", "لا توجد ترجمات مطابقة"],
+    ["Tidak ada format yang cocok", "No matching formats", "没有匹配的格式", "一致するフォーマットがありません", "Нет подходящих форматов", "لا توجد صيغ مطابقة"],
+    ["subtitle kosong — coba Refresh", "empty subtitle — try Refresh", "字幕为空 — 请尝试刷新", "字幕が空です — 更新をお試しください", "пустые субтитры — попробуйте Обновить", "الترجمة فارغة — جرّب التحديث"],
+    ["URL subtitle disalin ✔", "Subtitle URL copied ✔", "字幕 URL 已复制 ✔", "字幕 URL をコピーしました ✔", "URL субтитров скопирован ✔", "تم نسخ رابط الترجمة ✔"],
+    ["Subtitle ditambahkan ✔", "Subtitle added ✔", "字幕已添加 ✔", "字幕を追加しました ✔", "Субтитры добавлены ✔", "تمت إضافة الترجمة ✔"],
+    ["Ditambahkan ke unduhan ✔", "Added to downloads ✔", "已加入下载 ✔", "ダウンロードに追加しました ✔", "Добавлено в загрузки ✔", "تمت الإضافة إلى التنزيلات ✔"],
+    ["Gagal menyiapkan unduhan", "Failed to prepare the download", "准备下载失败", "ダウンロードの準備に失敗しました", "Не удалось подготовить загрузку", "فشل تجهيز التنزيل"],
+    ["Gagal memproses link", "Failed to process the link", "处理链接失败", "リンクの処理に失敗しました", "Не удалось обработать ссылку", "فشلت معالجة الرابط"],
+    ["Gagal menambah unduhan", "Failed to add the download", "添加下载失败", "ダウンロードの追加に失敗しました", "Не удалось добавить загрузку", "فشلت إضافة التنزيل"],
+    ["Ditambahkan ✔ (audio dilewati: ", "Added ✔ (audio skipped: ", "已添加 ✔（已跳过音频：", "追加しました ✔（スキップした音声：", "Добавлено ✔ (пропущено аудио: ", "تمت الإضافة ✔ (تم تخطي الصوت: "],
+    ["Link dibuka di tab baru ✔", "Link opened in a new tab ✔", "链接已在新标签页打开 ✔", "リンクを新しいタブで開きました ✔", "Ссылка открыта в новой вкладке ✔", "تم فتح الرابط في تبويب جديد ✔"],
+    ["URL tidak tersedia 🔒", "URL unavailable 🔒", "URL 不可用 🔒", "URL を利用できません 🔒", "URL недоступен 🔒", "الرابط غير متاح 🔒"],
+    ["URL disalin ✔", "URL copied ✔", "URL 已复制 ✔", "URL をコピーしました ✔", "URL скопирован ✔", "تم نسخ الرابط ✔"],
+    ["Gagal menyalin", "Copy failed", "复制失败", "コピーに失敗しました", "Не удалось скопировать", "فشل النسخ"],
+    ["Gagal mengunduh", "Download failed", "下载失败", "ダウンロードに失敗しました", "Не удалось скачать", "فشل التنزيل"],
+    ["Menunggu link baru…", "Waiting for a fresh link…", "等待新链接…", "新しいリンクを待機中…", "Ожидание новой ссылки…", "بانتظار رابط جديد…"],
+    ["Menunggu giliran…", "Waiting in queue…", "排队等待中…", "順番待ち中…", "Ожидание очереди…", "بانتظار الدور…"],
+    ["Menggabungkan…", "Merging…", "正在合并…", "結合中…", "Слияние…", "جارٍ الدمج…"],
+    ["Belum ada unduhan", "No downloads yet", "暂无下载", "まだダウンロードはありません", "Загрузок пока нет", "لا توجد تنزيلات بعد"],
+    ["Tidak ada unduhan", "No downloads", "没有下载", "ダウンロードなし", "Нет загрузок", "لا توجد تنزيلات"],
+    ["Koneksi per item: ", "Connections per item: ", "每项连接数：", "項目あたりの接続数：", "Соединений на элемент: ", "الاتصالات لكل عنصر: "],
+    ["Unduhan paralel", "Parallel downloads", "并行下载数", "同時ダウンロード数", "Параллельные загрузки", "التنزيلات المتوازية"],
+    ["Koneksi / item", "Connections / item", "连接数 / 项", "接続数 / 項目", "Соединения / элемент", "الاتصالات / عنصر"],
+    ["Ukuran panel (S/M/L)", "Panel size (S/M/L)", "面板尺寸 (S/M/L)", "パネルサイズ (S/M/L)", "Размер панели (S/M/L)", "حجم اللوحة (S/M/L)"],
+    ["Ukuran panel: ", "Panel size: ", "面板尺寸：", "パネルサイズ：", "Размер панели: ", "حجم اللوحة: "],
+    ["Panel di tengah · toggle ", "Panel centered · toggle ", "面板居中 · 切换按钮 ", "パネル中央 · トグル ", "Панель по центру · кнопка ", "اللوحة في الوسط · الزر "],
+    ["Daftar format", "Format list", "格式列表", "フォーマット一覧", "Список форматов", "قائمة الصيغ"],
+    ["Cari format…", "Search formats…", "搜索格式…", "フォーマットを検索…", "Поиск форматов…", "ابحث في الصيغ…"],
+    ["Jenis format: ", "Format type: ", "格式类型：", "フォーマットの種類：", "Тип формата: ", "نوع الصيغة: "],
+    ["Jenis format", "Format type", "格式类型", "フォーマットの種類", "Тип формата", "نوع الصيغة"],
+    ["Urutkan: ", "Sort by: ", "排序：", "並べ替え：", "Сортировка: ", "الفرز: "],
+    ["Urutkan", "Sort by", "排序", "並べ替え", "Сортировка", "الفرز"],
+    ["Sumber URL: ", "URL source: ", "URL 来源：", "URL ソース：", "Источник URL: ", "مصدر الرابط: "],
+    ["Sumber URL", "URL source", "URL 来源", "URL ソース", "Источник URL", "مصدر الرابط"],
+    ["Klik untuk memakai sumber ini", "Click to use this source", "点击使用此来源", "クリックでこのソースを使用", "Клик: использовать этот источник", "انقر لاستخدام هذا المصدر"],
+    ["Unduh subtitle", "Download subtitle", "下载字幕", "字幕をダウンロード", "Скачать субтитры", "تنزيل الترجمة"],
+    ["Format subtitle", "Subtitle format", "字幕格式", "字幕フォーマット", "Формат субтитров", "صيغة الترجمة"],
+    ["Salin URL", "Copy URL", "复制 URL", "URL をコピー", "Копировать URL", "نسخ الرابط"],
+    ["Buka di tab", "Open in tab", "在标签页打开", "タブで開く", "Открыть во вкладке", "فتح في تبويب"],
+    ["Tampilkan di folder", "Show in folder", "在文件夹中显示", "フォルダーに表示", "Показать в папке", "إظهار في المجلد"],
+    ["Hapus dari daftar", "Remove from list", "从列表移除", "一覧から削除", "Убрать из списка", "إزالة من القائمة"],
+    ["Buka file", "Open file", "打开文件", "ファイルを開く", "Открыть файл", "فتح الملف"],
+    ["Buka YouTube", "Open YouTube", "打开 YouTube", "YouTube を開く", "Открыть YouTube", "فتح YouTube"],
+    ["Bersihkan", "Clear", "清理", "クリア", "Очистить", "مسح"],
+    ["Coba lagi", "Retry", "重试", "再試行", "Повторить", "إعادة المحاولة"],
+    ["Batalkan", "Cancel", "取消", "キャンセル", "Отменить", "إلغاء"],
+    ["Pengaturan", "Settings", "设置", "設定", "Настройки", "الإعدادات"],
+    ["Tema", "Theme", "主题", "テーマ", "Тема", "المظهر"],
+    ["Tutup", "Close", "关闭", "閉じる", "Закрыть", "إغلاق"],
+    ["Jeda", "Pause", "暂停", "一時停止", "Пауза", "إيقاف مؤقت"],
+    ["Lanjut", "Resume", "继续", "再開", "Продолжить", "استئناف"],
+    ["maks 8", "max 8", "最多 8", "最大 8", "макс. 8", "بحد أقصى 8"],
+    ["Kualitas", "Quality", "质量", "画質", "Качество", "الجودة"],
+    ["Ukuran ≈ ", "Size ≈ ", "大小 ≈ ", "サイズ ≈ ", "Размер ≈ ", "الحجم ≈ "],
+    ["Ukuran", "Size", "大小", "サイズ", "Размер", "الحجم"],
+    ["Semua", "All", "全部", "すべて", "Все", "الكل"],
+    ["Kiri atas", "Top left", "左上", "左上", "Сверху слева", "أعلى اليسار"],
+    ["Kanan atas", "Top right", "右上", "右上", "Сверху справа", "أعلى اليمين"],
+    ["Kiri bawah", "Bottom left", "左下", "左下", "Снизу слева", "أسفل اليسار"],
+    ["Kanan bawah", "Bottom right", "右下", "右下", "Снизу справа", "أسفل اليمين"],
+    ["Tengah", "Center", "居中", "中央", "По центру", "الوسط"],
+    ["Antre", "Queued", "排队", "待機中", "В очереди", "في الانتظار"],
+    ["Mengunduh", "Downloading", "下载中", "ダウンロード中", "Загрузка", "جارٍ التنزيل"],
+    ["Dijeda", "Paused", "已暂停", "一時停止中", "На паузе", "متوقف مؤقتًا"],
+    ["Menunggu", "Waiting", "等待中", "待機中", "Ожидание", "انتظار"],
+    ["Menyimpan", "Saving", "保存中", "保存中", "Сохранение", "جارٍ الحفظ"],
+    ["Selesai", "Done", "完成", "完了", "Готово", "مكتمل"],
+    ["Gagal: ", "Failed: ", "失败：", "失敗：", "Ошибка: ", "فشل: "],
+    ["Gagal", "Failed", "失败", "失敗", "Ошибка", "فشل"],
+    ["dijeda", "paused", "已暂停", "一時停止中", "на паузе", "متوقف مؤقتًا"],
+    [" aktif · ", " active · ", " 活跃 · ", " アクティブ · ", " активн. · ", " نشط · "],
+    [" antre · ", " queued · ", " 排队 · ", " 待機 · ", " в очереди · ", " منتظر · "],
+    [" selesai", " done", " 完成", " 完了", " готово", " مكتمل"],
+    [" bagian", " parts", " 部分", " パート", " частей", " أجزاء"],
+    [" bahasa", " languages", " 种语言", " 言語", " языков", " لغة"],
+    ["Bahasa tujuan: ", "Target language: ", "目标语言：", "対象言語：", "Целевой язык: ", "اللغة الهدف: "],
+    ["Bahasa: ", "Language: ", "语言：", "言語：", "Язык: ", "اللغة: "],
+    ["Terjemahan Otomatis", "Auto-Translate", "自动翻译", "自動翻訳", "Автоперевод", "ترجمة آلية"],
+    ["Terjemahan Asli", "Original Subtitles", "原始字幕", "オリジナル字幕", "Оригинальные субтитры", "الترجمات الأصلية"],
+    ["Terjemahan otomatis", "Auto-translate", "自动翻译", "自動翻訳", "Автоперевод", "ترجمة آلية"],
+    ["sumber: ", "source: ", "来源：", "ソース：", "источник: ", "المصدر: "],
+    ["Sumber: ", "Source: ", "来源：", "ソース：", "Источник: ", "المصدر: "],
+    ["Pilih video & audio dulu", "Pick video & audio first", "请先选择视频和音频", "先に動画と音声を選択してください", "Сначала выберите видео и аудио", "اختر الفيديو والصوت أولًا"],
+    ["Pilih video dan audio dulu", "Pick video and audio first", "请先选择视频和音频", "先に動画と音声を選択してください", "Сначала выберите видео и аудио", "اختر الفيديو والصوت أولًا"],
+    ["Pilih subtitle (multi)", "Pick subtitles (multi)", "选择字幕（多选）", "字幕を選択（複数可）", "Выбор субтитров (несколько)", "اختيار الترجمات (متعدد)"],
+    ["Pilih audio (multi)", "Pick audio (multi)", "选择音频（多选）", "音声を選択（複数可）", "Выбор аудио (несколько)", "اختيار الصوت (متعدد)"],
+    ["Pilih video", "Pick video", "选择视频", "動画を選択", "Выбор видео", "اختيار الفيديو"],
+    ["Pilihan", "Options", "选项", "オプション", "Параметры", "الخيارات"],
+    ["Bahasa · Language", "Language", "语言", "言語", "Язык", "اللغة"],
+    ["Video + Audio", "Video + Audio", "视频 + 音频", "動画 + 音声", "Видео + аудио", "فيديو + صوت"],
+    ["Video · ", "Video · ", "视频 · ", "動画 · ", "Видео · ", "فيديو · "],
+    ["Audio · ", "Audio · ", "音频 · ", "音声 · ", "Аудио · ", "صوت · "],
+    ["Subtitle · ", "Subtitles · ", "字幕 · ", "字幕 · ", "Субтитры · ", "ترجمات · "],
+    [" subtitle · ", " subtitles · ", " 条字幕 · ", " 字幕 · ", " субт. · ", " ترجمة · "],
+    [" audio · ", " audio · ", " 条音频 · ", " 音声 · ", " аудио · ", " صوت · "],
+    ["Toggle → ", "Toggle → ", "切换按钮 → ", "トグル → ", "Кнопка → ", "الزر → "],
+    ["Panel → ", "Panel → ", "面板 → ", "パネル → ", "Панель → ", "اللوحة → "]
   ].sort((a, b) => b[0].length - a[0].length);
 
-  const tr = s => { let out = s; for (const [a, b] of DICT) if (out.indexOf(a) >= 0) out = out.split(a).join(b); return out; };
+  function translate(src) {
+    if (lang === "id") return src;
+    const k = src.trim(), ex = EXACT[k];
+    if (ex) { const v = ex[COL[lang] - 1]; if (v && v !== k) return src.replace(k, v); }
+    const c = COL[lang];
+    let out = src;
+    for (const r of DICT) if (out.indexOf(r[0]) >= 0) out = out.split(r[0]).join(r[c]);
+    return out;
+  }
 
   function passText(n) {
     if (!n.data || !n.data.trim()) return;
     const rec = nodeOrig.get(n);
     const src = rec && n.data === rec.cur ? rec.orig : n.data;
-    const out = lang === "en" ? tr(src) : src;
+    const out = lang === "id" ? src : translate(src);
     if (out !== n.data) n.data = out;
-    if (lang === "en" && out !== src) nodeOrig.set(n, { orig: src, cur: out });
+    if (lang !== "id" && out !== src) nodeOrig.set(n, { orig: src, cur: out });
     else nodeOrig.delete(n);
   }
   function passAttr(el, name) {
@@ -178,9 +217,9 @@
     let m = attrOrig.get(el);
     const rec = m && m[name];
     const src = rec && v === rec.cur ? rec.orig : v;
-    const out = lang === "en" ? tr(src) : src;
+    const out = lang === "id" ? src : translate(src);
     if (out !== v) el.setAttribute(name, out);
-    if (lang === "en" && out !== src) { if (!m) { m = {}; attrOrig.set(el, m); } m[name] = { orig: src, cur: out }; }
+    if (lang !== "id" && out !== src) { if (!m) { m = {}; attrOrig.set(el, m); } m[name] = { orig: src, cur: out }; }
     else if (m) { delete m[name]; if (!Object.keys(m).length) attrOrig.delete(el); }
   }
   function walk(el) {
@@ -207,14 +246,36 @@
     prune();
   }
   function schedule() { if (!queued) { queued = true; queueMicrotask(flush); } }
+
+  // RTL (Arab): arah teks + tambalan CSS agar padding/chevron/badge ikut bercermin
+  const RTL_CSS = `
+#ytaf-root[dir="rtl"] *{letter-spacing:normal!important}
+#ytaf-root[dir="rtl"] .ytaf-selwrap:not(.ytaf-selico) .ytaf-sel{padding:0 14px 0 28px}
+#ytaf-root[dir="rtl"] .ytaf-srcwrap .ytaf-sel{padding:0 12px 0 24px}
+#ytaf-root[dir="rtl"] .ytaf-selwrap::after{right:auto;left:12px}
+#ytaf-root[dir="rtl"] .ytaf-srcwrap::after{right:auto;left:10px}
+#ytaf-root[dir="rtl"] .ytaf-cm-sels .ytaf-selwrap::after{right:auto;left:10px}
+#ytaf-root[dir="rtl"] .ytaf-mark{margin-left:0;margin-right:auto;padding-left:0;padding-right:10px}
+#ytaf-root[dir="rtl"] .ytaf-dlname,#ytaf-root[dir="rtl"] .ytaf-ttl{unicode-bidi:plaintext}
+body[dir="rtl"] *{letter-spacing:normal!important}
+body[dir="rtl"] .name,body[dir="rtl"] .meta{unicode-bidi:plaintext}
+`;
+  function ensureCss() {
+    if (document.getElementById("ytaf-i18n-css")) return;
+    const st = document.createElement("style");
+    st.id = "ytaf-i18n-css"; st.textContent = RTL_CSS;
+    document.head.appendChild(st);
+  }
+  function syncDir(el) { el.setAttribute("dir", lang === "ar" ? "rtl" : "ltr"); }
   function observe(el) {
     if (!el || roots.some(r => r.el === el)) return;
+    ensureCss(); syncDir(el);
     const mo = new MutationObserver(recs => { pending.push(...recs); schedule(); });
     mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     roots.push({ el, mo });
     walk(el);
   }
-  function apply() { for (const r of roots) if (r.el.isConnected) walk(r.el); }
+  function apply() { for (const r of roots) if (r.el.isConnected) { syncDir(r.el); walk(r.el); } }
   function notify() { listeners.forEach(fn => { try { fn(lang); } catch (e) {} }); }
   function cache() { try { localStorage.setItem(LS, lang); } catch (e) {} }
   function persist(isAuto) {
@@ -222,14 +283,14 @@
     chrome.storage.local.get(KEY).then(o => chrome.storage.local.set({ [KEY]: Object.assign({}, o[KEY], { lang, langAuto: isAuto ? 1 : 0 }) })).catch(() => {});
   }
   function set(code) {
-    if (code !== "id" && code !== "en") return;
-    if (code === lang) { persist(false); return; } // klik bahasa yang sudah aktif = tegaskan pilihan manual
+    if (!LANG_SET.has(code)) return;
+    if (code === lang) { persist(false); return; }
     lang = code; cache(); notify(); apply(); persist(false);
   }
   if (typeof chrome !== "undefined" && chrome.storage) {
     chrome.storage.local.get(KEY).then(o => {
       const s = o[KEY] || {};
-      if (s.lang === "en" || s.lang === "id") {
+      if (LANG_SET.has(s.lang)) {
         if (s.langAuto && onYT()) {
           const d = detect();
           if (d !== s.lang) { lang = d; cache(); notify(); apply(); persist(true); return; }
@@ -244,13 +305,19 @@
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== "local" || !ch[KEY]) return;
       const l = (ch[KEY].newValue || {}).lang;
-      if ((l === "en" || l === "id") && l !== lang) { lang = l; cache(); notify(); apply(); }
+      if (LANG_SET.has(l) && l !== lang) { lang = l; cache(); notify(); apply(); }
     });
   }
 
-  const flag = code => code === "en"
-    ? `<svg viewBox="0 0 20 14" aria-hidden="true"><clipPath id="yf-en"><rect width="20" height="14" rx="3"/></clipPath><g clip-path="url(#yf-en)"><rect width="20" height="14" fill="#012169"/><path d="M0 0 20 14M20 0 0 14" stroke="#fff" stroke-width="2.8"/><path d="M0 0 20 14M20 0 0 14" stroke="#C8102E" stroke-width="1.2"/><path d="M10 0v14M0 7h20" stroke="#fff" stroke-width="4.6"/><path d="M10 0v14M0 7h20" stroke="#C8102E" stroke-width="2.6"/></g><rect width="20" height="14" rx="3" fill="none" stroke="rgba(0,0,0,.25)" stroke-width=".6"/></svg>`
-    : `<svg viewBox="0 0 20 14" aria-hidden="true"><clipPath id="yf-id"><rect width="20" height="14" rx="3"/></clipPath><g clip-path="url(#yf-id)"><rect width="20" height="7" fill="#e11d2e"/><rect y="7" width="20" height="7" fill="#fff"/></g><rect width="20" height="14" rx="3" fill="none" stroke="rgba(0,0,0,.25)" stroke-width=".6"/></svg>`;
+  const flag = code => {
+    const wrap = (id, inner) => `<svg viewBox="0 0 20 14" aria-hidden="true"><clipPath id="yf-${id}"><rect width="20" height="14" rx="3"/></clipPath><g clip-path="url(#yf-${id})">${inner}</g><rect width="20" height="14" rx="3" fill="none" stroke="rgba(0,0,0,.25)" stroke-width=".6"/></svg>`;
+    if (code === "en") return wrap("en", '<rect width="20" height="14" fill="#012169"/><path d="M0 0 20 14M20 0 0 14" stroke="#fff" stroke-width="2.8"/><path d="M0 0 20 14M20 0 0 14" stroke="#C8102E" stroke-width="1.2"/><path d="M10 0v14M0 7h20" stroke="#fff" stroke-width="4.6"/><path d="M10 0v14M0 7h20" stroke="#C8102E" stroke-width="2.6"/>');
+    if (code === "zh") return wrap("zh", '<rect width="20" height="14" fill="#de2910"/><polygon points="4,1.6 4.7,3.1 6.3,3.3 5.1,4.4 5.4,6 4,5.2 2.6,6 2.9,4.4 1.7,3.3 3.3,3.1" fill="#ffde00"/><circle cx="8.2" cy="1.8" r=".6" fill="#ffde00"/><circle cx="9.8" cy="3.2" r=".6" fill="#ffde00"/><circle cx="9.8" cy="5.2" r=".6" fill="#ffde00"/><circle cx="8.2" cy="6.6" r=".6" fill="#ffde00"/>');
+    if (code === "ja") return wrap("ja", '<rect width="20" height="14" fill="#fff"/><circle cx="10" cy="7" r="3.4" fill="#bc002d"/>');
+    if (code === "ru") return wrap("ru", '<rect width="20" height="4.67" fill="#fff"/><rect y="4.67" width="20" height="4.66" fill="#0039a6"/><rect y="9.33" width="20" height="4.67" fill="#d52b1e"/>');
+    if (code === "ar") return wrap("ar", '<rect width="20" height="14" fill="#0f6b3f"/><text x="10" y="10.4" text-anchor="middle" font-size="9" font-family="Tahoma,\'Segoe UI\',sans-serif" fill="#fff">ض</text>');
+    return wrap("id", '<rect width="20" height="7" fill="#e11d2e"/><rect y="7" width="20" height="7" fill="#fff"/>');
+  };
 
-  self.YTAF_I18N = { get: () => lang, set, langs: () => LANGS, on: fn => listeners.add(fn), observe, flag, t: tr };
+  self.YTAF_I18N = { get: () => lang, set, langs: () => LANGS, on: fn => listeners.add(fn), observe, flag, tip: c => TIPS[c] || "", t: translate };
 })();

@@ -805,7 +805,7 @@ void main(){
     else if (kind === "sfmt") items = SUBFMT_OPTS.map(([value, label]) => ({ value, label, sel: value === (subSel[key] || subFmt), tip: SUBFMT_TIP[value] }));
     else if (kind === "lang") items = window.YTAF_I18N ? YTAF_I18N.langs().map(([value, label]) => ({
       value, label, sel: value === YTAF_I18N.get(), icon: YTAF_I18N.flag(value), mark: value.toUpperCase(),
-      tip: value === "en" ? "Switch the interface to English" : "Ganti antarmuka ke Bahasa Indonesia"
+      tip: YTAF_I18N.tip(value)
     })) : [];
     else {
       const f = data && data.formats.find(x => fkey(x) === key);
