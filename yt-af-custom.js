@@ -92,14 +92,16 @@
     if (!load) toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
   }
 
-  // ---------- CSS tambahan minimal; sisanya复用 kelas panel ----------
+  // ---------- CSS tambahan ----------
   function injectCSS() {
     if (document.getElementById("ytaf-cm-css")) return;
     const st = document.createElement("style");
     st.id = "ytaf-cm-css";
     st.textContent = `
-#ytaf-root .ytaf-cm .ytaf-cm-sels{grid-area:src;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}
-#ytaf-root #ytaf-panel.ytaf-narrow .ytaf-cm .ytaf-cm-sels{justify-content:flex-start}
+#ytaf-root .ytaf-row.ytaf-cm{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info act"}
+#ytaf-root #ytaf-panel.ytaf-narrow .ytaf-row.ytaf-cm{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info act"}
+#ytaf-root .ytaf-cm .ytaf-q{align-items:center}
+#ytaf-root .ytaf-cm .ytaf-cm-sels{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%}
 #ytaf-root .ytaf-cm-sels .ytaf-selwrap{min-width:0}
 #ytaf-root .ytaf-cm-sels .ytaf-sel{max-width:132px}
 #ytaf-root .ytaf-cm-sels .ytaf-selwrap::after{right:10px;width:5px;height:5px;margin-top:-3px;border-right-width:1.2px;border-bottom-width:1.2px}
@@ -114,7 +116,6 @@
 #ytaf-root #ytaf-cmdd::-webkit-scrollbar-thumb{background:linear-gradient(var(--acc),var(--acc2));border-radius:3px}`;
     document.head.appendChild(st);
   }
-
   // ---------- dropdown custom (replika openDD/placeDD/closeDD panel) ----------
   const DD = { open: false, btn: null, kind: "", items: [], act: -1, raf: 0 };
   const setLbl = (btn, text) => { const l = btn && btn.querySelector(".ytaf-ddlbl"); if (l) l.textContent = text; };
@@ -262,11 +263,15 @@
     cm.className = "ytaf-row ytaf-cm";
     cm.title = "Custom Merge — merge lokal (ffmpeg.wasm) · tanpa re-encode · codec asli · 1 entri unduhan";
     cm.innerHTML =
-      '<div class="ytaf-info"><div class="ytaf-q"><span class="ytaf-num">MP4</span><span class="ytaf-badge">Custom Merge</span></div><div class="ytaf-meta"></div></div>' +
-      '<div class="ytaf-cm-sels">' +
-        '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="v" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Video</span></button></span>' +
-        '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="a" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Audio</span></button></span>' +
-        '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="s" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Subtitle</span></button></span>' +
+      '<div class="ytaf-info">' +
+        '<div class="ytaf-q"><span class="ytaf-num">MP4</span>' +
+          '<div class="ytaf-cm-sels">' +
+            '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="v" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Video</span></button></span>' +
+            '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="a" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Audio</span></button></span>' +
+            '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="s" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Subtitle</span></button></span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ytaf-meta"></div>' +
       '</div>' +
       '<div class="ytaf-act"><button type="button" class="ytaf-ib" data-cm="go">' + I_DL + '</button></div>';
     vBtn = cm.querySelector('[data-cm="v"]'); aBtn = cm.querySelector('[data-cm="a"]');
