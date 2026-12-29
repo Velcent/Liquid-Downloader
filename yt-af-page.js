@@ -275,6 +275,15 @@
     current.title = vd.title; current.author = vd.author;
     current.durationS = parseInt(vd.lengthSeconds, 10) || 0;
     current.isLive = !!vd.isLive;
+    const ctr = pr.captions && pr.captions.playerCaptionsTracklistRenderer;
+    const cts = (ctr && ctr.captionTracks) || [];
+    if (cts.length && cts.length >= ((current.captions || []).length)) {
+      current.captions = cts.map(t => ({
+        lang: t.languageCode || "",
+        name: (t.name && (t.name.simpleText || (t.name.runs || []).map(r => r.text).join(""))) || t.languageCode || "Subtitle",
+        kind: t.kind || "", vssId: t.vssId || "", baseUrl: abs(t.baseUrl)
+      })).filter(t => t.baseUrl);
+    }
     if (current.clients.indexOf(client) < 0) current.clients.push(client);
     for (const nf of normFormats(pr, client)) {
       const key = nf.itag + "|" + (nf.trackId || "");
@@ -313,7 +322,7 @@
     lastData = {
       videoId: current.videoId, title: current.title, author: current.author,
       durationS: current.durationS, isLive: current.isLive, clients: current.clients,
-      solver: { sig: !!solver.sig, n: !!solver.n }, formats, ts: Date.now()
+      solver: { sig: !!solver.sig, n: !!solver.n }, formats, captions: current.captions || [], ts: Date.now()
     };
     post("data", lastData);
   }

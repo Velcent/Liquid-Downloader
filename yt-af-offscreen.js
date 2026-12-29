@@ -1,7 +1,7 @@
 // yt-af-offscreen.js — membuat blob: URL untuk file hasil unduhan (SW tidak punya createObjectURL).
 const urls = new Map();
 let idleTimer = 0;
-function poke(){ clearTimeout(idleTimer); idleTimer = setTimeout(()=>{ if(!urls.size) window.close(); }, 60000); }
+function poke(){ clearTimeout(idleTimer); idleTimer = setTimeout(()=>{ if(!urls.size && !self.__ytafMergeBusy) window.close(); }, 60000); }
 navigator.serviceWorker.addEventListener("message", (e) => {
   const port = e.ports && e.ports[0]; if(!port) return;
   const d = e.data || {};

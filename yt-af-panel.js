@@ -908,7 +908,7 @@ void main(){
   function updateBadge() { if (!tabb) return;
     const n = DL.items.filter(x => x.state === "downloading" || x.state === "queued" || x.state === "paused" || x.state === "waiting" || x.state === "saving").length;
     tabb.textContent = n; tabb.hidden = n === 0; }
-  function dlMeta(it) { return [it.client || "?", "#" + it.itag, it.segCount ? it.segDone + "/" + it.segCount + " bagian" : ""].filter(Boolean).join(" · "); }
+  function dlMeta(it) { if (it.kind === "merge") return it.meta || "Video + Audio → MP4"; return [it.client || "?", "#" + it.itag, it.segCount ? it.segDone + "/" + it.segCount + " bagian" : ""].filter(Boolean).join(" · "); }
   function dlStat(it) {
     if (it.state === "downloading") { const t = it.total ? " / " + size(it.total) : "";
       const e = it.total && it.speed > 1024 ? " · " + eta((it.total - it.got) / it.speed) : "";
@@ -916,7 +916,7 @@ void main(){
     if (it.state === "queued") return "Menunggu giliran…";
     if (it.state === "waiting") return it.err || "Menunggu link baru…";
     if (it.state === "paused") return size(it.got) + (it.total ? " / " + size(it.total) : "") + " · dijeda";
-    if (it.state === "saving") return "Menyimpan ke folder unduhan…";
+    if (it.state === "saving") return it.kind === "merge" ? (it.mergeMsg || "Menggabungkan…") : "Menyimpan ke folder unduhan…";
     if (it.state === "done") return size(it.total || it.got) + " · tersimpan di folder unduhan";
     return it.err || "Gagal mengunduh";
   }

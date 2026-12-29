@@ -46,7 +46,10 @@ async function kvKeys() { const d = await db(); return new Promise((res, rej) =>
 function plain(it) { return { id: it.id, key: it.key, name: it.name, mime: it.mime, vid: it.vid, itag: it.itag,
   trackId: it.trackId, client: it.client, url: it.url, urlT: it.urlT, total: it.total, clen: it.clen,
   validator: it.validator, single: it.single, segs: it.segs.map(s => ({ s: s.s, e: s.e, done: s.done, part: s.done ? 0 : (s.part || 0) })),
-  state: it.state, got: it.got, err: it.err, addedT: it.addedT, downloadId: it.downloadId || null }; }
+  state: it.state, got: it.got, err: it.err, addedT: it.addedT, downloadId: it.downloadId || null,
+  kind: it.kind || "", mergeId: it.mergeId || null, partRole: it.partRole || "", partInfo: it.partInfo || null,
+  phase: it.phase || "", mergeMsg: it.mergeMsg || "", meta: it.meta || "", durationS: it.durationS || 0,
+  subs: it.subs || null, subReq: it.subReq || null }; }
 async function saveItem(it) { if (it.state === "removed") return; await kvPut("item:" + it.id, plain(it)); }
 async function delItemData(it) { await kvDel("item:" + it.id); for (let i = 0; i < it.segs.length; i++) await kvDel("chunk:" + it.id + ":" + i); }
 
@@ -90,7 +93,18 @@ async function hydrate() {
     for (const k of keys) if (typeof k === "string" && k.indexOf("chunk:") === 0 && !ids.has(k.split(":")[1])) await kvDel(k);
     hydrated = true;
     pump();
-    for (const it of items) if (it.state === "downloading") startItem(it);
+    for (const it of items) {
+      if (it.kind === "merge") {
+        if (it.subReq && it.subReq.length) await fetchSubs(it);
+        if (it.downloadId != null && it.state === "saving") {
+          try { const ds = await chrome.downloads.search({ id: it.downloadId }); const d = ds && ds[0];
+            if (d && d.state === "complete") { it.state = "done"; await cleanupMerge(it); await saveItem(it); continue; }
+            if (d && d.state === "in_progress") continue;
+          } catch (e) {}
+        }
+        if (it.state === "downloading" || it.state === "saving") checkMerge(it);
+      } else if (it.state === "downloading") startItem(it);
+    }
     broadcast();
   })();
   return hydrating;
@@ -250,18 +264,44 @@ async function startItem(it) {
   }
 }
 function pump() {
-  let slots = maxPar - items.filter(x => x.state === "downloading").length;
-  for (const it of items) { if (slots <= 0) break; if (it.state === "queued") { it.state = "downloading"; saveItem(it); startItem(it); slots--; } }
+  let slots = maxPar - items.filter(x => x.state === "downloading" && !x.mergeId).length;
+  for (const it of items) {
+    if (it.state !== "queued") continue;
+    if (it.mergeId) {
+      const p = items.find(x => x.id === it.mergeId);
+      if (p && (p.state === "downloading" || p.state === "waiting")) { it.state = "downloading"; saveItem(it); startItem(it); }
+      continue;
+    }
+    if (slots <= 0) continue;
+    it.state = "downloading"; saveItem(it); slots--;
+    if (it.kind === "merge") checkMerge(it); else startItem(it);
+  }
   manageTimers();
 }
-function pauseItem(it) { if (it.state !== "downloading" && it.state !== "queued" && it.state !== "waiting") return;
-  it.state = "paused"; it.speed = 0; for (const c of it.ctrls) { try { c.abort(); } catch (e) {} } saveItem(it); broadcast(); pump(); }
-function resumeItem(it) { if (it.state !== "paused" && it.state !== "error" && it.state !== "waiting") return;
-  it.segs.forEach(s => { s.fails = 0; s.err = ""; }); it.state = "queued"; saveItem(it); pump(); broadcast(); }
+function pauseItem(it) {
+  if (it.kind === "merge") {
+    if (it.state === "done" || it.state === "removed") return;
+    for (const c of childrenOf(it)) pauseItem(c);
+    it.state = "paused"; it.speed = 0; saveItem(it); broadcast(); pump(); return;
+  }
+  if (it.state !== "downloading" && it.state !== "queued" && it.state !== "waiting") return;
+  it.state = "paused"; it.speed = 0; for (const c of it.ctrls) { try { c.abort(); } catch (e) {} } saveItem(it); broadcast(); pump();
+}
+function resumeItem(it) {
+  if (it.kind === "merge") {
+    if (it.state !== "paused" && it.state !== "error" && it.state !== "waiting") return;
+    it.err = "";
+    for (const c of childrenOf(it)) if (c.state === "paused" || c.state === "error" || c.state === "waiting") resumeItem(c);
+    it.state = "queued"; saveItem(it); pump(); broadcast(); return;
+  }
+  if (it.state !== "paused" && it.state !== "error" && it.state !== "waiting") return;
+  it.segs.forEach(s => { s.fails = 0; s.err = ""; }); it.state = "queued"; saveItem(it); pump(); broadcast();
+}
 function waitItem(it, msg) { it.state = "waiting"; it.err = msg; it.speed = 0; saveItem(it); broadcast(); }
 function failItem(it, msg) { if (it.state === "done" || it.state === "removed") return; it.state = "error"; it.err = msg; it.speed = 0;
   for (const c of it.ctrls) { try { c.abort(); } catch (e) {} } saveItem(it); broadcast(); pump(); }
 async function removeItem(it) {
+  if (it.kind === "merge") { for (const c of childrenOf(it)) await removeItem(c); }
   const wasDone = it.state === "done";
   it.state = "removed"; it.speed = 0;
   for (const c of it.ctrls) { try { c.abort(); } catch (e) {} }
@@ -311,16 +351,16 @@ async function ensureOffscreen() {
   const ctx = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"], documentUrls: [url] });
   if (ctx.length) return;
   if (creatingOff) { await creatingOff; return; }
-  creatingOff = chrome.offscreen.createDocument({ url, reasons: ["BLOBS"], justification: "Membuat blob URL file unduhan" });
+  creatingOff = chrome.offscreen.createDocument({ url, reasons: ["BLOBS", "WORKERS"], justification: "Blob URL unduhan + merge ffmpeg.wasm" });
   await creatingOff; creatingOff = null;
 }
-async function offscreenCall(msg) {
+async function offscreenCall(msg, timeoutMs) {
   await ensureOffscreen();
   const ourl = chrome.runtime.getURL("yt-af-offscreen.html");
   const client = (await clients.matchAll({ includeUncontrolled: true })).find(c => c.url === ourl);
   if (!client) throw new Error("offscreen tidak siap");
   const mc = new MessageChannel();
-  const p = new Promise((res, rej) => { const t = setTimeout(() => rej(new Error("timeout offscreen")), 60000);
+  const p = new Promise((res, rej) => { const t = setTimeout(() => rej(new Error("timeout offscreen")), timeoutMs || 60000);
     mc.port1.onmessage = e => { clearTimeout(t); res(e.data); }; });
   client.postMessage(msg, [mc.port2]);
   return p;
@@ -332,6 +372,10 @@ async function assemble(it) {
 }
 async function finishItem(it) {
   if (it.state !== "downloading") return;
+  if (it.mergeId) {
+    it.state = "done"; it.speed = 0; await saveItem(it); broadcast();
+    checkMerge(items.find(x => x.id === it.mergeId)); pump(); return;
+  }
   it.state = "saving"; await saveItem(it); broadcast();
   try {
     const blob = await assemble(it);
@@ -360,17 +404,100 @@ chrome.downloads.onChanged.addListener(async d => {
   if (d.state.current === "complete") {
     it.state = "done"; it.speed = 0; await saveItem(it);
     for (let i = 0; i < it.segs.length; i++) await kvDel("chunk:" + it.id + ":" + i);
+    if (it.kind === "merge") { await cleanupMerge(it); await saveItem(it); }
     broadcast(); pump();
   } else if (d.state.current === "interrupted") {
     failItem(it, "Unduhan browser terputus");
   }
 });
-
+// ---------- merge job: video + audio (+multi-audio +subtitle) → 1 file .mp4 ----------
+const MERGE_TIMEOUT = 30 * 60 * 1000;
+function childrenOf(it) { return items.filter(x => x.mergeId === it.id); }
+function mergeMeta(it) {
+  const ch = childrenOf(it);
+  const v = ch.find(c => c.partRole === "video");
+  const na = ch.filter(c => c.partRole === "audio").length, ns = (it.subs || []).length;
+  return [(v && v.partInfo && v.partInfo.label) || "Video", na + " audio", ns ? ns + " subtitle" : "", "→ MP4 (codec asli)"].filter(Boolean).join(" · ");
+}
+function syncMerge(it) {
+  if (it.state === "removed" || it.state === "done") return;
+  it.meta = mergeMeta(it);
+  if (it.state === "saving" || it.phase === "merge") { it.got = it.total || it.got; return; }
+  const ch = childrenOf(it);
+  if (!ch.length) return;
+  it.got = ch.reduce((a, c) => a + (c.got || 0), 0);
+  it.total = ch.reduce((a, c) => a + (c.total || c.clen || 0), 0) || it.total;
+  it.speed = ch.reduce((a, c) => a + (c.state === "downloading" ? (c.speed || 0) : 0), 0);
+  const err = ch.find(c => c.state === "error");
+  if (err) { it.state = "error"; it.err = "Bagian gagal: " + (err.err || ""); it.speed = 0; return; }
+  if (ch.every(c => c.state === "done")) return;
+  if (ch.every(c => c.state === "paused")) { it.state = "paused"; return; }
+  if (ch.every(c => c.state === "waiting" || c.state === "paused")) { it.state = "waiting"; it.err = "Menunggu link baru…"; return; }
+  if (it.state !== "paused") it.state = "downloading";
+}
+function checkMerge(it) {
+  if (!it || it.state === "removed" || it.state === "done") return;
+  const ch = childrenOf(it);
+  if (ch.length && ch.every(c => c.state === "done")) beginMerge(it);
+  else syncMerge(it);
+}
+function beginMerge(it) {
+  if (it._merging || it.state === "done" || it.state === "removed") return;
+  it.state = "saving"; it.phase = "merge"; it.err = ""; it.speed = 0;
+  it.mergeMsg = "Menyiapkan merge…"; it.got = it.total || it.got;
+  saveItem(it); broadcast(); runMerge(it);
+}
+async function runMerge(it) {
+  if (it._merging) return;
+  it._merging = true;
+  try {
+    const parts = childrenOf(it).map(c => ({ id: c.id, segCount: c.segs.length, role: c.partRole,
+      container: (c.partInfo && c.partInfo.container) || "mp4", lang: (c.partInfo && c.partInfo.lang) || "",
+      label: (c.partInfo && c.partInfo.label) || "", isDefault: !!(c.partInfo && c.partInfo.isDefault) }));
+    parts.sort((a, b) => (a.role === "video" ? 0 : 1) - (b.role === "video" ? 0 : 1) || (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0));
+    const r = await offscreenCall({ type: "merge", id: it.id, parts, subs: it.subs || [], title: it.name, durationS: it.durationS || 0 }, MERGE_TIMEOUT);
+    if (!r || !r.ok || !r.blob) throw new Error((r && r.error) || "merge gagal");
+    if (it.state !== "saving") return; // dijeda/dibatalkan saat merge → blob dibuang, resume akan merge ulang
+    if (r.ext && r.ext !== "mp4") it.name = it.name.replace(/\.mp4$/i, "." + r.ext);
+    if (r.warn) it.meta = mergeMeta(it) + " · ⚠ " + r.warn;
+    const u = await offscreenCall({ type: "make-url", blob: r.blob });
+    if (!u || !u.url) throw new Error("blob gagal");
+    if (it.state !== "saving") { try { await offscreenCall({ type: "revoke", url: u.url }); } catch (e) {} return; }
+    it.blobUrl = u.url; it.mergeMsg = "Menyimpan ke folder unduhan…";
+    const id = await chrome.downloads.download({ url: u.url, filename: it.name, conflictAction: "uniquify", saveAs: false });
+    if (it.state !== "saving") { try { await chrome.downloads.cancel(id); await chrome.downloads.erase({ id }); await offscreenCall({ type: "revoke", url: u.url }); } catch (e) {} return; }
+    it.downloadId = id; await saveItem(it); broadcast();
+  } catch (e) { it.phase = "download"; failItem(it, "Merge gagal: " + (e && e.message || e)); }
+  finally { it._merging = false; }
+}
+async function cleanupMerge(it) {
+  for (const c of childrenOf(it)) {
+    c.state = "removed";
+    const i = items.indexOf(c); if (i >= 0) items.splice(i, 1);
+    await delItemData(c);
+  }
+  it.phase = ""; it.mergeMsg = "";
+}
+async function fetchSubs(it) {
+  const out = [];
+  for (const s of it.subReq || []) {
+    let txt = null;
+    for (let a = 0; a < 3 && !txt; a++) {
+      try { const res = await fetch(setParam(s.url, "fmt", "vtt"), { credentials: "include" });
+        if (res.ok) { const t = await res.text(); if (t && t.trim()) txt = t; } } catch (e) {}
+      if (!txt) await sleep(400 * (a + 1));
+    }
+    if (txt) out.push({ lang: s.lang || "", name: s.name || s.lang || "Subtitle", kind: s.kind || "", vtt: txt });
+  }
+  it.subs = out; delete it.subReq;
+  await saveItem(it);
+}
 // ---------- snapshot & broadcast ----------
 function snap(it) { return { id: it.id, key: it.key, name: it.name, state: it.state, got: it.got, total: it.total, speed: it.speed || 0,
   err: it.err || "", mime: it.mime, vid: it.vid, itag: it.itag, client: it.client, addedT: it.addedT,
-  downloadId: it.downloadId || null, segDone: it.segs.filter(s => s.done).length, segCount: it.segs.length }; }
-function snapshot() { return items.map(snap); }
+  downloadId: it.downloadId || null, segDone: it.segs.filter(s => s.done).length, segCount: it.segs.length,
+  kind: it.kind || "", phase: it.phase || "", meta: it.meta || "", mergeMsg: it.mergeMsg || "" }; }
+function snapshot() { for (const it of items) if (it.kind === "merge") syncMerge(it); return items.filter(x => !x.mergeId).map(snap); }
 function broadcast() { if (bcTimer) return; bcTimer = setTimeout(() => { bcTimer = 0; doBroadcast(); }, BROADCAST_MS); }
 async function doBroadcast() {
   const data = { [TAG]: "state", items: snapshot(), settings: { maxConn, maxPar } };
@@ -382,7 +509,7 @@ async function doBroadcast() {
   badge();
 }
 function badge() {
-  const n = items.filter(x => x.state === "downloading" || x.state === "queued" || x.state === "saving").length;
+  const n = items.filter(x => !x.mergeId && (x.state === "downloading" || x.state === "queued" || x.state === "saving")).length;
   try {
     chrome.action.setBadgeText({ text: n ? String(n) : "" }).catch(() => {});
     chrome.action.setBadgeBackgroundColor({ color: "#e9c87e" }).catch(() => {});
@@ -422,6 +549,11 @@ chrome.runtime.onInstalled.addListener(() => hydrate());
 
 // ---------- router pesan ----------
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg && msg[TAG] === "merge-progress") {
+    const it = items.find(x => x.id === msg.id);
+    if (it) { it.mergeMsg = msg.msg || ""; broadcast(); }
+    return;
+  }
   if (!msg || msg[TAG] !== "cmd") return;
   (async () => {
     await hydrate();
@@ -442,6 +574,34 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!it.id) it.id = "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       items.push(it); await saveItem(it); pump(); broadcast();
       sendResponse({ ok: true, id: it.id }); return;
+    }
+    if (c === "add-merge") {
+      const m = msg.item || {};
+      const dup = items.find(x => x.key === m.key && x.kind === "merge" && x.state !== "done" && x.state !== "error");
+      if (dup) { sendResponse({ ok: true, id: dup.id, dup: true }); return; }
+      const pid = "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const parent = Object.assign({ workers: 0, busy: new Set(), ctrls: new Set(), lastRefresh: 0, speed: 0, lastGot: 0, lastT: 0,
+        state: "queued", got: 0, err: "", addedT: Date.now(), downloadId: null, segs: [], url: null, urlT: 0,
+        kind: "merge", phase: "download", mergeMsg: "", meta: "", subs: [], itag: 0, trackId: "", client: "merge", mime: "video/mp4" }, m, { id: pid });
+      parent.subReq = m.subs || []; parent.subs = [];
+      parent.total = (m.parts || []).reduce((a, p) => a + (p.clen || 0), 0) || null;
+      items.push(parent);
+      let n = 0;
+      for (const p of m.parts || []) {
+        n++;
+        const child = { id: pid + "p" + n, key: m.key + "|p" + n, name: m.name + ".part" + n,
+          mime: p.mime || "application/octet-stream", vid: m.vid, itag: p.itag, trackId: p.trackId || "", client: p.client,
+          url: p.url, urlT: Date.now(), total: p.clen || null, clen: p.clen || null,
+          state: "queued", got: 0, err: "", addedT: Date.now(), downloadId: null, segs: [],
+          workers: 0, busy: new Set(), ctrls: new Set(), lastRefresh: 0, speed: 0, lastGot: 0, lastT: 0,
+          mergeId: pid, partRole: p.role, partInfo: { container: p.container, lang: p.lang, label: p.label, isDefault: !!p.isDefault } };
+        items.push(child); await saveItem(child);
+      }
+      await saveItem(parent);
+      await fetchSubs(parent);
+      parent.meta = mergeMeta(parent); await saveItem(parent);
+      pump(); broadcast();
+      sendResponse({ ok: true, id: pid }); return;
     }
     const it = items.find(x => x.id === msg.id);
     if (c === "pause" && it) pauseItem(it);

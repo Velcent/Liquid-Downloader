@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT All Formats",
-  "version": "2.4",
+  "version": "2.5",
   "minimum_chrome_version": "120",
   "permissions": ["downloads", "downloads.open", "storage", "alarms", "offscreen", "unlimitedStorage", "activeTab"],
   "host_permissions": ["*://*.youtube.com/*", "*://*.googlevideo.com/*"],
@@ -9,8 +9,10 @@
   "background": { "service_worker": "yt-af-bg.js" },
   "content_scripts": [
     { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-page.js"], "run_at": "document_start", "world": "MAIN" },
-    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-panel.js"], "run_at": "document_idle" }
+    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-panel.js"], "run_at": "document_idle" },
+    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-custom.js"], "run_at": "document_idle" }
   ],
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
   "web_accessible_resources": [
     { "resources": ["yt-af-open.html", "yt-af-open.js"], "matches": ["*://*.youtube.com/*"] }
   ]
