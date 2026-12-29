@@ -340,10 +340,22 @@
 #ytaf-root .ytaf-openframe{width:32px;height:32px;flex:none;border:0;background:transparent;display:block}
 @media (max-width:560px){#ytaf-root #ytaf-panel{left:12px;right:12px;width:auto;bottom:78px}#ytaf-root #ytaf-tog{right:12px;bottom:12px}}
 @media (prefers-reduced-motion:reduce){#ytaf-root *{animation:none!important;transition:none!important}}
-/* ===== UI ikon: tab, filter/sort, opsi dropdown ===== */
-#ytaf-root .ytaf-tab{min-width:56px;padding:0 14px}
-#ytaf-root .ytaf-tab svg{width:16px;height:16px}
-#ytaf-root .ytaf-tabb{position:absolute;top:-5px;right:-3px;z-index:2;padding:2px 5px;font-size:8.5px;line-height:1;
+/* ===== UI ikon: tab pil bulat elastis, filter/sort, opsi dropdown ===== */
+#ytaf-root .ytaf-tabs{flex:none}
+#ytaf-root .ytaf-tab{flex:none;width:36px;min-width:0;height:30px;padding:0;border-radius:50%}
+#ytaf-root .ytaf-tab svg{width:16px;height:16px;transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
+#ytaf-root .ytaf-tab:active svg{transform:scale(.85)}
+#ytaf-root .ytaf-tab:not(.on):hover{color:var(--txt)}
+#ytaf-root .ytaf-tabpill{top:3px;bottom:3px;left:6px;right:42px;width:auto;border-radius:999px;transform:none;transform-origin:50% 50%;
+  transition:left .4s cubic-bezier(.3,1.35,.35,1) 0s,right .4s cubic-bezier(.3,1.35,.35,1) .1s;
+  animation:ytJellyL .5s cubic-bezier(.34,1.2,.4,1)}
+#ytaf-root #ytaf-panel[data-view="dl"] .ytaf-tabpill{left:42px;right:6px;transform:none;
+  transition:right .4s cubic-bezier(.3,1.35,.35,1) 0s,left .4s cubic-bezier(.3,1.35,.35,1) .1s;
+  animation:ytJellyR .5s cubic-bezier(.34,1.2,.4,1)}
+@keyframes ytJellyL{0%{transform:scaleY(1)}30%{transform:scaleY(.86)}65%{transform:scaleY(1.06)}100%{transform:scaleY(1)}}
+@keyframes ytJellyR{0%{transform:scaleY(1)}30%{transform:scaleY(.86)}65%{transform:scaleY(1.06)}100%{transform:scaleY(1)}}
+#ytaf-root .ytaf-tabb{position:absolute;top:-4px;right:-4px;z-index:2;display:flex;align-items:center;justify-content:center;
+  min-width:14px;height:14px;padding:0 4px;font-size:8.5px;line-height:1;border-radius:999px;
   background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--onAcc);box-shadow:0 2px 8px rgba(0,0,0,.35)}
 #ytaf-root .ytaf-tab.on .ytaf-tabb{background:var(--onAcc);color:var(--acc2);box-shadow:none}
 #ytaf-root .ytaf-selico .ytaf-sel{width:36px;max-width:none;padding:0;justify-content:center;background:transparent;color:var(--txt)}
