@@ -131,10 +131,10 @@
   // ---------- muat preferensi yang tersimpan ----------
   try {
     q = localStorage.getItem("yt-af-q") || "";
-    kindFilter = localStorage.getItem("yt-af-kind") || "all";
+    kindFilter = localStorage.getItem("yt-af-kind") || "muxed";
     sortBy = localStorage.getItem("yt-af-sort") || "quality";
   } catch (e) {}
-  if (!KIND_OPTS.some(o => o[0] === kindFilter)) kindFilter = "all";
+  if (!KIND_OPTS.some(o => o[0] === kindFilter)) kindFilter = "muxed";
   if (!SORT_OPTS.some(o => o[0] === sortBy)) sortBy = "quality";
   const varMark = x => !x.url ? "no url" : x.cipher ? "🔒" : x.throttled ? "🐌" : "";
 
@@ -510,7 +510,7 @@
 /* ===== fullscreen: seluruh UI ekstensi disembunyikan ===== */
 #ytaf-root.ytaf-fs{display:none!important}
 
-/* ===== dock & drag: toggle 4 pojok · panel 4 pojok + tengah ===== */
+/* ===== dock & drag ===== */
 #ytaf-root #ytaf-panel{width:var(--pw,644px);max-width:calc(100vw - 32px)}
 #ytaf-root #ytaf-tog{touch-action:none}
 #ytaf-root .ytaf-head,#ytaf-root .ytaf-bar,#ytaf-root .ytaf-cur{touch-action:none}
@@ -538,6 +538,11 @@
 #ytaf-root.ytaf-guides-on .ytaf-guide.ytaf-gc{transition-delay:.12s}
 #ytaf-root .ytaf-guide.on{border-style:solid;border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--chip));box-shadow:0 0 18px color-mix(in srgb,var(--acc) 45%,transparent),inset 0 1px 0 var(--edgeHi)}
 #ytaf-root[data-dragkind="tog"] .ytaf-guide.ytaf-gc{display:none}
+
+/* ===== seleksi teks (blok) ===== */
+#ytaf-root ::selection{background:var(--acc);color:var(--onAcc);text-shadow:none}
+#ytaf-root ::-moz-selection{background:var(--acc);color:var(--onAcc);text-shadow:none}
+#ytaf-root input::selection,#ytaf-root textarea::selection{background:var(--acc);color:var(--onAcc)}
 `;
 
   // ---------- DOM ----------
