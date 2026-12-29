@@ -1,8 +1,8 @@
-// yt-af-popup.js — panel unduhan di toolbar (style sama dengan panel di halaman).
-// Sumber data: service worker (yt-af-bg.js). Setting tersinkron lewat chrome.storage.local.
+// yt-af-popup.js — panel unduhan di toolbar (style mengikuti panel di halaman).
 const TAG = "__YTAF_DL__";
 const $ = s => document.querySelector(s);
 const list = $("#list"), sum = $("#sum"), pop = $("#pop"), scrim = $("#scrim");
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const THEMES = {
   dark:{name:"Dark",light:false,tint:"#0b0e13",acc:"#e9c87e",acc2:"#f6e3b4",txt:"#f5f2ea",sub:"#a7a294",onAcc:"#141210"},
@@ -17,14 +17,16 @@ const THEMES = {
 };
 const ORDER = ["dark","light","pink","green","purple","blue","yellow","orange","teal"];
 let themeName = "dark", maxConn = 8, maxPar = 3, items = [], popKind = null;
+let lastStructSig = "", prevIds = new Set();
+const REF = new Map();
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const size = b => !b ? "—" : b >= 1073741824 ? (b/1073741824).toFixed(2)+" GB" : (b/1048576).toFixed(1)+" MB";
 const sp = b => !b || b < 1 ? "0 B/s"
-  : b >= 1073741824 ? (b / 1073741824).toFixed(2) + " GB/s"
-  : b >= 1048576    ? (b / 1048576).toFixed(1) + " MB/s"
-  : b >= 1024       ? (b / 1024).toFixed(1) + " KB/s"
-  : Math.round(b) + " B/s";
+  : b >= 1073741824 ? (b/1073741824).toFixed(2)+" GB/s"
+  : b >= 1048576    ? (b/1048576).toFixed(1)+" MB/s"
+  : b >= 1024       ? (b/1024).toFixed(1)+" KB/s"
+  : Math.round(b)+" B/s";
 const pad2 = n => (n<10?"0":"")+n;
 function eta(s){ if(!isFinite(s)||s<0) return "—"; s=Math.round(s); const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),d=s%60;
   return h? h+":"+pad2(m)+":"+pad2(d) : m+":"+pad2(d); }
@@ -41,14 +43,14 @@ const I = {
   open:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>',
   folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
   yt:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8zM10 15.2V8.8l5.2 3.2z"/></svg>',
-  minus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
-  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>'
 };
 const STATE_LBL = {queued:"Antre",downloading:"Mengunduh",paused:"Dijeda",waiting:"Menunggu",saving:"Menyimpan",done:"Selesai",error:"Gagal"};
 
 function applyTheme(name){
   themeName = THEMES[name] ? name : "dark";
   const t = THEMES[themeName], s = document.documentElement.style;
+  document.documentElement.classList.toggle("light", !!t.light);
   s.setProperty("--txt",t.txt); s.setProperty("--sub",t.sub); s.setProperty("--acc",t.acc); s.setProperty("--acc2",t.acc2); s.setProperty("--onAcc",t.onAcc);
   s.setProperty("--hair",t.light?"rgba(70,52,28,.30)":"rgba(255,255,255,.12)");
   s.setProperty("--hair2",t.light?"rgba(70,52,28,.16)":"rgba(255,255,255,.07)");
@@ -56,12 +58,15 @@ function applyTheme(name){
   s.setProperty("--surfTint",rgba(t.tint,t.light?.97:.94));
   s.setProperty("--popTint",rgba(t.tint,t.light?.99:.97));
   s.setProperty("--edgeHi",t.light?"rgba(255,255,255,.95)":"rgba(255,255,255,.18)");
+  s.setProperty("--edgeIn",t.light?"rgba(70,52,28,.18)":"rgba(255,255,255,.06)");
   s.setProperty("--shadow",t.light?"0 24px 70px rgba(70,52,28,.30)":"0 24px 70px rgba(0,0,0,.38)");
+  s.setProperty("--popShadow",t.light?"0 18px 50px rgba(70,52,28,.28)":"0 18px 50px rgba(0,0,0,.45)");
   document.documentElement.style.colorScheme = t.light?"light":"dark";
 }
 
 function cmd(c, extra){ return chrome.runtime.sendMessage(Object.assign({[TAG]:"cmd",cmd:c}, extra||{})).catch(()=>null); }
 
+function meta(it){ return [it.client||"?", "#"+it.itag, it.segCount?it.segDone+"/"+it.segCount+" bagian":""].filter(Boolean).join(" · "); }
 function stat(it){
   if(it.state==="downloading"){ const t=it.total?" / "+size(it.total):""; const e=it.total&&it.speed>1024?" · "+eta((it.total-it.got)/it.speed):"";
     return size(it.got)+t+" · "+sp(it.speed)+e; }
@@ -69,8 +74,8 @@ function stat(it){
   if(it.state==="waiting") return it.err||"Menunggu link baru…";
   if(it.state==="paused") return size(it.got)+(it.total?" / "+size(it.total):"")+" · dijeda";
   if(it.state==="saving") return "Menyimpan ke folder unduhan…";
-  if(it.state==="done") return size(it.total||it.got)+" · tersimpan";
-  return it.err||"Gagal";
+  if(it.state==="done") return size(it.total||it.got)+" · tersimpan di folder unduhan";
+  return it.err||"Gagal mengunduh";
 }
 function btns(it){
   const b=(act,icon,title,danger)=>`<button class="ib${danger?" danger":""}" data-act="${act}" data-id="${it.id}" title="${title}">${icon}</button>`;
@@ -78,38 +83,66 @@ function btns(it){
   const first=(it.state==="downloading"||it.state==="queued"||it.state==="saving")?b("pause",I.pause,"Jeda"):b("resume",I.play,it.state==="error"?"Coba lagi":"Lanjut");
   return first+b("remove",I.close,"Batalkan",true);
 }
-function rowHtml(it){
+function rowHtml(it, anim){
   const pct=it.total?Math.min(100,it.got/it.total*100):(it.segCount?it.segDone/it.segCount*100:0);
   const indet=it.state==="downloading"&&!it.total;
-  const meta=[it.client||"?", "#"+it.itag, it.segCount?it.segDone+"/"+it.segCount+" bagian":""].filter(Boolean).join(" · ");
-  return `<div class="row" data-id="${it.id}">
-    <div class="top"><div class="info"><div class="name" title="${esc(it.name)}">${esc(it.name)}</div><div class="meta">${esc(meta)}</div></div>
+  return `<div class="row${anim?" anim":""}" data-id="${it.id}" data-state="${it.state}">
+    <div class="top"><div class="info"><div class="name" title="${esc(it.name)}">${esc(it.name)}</div><div class="meta">${esc(meta(it))}</div></div>
     <div class="act">${btns(it)}</div></div>
     <div class="track"><div class="fill${indet?" indet":""}" style="width:${pct}%"></div></div>
-    <div class="stats"><span class="pct">${it.total?Math.floor(pct)+"%":(it.segCount?Math.floor(pct)+"%":"—")}</span>
-    <span class="stat">${esc(stat(it))}</span><span class="state" data-s="${it.state}">${STATE_LBL[it.state]||it.state}</span></div>
+    <div class="stats"><span class="pct">${it.total||it.segCount?Math.floor(pct)+"%":"—"}</span>
+    <span class="stat">${esc(stat(it))}</span><span class="state">${STATE_LBL[it.state]||it.state}</span></div>
   </div>`;
 }
-function render(){
-  if(!items.length){ list.innerHTML=`<div class="empty">${I.dl}<div>Belum ada unduhan</div><p>Buka video YouTube, lalu klik ikon unduh pada daftar format.</p></div>`; }
-  else list.innerHTML=items.map(rowHtml).join("");
+function render(animId){
+  REF.clear();
+  if(!items.length){
+    list.innerHTML=`<div class="empty">${I.dl}<div>Belum ada unduhan</div><p>Klik ikon unduh pada daftar format untuk mulai. Unduhan tetap lanjut walau tab ditutup.</p></div>`;
+  } else {
+    list.innerHTML=items.map(it=>rowHtml(it,!RM&&it.id===animId)).join("");
+    for(const it of items){
+      const el=list.querySelector('.row[data-id="'+it.id+'"]');
+      if(el) REF.set(it.id,{el,fill:el.querySelector(".fill"),pct:el.querySelector(".pct"),stat:el.querySelector(".stat"),meta:el.querySelector(".meta")});
+    }
+  }
+  tick();
+}
+function tick(){
   const act=items.filter(x=>x.state==="downloading").length, que=items.filter(x=>x.state==="queued"||x.state==="waiting").length,
     done=items.filter(x=>x.state==="done").length, agg=items.reduce((a,x)=>a+(x.state==="downloading"?x.speed||0:0),0);
   sum.textContent=items.length? `${act} aktif · ${que} antre · ${done} selesai`+(agg>0?" · "+sp(agg):"") : "Tidak ada unduhan";
+  for(const it of items){
+    const r=REF.get(it.id); if(!r) continue;
+    const pct=it.total?Math.min(100,it.got/it.total*100):(it.segCount?it.segDone/it.segCount*100:0);
+    r.fill.style.width=pct+"%";
+    r.fill.classList.toggle("indet",it.state==="downloading"&&!it.total);
+    r.pct.textContent=it.total||it.segCount?Math.floor(pct)+"%":"—";
+    r.stat.textContent=stat(it); r.meta.textContent=meta(it);
+  }
+}
+function applySnapshot(listData, settings){
+  if(settings){ maxConn=settings.maxConn; maxPar=settings.maxPar; if(popKind==="settings")renderPop(); }
+  const old=prevIds; items=listData||[];
+  const sig=items.map(x=>x.id+":"+x.state).join("|");
+  if(sig!==lastStructSig){ lastStructSig=sig; const nw=items.find(x=>!old.has(x.id)); render(nw?nw.id:null); }
+  else tick();
+  prevIds=new Set(items.map(x=>x.id));
 }
 
 function renderPop(){
-  if(popKind==="theme"){
-    pop.innerHTML=`<div class="pophead"><b>Tema</b><button class="ib" data-act="closepop">${I.close}</button></div>
-      <div class="themes">${ORDER.map(k=>{const t=THEMES[k];
-        return `<button class="sw${k===themeName?" sel":""}" data-theme="${k}"><span class="dot" style="background:linear-gradient(135deg,${t.acc},${t.tint},${t.acc2})"></span><span>${t.name}</span></button>`;}).join("")}</div>`;
+  if(popKind==="settings"){
+    pop.classList.add("popset");
+    const chips=(attr,cur)=>{ let h=""; for(let n=1;n<=8;n++) h+=`<button class="chip${n===cur?" sel":""}" data-${attr}="${n}" title="${n}">${n}</button>`; return h; };
+    pop.innerHTML=`<div class="popttl">Pengaturan<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>
+      <div class="setsec"><div class="setlbl">Koneksi / item <span>maks 8</span></div><div class="chips">${chips("setconn",maxConn)}</div></div>
+      <div class="setsec"><div class="setlbl">Unduhan paralel <span>maks 8</span></div><div class="chips">${chips("setpar",maxPar)}</div></div>
+      <div class="setnote">Koneksi ganda mengunduh beberapa bagian file sekaligus. Perubahan langsung berlaku; antrean menyesuaikan otomatis.</div>`;
   } else {
-    const step=(key,lbl,val)=>`<div class="stepper"><span class="lbl">${lbl}</span>
-      <button class="ib" data-set="${key}" data-d="-1">${I.minus}</button><span class="val">${val}</span>
-      <button class="ib" data-set="${key}" data-d="1">${I.plus}</button></div>`;
-    pop.innerHTML=`<div class="pophead"><b>Pengaturan unduhan</b><button class="ib" data-act="closepop">${I.close}</button></div>
-      <h4>Koneksi</h4>${step("maxConn","Koneksi per item (1–8)",maxConn)}${step("maxPar","Unduhan paralel (1–8)",maxPar)}
-      <p class="note">Perubahan berlaku langsung dan tersinkron dengan panel di halaman YouTube. Unduhan berjalan di background ekstensi, jadi tetap lanjut walau tab ditutup.</p>`;
+    pop.classList.remove("popset");
+    pop.innerHTML=`<div class="popttl">Tema<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>`+
+      ORDER.map(k=>{ const t=THEMES[k];
+        return `<button class="sw${k===themeName?" sel":""}" data-theme="${k}" title="${t.name}"><span class="dotwrap"><span class="dot" style="background:linear-gradient(135deg,${t.acc},${t.tint},${t.acc2})"></span><span class="ck">${I.check}</span></span><span>${t.name}</span></button>`;
+      }).join("");
   }
 }
 function openPop(kind){ popKind=kind; renderPop(); pop.classList.add("open"); scrim.classList.add("open"); }
@@ -126,10 +159,8 @@ $("#ytBtn").onclick=()=>chrome.tabs.create({url:"https://www.youtube.com/"});
 document.addEventListener("click", e=>{
   const b=e.target.closest("button"); if(!b) return;
   if(b.dataset.theme){ applyTheme(b.dataset.theme); cmd("settings",{set:{theme:b.dataset.theme}}); renderPop(); return; }
-  if(b.dataset.set){ const key=b.dataset.set, d=+b.dataset.d;
-    const val=Math.min(8,Math.max(1,(key==="maxConn"?maxConn:maxPar)+d));
-    if(key==="maxConn")maxConn=val; else maxPar=val;
-    cmd("settings",{set:{[key]:val}}); renderPop(); return; }
+  if(b.dataset.setconn){ maxConn=+b.dataset.setconn; cmd("settings",{set:{maxConn}}); renderPop(); return; }
+  if(b.dataset.setpar){ maxPar=+b.dataset.setpar; cmd("settings",{set:{maxPar}}); renderPop(); return; }
   const act=b.dataset.act; if(!act) return;
   if(act==="closepop") return closePop();
   const id=b.dataset.id;
@@ -138,7 +169,7 @@ document.addEventListener("click", e=>{
   else if(act==="remove") cmd("remove",{id});
   else if(act==="open"){
     const it=items.find(x=>String(x.id)===String(id));
-    if(it && it.downloadId!=null) chrome.downloads.open(it.downloadId).catch(e=>console.warn("[YTAF] open:",e));
+    if(it && it.downloadId!=null) chrome.downloads.open(it.downloadId).catch(()=>cmd("open",{id}));
     else cmd("open",{id});
   }
   else if(act==="show") cmd("show",{id});
@@ -146,9 +177,7 @@ document.addEventListener("click", e=>{
 
 chrome.runtime.onMessage.addListener(m=>{
   if(!m || m[TAG]!=="state") return;
-  items=m.items||[];
-  if(m.settings){ maxConn=m.settings.maxConn; maxPar=m.settings.maxPar; if(popKind==="settings")renderPop(); }
-  render();
+  applySnapshot(m.items, m.settings);
 });
 chrome.storage.onChanged.addListener((ch,area)=>{
   if(area==="local"&&ch.ytafSettings){ const s=ch.ytafSettings.newValue||{};
@@ -158,8 +187,8 @@ chrome.storage.onChanged.addListener((ch,area)=>{
 
 (async()=>{
   const r=await cmd("list");
-  if(r){ items=r.items||[]; if(r.settings){maxConn=r.settings.maxConn;maxPar=r.settings.maxPar;} }
+  if(r) applySnapshot(r.items, r.settings);
   const st=(await chrome.storage.local.get("ytafSettings")).ytafSettings||{};
   applyTheme(st.theme||"dark");
-  render();
+  if(!items.length) render();
 })();
