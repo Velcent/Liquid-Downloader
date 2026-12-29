@@ -6,7 +6,7 @@
   const post = (type, extra) => window.postMessage(Object.assign({ [TAG]: 1, type }, extra || {}), location.origin);
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  let data = null, isOpen = true, root = null, toastTimer = 0, closeTimer = 0;
+  let data = null, isOpen = false, root = null, toastTimer = 0, closeTimer = 0;
   let q = "", kindFilter = "all", sortBy = "quality", popOpen = false, lastSig = "";
   const sel = {}, waiters = new Map();
   const fkey = f => f.itag + "|" + (f.trackId || "");
@@ -465,6 +465,7 @@
 #ytaf-root .ytaf-openframe{width:32px;height:32px;flex:none;border:0;background:transparent;display:block}
 @media (max-width:560px){#ytaf-root #ytaf-panel{left:12px;right:12px;width:auto;bottom:78px}#ytaf-root #ytaf-tog{right:12px;bottom:12px}}
 @media (prefers-reduced-motion:reduce){#ytaf-root *{animation:none!important;transition:none!important}}
+
 /* ===== UI ikon: tab, ukuran, judul, filter/sort, opsi ===== */
 #ytaf-root .ytaf-tabs{flex:none}
 #ytaf-root .ytaf-tab{flex:none;width:36px;min-width:0;height:30px;padding:0;border-radius:50%}
@@ -505,6 +506,9 @@
 #ytaf-root .ytaf-opt.sel .ytaf-optlbl{font-weight:600}
 #ytaf-root .ytaf-opt.act .ytaf-optico{color:var(--txt)}
 #ytaf-root .ytaf-opt.sel.act .ytaf-optico{color:var(--acc)}
+
+/* ===== fullscreen: seluruh UI ekstensi disembunyikan ===== */
+#ytaf-root.ytaf-fs{display:none!important}
 `;
 
   // ---------- DOM ----------
@@ -1358,12 +1362,35 @@ void main(){
     fxCtx.globalAlpha = 1; fxCtx.globalCompositeOperation = "source-over";
   }
 
+  // ---------- fullscreen: sembunyikan panel & toggle saat video fullscreen ----------
+  let fsLastT = 0, fsOn = false;
+  function fsActive() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return true;
+    const p = document.querySelector(".html5-video-player");
+    if (p && p.classList.contains("ytp-fullscreen")) return true;
+    const w = document.querySelector("ytd-watch-flexy");
+    return !!(w && w.hasAttribute("fullscreen"));
+  }
+  function syncFs() {
+    if (!root) return;
+    const on = fsActive();
+    if (on === fsOn) return;
+    fsOn = on;
+    root.classList.toggle("ytaf-fs", on);
+    if (on) { closeDD(false); if (popOpen) closePop(); }
+    else lastW = 0; // paksa hitung ulang lebar/narrow setelah keluar fullscreen
+  }
+  document.addEventListener("fullscreenchange", syncFs);
+  document.addEventListener("webkitfullscreenchange", syncFs);
+
   // ---------- loop ----------
   let lastT = performance.now() / 1000, lastW = 0;
   function frame() {
     requestAnimationFrame(frame);
     const t = performance.now() / 1000, dt = Math.min(.033, t - lastT); lastT = t;
-    if (!root || document.hidden) return;
+    if (!root) return;
+    if (t - fsLastT > .4) { fsLastT = t; syncFs(); }
+    if (document.hidden || fsOn) return;
     G.press *= Math.exp(-4 * dt);
     const w = panel.clientWidth;
     if (w !== lastW) { lastW = w; panel.classList.toggle("ytaf-narrow", w < 540); if (popOpen) placePop(); updateCur(); }
@@ -1402,7 +1429,7 @@ void main(){
     }
   });
 
-  function boot() { build(); post("ready"); requestAnimationFrame(frame); }
+  function boot() { build(); syncFs(); post("ready"); requestAnimationFrame(frame); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();
 })();
