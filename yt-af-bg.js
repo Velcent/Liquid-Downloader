@@ -61,6 +61,7 @@ chrome.storage.onChanged.addListener((ch, area) => {
   maxConn = nc; maxPar = np;
   if (raised) for (const it of items) if (it.state === "downloading") spawnWorkers(it);
   pump(); broadcast();
+  updateActionIcon();
 });
 
 // ---------- hydrate / restart-safe ----------
@@ -540,6 +541,66 @@ chrome.alarms.onAlarm.addListener(async a => {
 chrome.runtime.onStartup.addListener(() => hydrate());
 chrome.runtime.onInstalled.addListener(() => hydrate());
 
+// ---------- ikon toolbar: logo clapperboard panel, gradien mengikuti tema ----------
+const ICON_THEMES = {
+  dark:   { tint: "#0b0e13", acc: "#e9c87e", acc2: "#f6e3b4", light: false },
+  light:  { tint: "#f7f3ea", acc: "#8f6128", acc2: "#b5813a", light: true },
+  pink:   { tint: "#160d12", acc: "#ff7fb0", acc2: "#ffc2d8", light: false },
+  green:  { tint: "#0a120d", acc: "#3ddc97", acc2: "#a9f0cf", light: false },
+  purple: { tint: "#100c19", acc: "#b78cff", acc2: "#e0ccff", light: false },
+  blue:   { tint: "#0a0f18", acc: "#5eb0ff", acc2: "#bcdcff", light: false },
+  yellow: { tint: "#120e06", acc: "#ffcf4d", acc2: "#ffe9ad", light: false },
+  orange: { tint: "#130c06", acc: "#ff9448", acc2: "#ffd0a8", light: false },
+  teal:   { tint: "#071110", acc: "#38e0c8", acc2: "#b0f5ea", light: false }
+};
+// path identik dengan I_LOGO di yt-af-panel.js (viewBox 24)
+const LOGO_TOP   = new Path2D("M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z");
+const LOGO_LINES = new Path2D("m6.2 5.3 3.1 3.9m3.1-5.8 3.1 4");
+const LOGO_BODY  = new Path2D("M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z");
+const LOGO_PLAY  = new Path2D("M10.4 13.9v4.2l3.6-2.1z");
+let iconTheme = "";
+
+function drawIcon(px, th) {
+  const cv = new OffscreenCanvas(px, px), x = cv.getContext("2d");
+  // badge ala tombol toggle: latar tint tema + garis rambut → kontras di toolbar terang/gelap
+  const b = Math.max(1, px / 32);
+  x.beginPath();
+  x.roundRect(b / 2, b / 2, px - b, px - b, px * .22);
+  x.fillStyle = th.tint;
+  x.fill();
+  x.lineWidth = b;
+  x.strokeStyle = th.light ? "rgba(70,52,28,.30)" : "rgba(255,255,255,.16)";
+  x.stroke();
+  // logo di tengah badge, skala dari viewBox 24 → 80%
+  const s = px * .8 / 24;
+  x.translate(px * .1, px * .1);
+  x.scale(s, s);
+  const g = x.createLinearGradient(3, 4, 21, 21);
+  g.addColorStop(0, th.acc); g.addColorStop(1, th.acc2);
+  x.strokeStyle = g; x.fillStyle = g;
+  x.lineJoin = "round"; x.lineCap = "round";
+  x.lineWidth = Math.max(1.6, 1.1 / s);   // jaga ≥1px saat 16px
+  x.stroke(LOGO_TOP);
+  x.stroke(LOGO_BODY);
+  x.lineWidth = Math.max(1.4, 1 / s);
+  x.stroke(LOGO_LINES);
+  x.fill(LOGO_PLAY);
+  return cv;
+}
+
+async function updateActionIcon() {
+  try {
+    const s = (await chrome.storage.local.get("ytafSettings")).ytafSettings || {};
+    const name = ICON_THEMES[s.theme] ? s.theme : "dark";
+    if (name === iconTheme) return;
+    iconTheme = name;
+    const th = ICON_THEMES[name], imageData = {};
+    for (const px of [16, 24, 32, 48]) imageData[px] = drawIcon(px, th).getContext("2d").getImageData(0, 0, px, px);
+    await chrome.action.setIcon({ imageData });
+    await chrome.action.setTitle({ title: "YT All Formats · Tema " + name.charAt(0).toUpperCase() + name.slice(1) });
+  } catch (e) {}
+}
+
 // ---------- router pesan ----------
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg[TAG] === "merge-progress") {
@@ -612,3 +673,4 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 hydrate();
+updateActionIcon();
