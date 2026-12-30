@@ -157,8 +157,7 @@
     !x.url ? "Tidak ada URL dari sumber ini — tidak bisa dipilih"
     : x.cipher ? "🔒 URL terenkripsi — perlu dekripsi signature dulu, sedikit lebih lambat"
     : x.throttled ? "🐌 URL kena throttle YouTube — unduhan bisa sangat lambat"
-    : "URL langsung")
-    + "\nKlik untuk memakai sumber ini";
+    : "URL langsung");
   // ---------- muat preferensi yang tersimpan ----------
   try {
     q = localStorage.getItem("yt-af-q") || "";
@@ -578,7 +577,7 @@
           '<button class="ytaf-ib" data-act="close" title="Tutup">' + I_CLOSE + '</button></header>' +
         '<div class="ytaf-views">' +
           '<div class="ytaf-view ytaf-vlist">' +
-            '<div class="ytaf-bar"><input type="search" id="ytaf-q" placeholder="Cari format…">' +
+            '<div class="ytaf-bar"><input type="search" id="ytaf-q" placeholder="Cari…">' +
               '<span class="ytaf-selwrap ytaf-selico"><button type="button" id="ytaf-fk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="fk" title="Jenis format" aria-haspopup="listbox" aria-expanded="false">' + I_FILTER + '</button></span>' +
               '<span class="ytaf-selwrap ytaf-selico"><button type="button" id="ytaf-sk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="sk" title="Urutkan" aria-haspopup="listbox" aria-expanded="false">' + I_SORT + '</button></span>' +
               '<button class="ytaf-ib" data-act="refresh" title="Refresh">' + I_REFRESH + '</button>' +
@@ -612,7 +611,7 @@
       if (!sizeLbl.querySelector("svg")) sizeLbl.innerHTML = sizeIco(m);
       panel.dataset.size = m;
       const sb = root.querySelector('[data-act="size"]');
-      if (sb) sb.title = "Ukuran panel: " + m.toUpperCase() + " — klik untuk ganti";
+      if (sb) sb.title = "Ukuran panel: " + m.toUpperCase();
     };
     syncSize();
     new MutationObserver(syncSize).observe(sizeLbl, { childList: true, characterData: true, subtree: true });
@@ -1726,18 +1725,18 @@ void main(){
   function mmSrcItems(f) {
     if (!f) return [];
     const cur = mmClient(f);
-    return (f.variants || []).map(x => ({ value: x.client, label: x.client, mark: mmVarMark(x), sel: x.client === cur, disabled: !x.url, tip: mmVarTip(x) + "\nKlik untuk memakai sumber ini" }));
+    return (f.variants || []).map(x => ({ value: x.client, label: x.client, mark: mmVarMark(x), sel: x.client === cur, disabled: !x.url, tip: mmVarTip(x) }));
   }
   function mmOpen(btn) {
     const [row, kind] = btn.dataset.mm.split(":");
     mmDDel.style.maxHeight = "";
     let items = [], multi = false, label = "Pilihan";
-    if (row === "merge" && kind === "v") { label = "Pilih video"; items = mmSorted(mmVideos()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === mmV, tip: "Hanya video (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) + "\nKlik untuk memilih — hanya 1 video" })); }
-    else if (row === "merge" && kind === "a") { multi = true; label = "Pilih audio (multi)"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: mmA.has(fkey(f)), tip: "Audio-only\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) + "\nBisa pilih banyak bahasa · 1 kualitas per bahasa" })); }
+    if (row === "merge" && kind === "v") { label = "Pilih video"; items = mmSorted(mmVideos()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === mmV, tip: "Hanya video (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
+    else if (row === "merge" && kind === "a") { multi = true; label = "Pilih audio (multi)"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: mmA.has(fkey(f)), tip: "Hanya audio\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) + "\nBisa pilih banyak bahasa · 1 kualitas per bahasa" })); }
     else if (row === "merge" && kind === "s") { multi = true; label = "Pilih subtitle (multi)"; items = mmSubItems(mmS, false); if (subEntries().tl.length) mmDDel.style.maxHeight = "min(420px,calc(100vh - 24px))"; }
-    else if (row === "muxed" && kind === "q") { label = "Pilih video + audio"; items = mmSorted(mmMuxedChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + codecText(f) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowMux, tip: "Video+Audio bawaan\n" + mmVq(f) + " · " + codecText(f) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
+    else if (row === "muxed" && kind === "q") { label = "Pilih video+audio"; items = mmSorted(mmMuxedChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + codecText(f) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowMux, tip: "Video+Audio bawaan\n" + mmVq(f) + " · " + codecText(f) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
     else if (row === "video" && kind === "q") { label = "Pilih kualitas video"; items = mmSorted(mmVideoChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowV, tip: "Hanya video (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
-    else if (row === "audio" && kind === "q") { label = "Pilih audio"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: fkey(f) === rowA, tip: "Audio-only\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) })); }
+    else if (row === "audio" && kind === "q") { label = "Pilih audio"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: fkey(f) === rowA, tip: "Hanya audio\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) })); }
     else if (kind === "src") { label = "Sumber URL"; items = mmSrcItems(mmFind(row)); }
     else if (row === "sub" && kind === "lang") { label = "Pilih bahasa subtitle"; items = mmSubItems(rowSub, true); if (subEntries().tl.length) mmDDel.style.maxHeight = "min(420px,calc(100vh - 24px))"; }
     else if (row === "sub" && kind === "fmt") { label = "Format subtitle"; items = SUBFMT_OPTS.map(([value, lbl]) => ({ value, label: lbl, sel: value === subFmt, tip: SUBFMT_TIP[value] })); }
@@ -1939,9 +1938,9 @@ void main(){
     mmLbl(mmBtn("merge", "v"), v ? "Video · " + mmVq(v) : "Video");
     mmLbl(mmBtn("merge", "a"), as.length ? "Audio · " + as.length : "Audio");
     mmLbl(mmBtn("merge", "s"), mmS.size ? "Subtitle · " + mmS.size : "Subtitle");
-    mmBtn("merge", "v").title = "Video (video-only) — pilih 1" + (v ? " · " + FRIENDLY(v.vcodec) + " · " + size(v.clen) : "");
-    mmBtn("merge", "a").title = "Audio (audio-only) — bisa pilih banyak bahasa" + (as.length ? "\n" + as.map(f => mmAq(f) + (f.track ? " · " + f.track : "")).join("\n") : "");
-    mmBtn("merge", "s").title = "Subtitle — bisa pilih banyak bahasa";
+    mmBtn("merge", "v").title = "Video — pilih 1" + (v ? " · " + FRIENDLY(v.vcodec) + " · " + size(v.clen) : "");
+    mmBtn("merge", "a").title = "Audio — 1 kualitas per bahasa" + (as.length ? "\n" + as.map(f => mmAq(f) + (f.track ? " · " + f.track : "")).join("\n") : "");
+    mmBtn("merge", "s").title = "Subtitle — pilih banyak";
     const tot = (v && v.clen || 0) + as.reduce((t, f) => t + (f.clen || 0), 0);
     mmMeta("merge").textContent = data.isLive ? "Live stream tidak bisa diunduh"
       : v && a0 ? "≈ " + size(tot) + " · " + as.length + " audio · " + mmS.size + " subtitle · " + FRIENDLY(v.vcodec) + " + " + FRIENDLY(a0.acodec) + " → MP4"
@@ -1969,7 +1968,7 @@ void main(){
     else mmLbl(qBtn, f ? mmVq(f) + " · " + FRIENDLY(f.vcodec) : "Kualitas");
     const kindTip = row === "muxed" ? "Video+Audio bawaan"
       : row === "video" ? "Hanya video (tanpa audio)"
-      : "Audio-only";
+      : "Hanya audio";
     const qDetail = !f ? "" : "\n" + (row === "audio" ? mmAq(f) : mmVq(f) + " · " + (row === "muxed" ? codecText(f) : FRIENDLY(f.vcodec))) + " · itag " + f.itag
       + (row === "audio" && f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "")
       + "\nUkuran ≈ " + size(f.clen);
@@ -1979,14 +1978,14 @@ void main(){
     if (hasVar) {
       const v = variantOf(f), mk = mmVarMark(v);
       mmLbl(srcBtn, mmClient(f) + (mk ? " " + mk : ""));
-      srcBtn.title = "Sumber URL: " + mmClient(f) + "\n" + mmVarTip(v) + "\nKlik untuk memakai sumber ini";
+      srcBtn.title = "Sumber URL: " + mmClient(f) + "\n" + mmVarTip(v);
     }
     mmMeta(row).textContent = !f ? "Pilih " + (row === "audio" ? "audio" : "kualitas") + " dulu"
       : data.isLive ? "Live stream tidak bisa diunduh"
-      : codecText(f) + " · ≈ " + size(f.clen) + " · #" + f.itag + (row === "muxed" ? " · video+audio siap putar" : row === "video" ? " · video-only" : "");
+      : codecText(f) + " · ≈ " + size(f.clen) + " · #" + f.itag + (row === "muxed" ? " · video+audio" : row === "video" ? " · hanya video" : "");
     mmMeta(row).title = !f ? (row === "audio" ? "Pilih audio dulu" : "Pilih kualitas dulu")
       : data.isLive ? "Live stream tidak bisa diunduh"
-      : kindTip + qDetail + (hasVar ? "\nSumber: " + mmClient(f) + " — klik untuk ganti" : "");
+      : kindTip + qDetail + (hasVar ? "\nSumber: " + mmClient(f) : "");
     const ok = !!(f && !data.isLive);
     for (const k of ["copy", "open", "dl"]) { const b = mmBtn(row, k); b.disabled = !ok; b.classList.toggle("ytaf-busy", k === "dl" && !ok); }
   }
