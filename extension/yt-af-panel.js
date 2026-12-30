@@ -136,9 +136,9 @@
   const SORT_ICO = { quality: I_S_QUA, size: I_S_SIZ, bitrate: I_S_BIT, itag: I_S_TAG };
     const KIND_TIP = {
     all: "Tampilkan semua jenis: video, audio, video+audio & subtitle",
-    video: "Hanya video-only (tanpa audio) — perlu digabung dengan audio",
-    audio: "Hanya audio-only (musik / dub bahasa lain)",
-    muxed: "Hanya video+audio dalam 1 file, siap putar tanpa merge",
+    video: "Hanya video",
+    audio: "Hanya audio",
+    muxed: "Hanya video+audio",
     subtitle: "Hanya subtitle asli & terjemahan otomatis"
   };
   const SORT_TIP = {
@@ -1946,11 +1946,20 @@ void main(){
     mmMeta("merge").textContent = data.isLive ? "Live stream tidak bisa diunduh"
       : v && a0 ? "≈ " + size(tot) + " · " + as.length + " audio · " + mmS.size + " subtitle · " + FRIENDLY(v.vcodec) + " + " + FRIENDLY(a0.acodec) + " → MP4"
       : "Pilih video & audio dulu";
+    mmMeta("merge").title = data.isLive ? "Live stream tidak bisa diunduh"
+      : !(v && a0) ? "Pilih video & audio dulu\nDi gabungkan dengan ffmpeg.wasm\nUnduh & Gabung (.mp4)"
+      : "Di gabungkan dengan ffmpeg.wasm\n"
+        + "Video · " + mmVq(v) + " · " + FRIENDLY(v.vcodec) + " · itag " + v.itag + " · Ukuran ≈ " + size(v.clen) + "\n"
+        + "Audio · " + as.length + " bahasa\n"
+        + as.map(f => "  • " + mmAq(f) + (f.track ? " · " + f.track + (f.isDefault ? " (default ★)" : "") : "") + " · itag " + f.itag + " · Ukuran ≈ " + size(f.clen)).join("\n") + "\n"
+        + "Subtitle · " + mmS.size + " bahasa\n"
+        + "Ukuran ≈ " + size(tot) + " → MP4";
     const ok = !!(v && a0 && !data.isLive && !mmBusy);
     const go = mmBtn("merge", "go");
     go.classList.toggle("ytaf-busy", !ok); go.disabled = !ok;
     go.title = ok ? "Unduh & Gabung (.mp4)" : data.isLive ? "Live stream tidak bisa diunduh" : "Pilih video & audio dulu";
   }
+
   function mmUpdateSingle(row) {
     const el = mmRows[row]; if (!el || !data) return;
     mmTitle(row).textContent = data.title || ""; mmTitle(row).title = data.title || "";
@@ -1958,24 +1967,48 @@ void main(){
     const qBtn = mmBtn(row, "q"), srcBtn = mmBtn(row, "src"), srcWrap = srcBtn.closest(".ytaf-selwrap");
     if (row === "audio") mmLbl(qBtn, f ? mmAq(f) + (f.track ? " · " + f.track : "") : "Audio");
     else mmLbl(qBtn, f ? mmVq(f) + " · " + FRIENDLY(f.vcodec) : "Kualitas");
+    const kindTip = row === "muxed" ? "Video + Audio bawaan (1 file, siap putar tanpa merge)"
+      : row === "video" ? "Video-only (tanpa audio) — perlu digabung dengan audio"
+      : "Audio-only";
+    const qDetail = !f ? "" : "\n" + (row === "audio" ? mmAq(f) : mmVq(f) + " · " + (row === "muxed" ? codecText(f) : FRIENDLY(f.vcodec))) + " · itag " + f.itag
+      + (row === "audio" && f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "")
+      + "\nUkuran ≈ " + size(f.clen);
+    qBtn.title = kindTip + " — pilih 1" + qDetail;
     const hasVar = !!(f && (f.variants || []).length);
     srcWrap.hidden = !hasVar;
-    if (hasVar) { const v = variantOf(f), mk = mmVarMark(v); mmLbl(srcBtn, mmClient(f) + (mk ? " " + mk : "")); }
+    if (hasVar) {
+      const v = variantOf(f), mk = mmVarMark(v);
+      mmLbl(srcBtn, mmClient(f) + (mk ? " " + mk : ""));
+      srcBtn.title = "Sumber URL: " + mmClient(f) + "\n" + mmVarTip(v) + "\nKlik untuk memakai sumber ini";
+    }
     mmMeta(row).textContent = !f ? "Pilih " + (row === "audio" ? "audio" : "kualitas") + " dulu"
       : data.isLive ? "Live stream tidak bisa diunduh"
       : codecText(f) + " · ≈ " + size(f.clen) + " · #" + f.itag + (row === "muxed" ? " · video+audio siap putar" : row === "video" ? " · video-only" : "");
+    mmMeta(row).title = !f ? (row === "audio" ? "Pilih audio dulu" : "Pilih kualitas dulu")
+      : data.isLive ? "Live stream tidak bisa diunduh"
+      : kindTip + qDetail + (hasVar ? "\nSumber: " + mmClient(f) + " — klik untuk ganti" : "");
     const ok = !!(f && !data.isLive);
     for (const k of ["copy", "open", "dl"]) { const b = mmBtn(row, k); b.disabled = !ok; b.classList.toggle("ytaf-busy", k === "dl" && !ok); }
   }
+
   function mmUpdateSub() {
     const el = mmRows.sub; if (!el || !data) return;
     mmTitle("sub").textContent = data.title || ""; mmTitle("sub").title = data.title || "";
     const se = subEntries();
     const e = se.orig.find(x => x.key === rowSub) || se.tl.find(x => x.key === rowSub);
-    mmLbl(mmBtn("sub", "lang"), e ? (e.l ? e.l.name : e.c.name) : "Bahasa");
-    mmLbl(mmBtn("sub", "fmt"), (SUBFMT_OPTS.find(o => o[0] === subFmt) || ["", "SRT"])[1]);
+    const langBtn = mmBtn("sub", "lang"), fmtBtn = mmBtn("sub", "fmt");
+    mmLbl(langBtn, e ? (e.l ? e.l.name : e.c.name) : "Bahasa");
+    mmLbl(fmtBtn, (SUBFMT_OPTS.find(o => o[0] === subFmt) || ["", "SRT"])[1]);
+    const srcTip = !e ? "" : "\n" + (e.l ? "Terjemahan otomatis · sumber " + e.src.name
+      : (e.c.kind === "asr" ? "Auto-generated (ASR) oleh YouTube" : "Subtitle manual dari kreator"));
+    langBtn.title = "Pilih bahasa subtitle" + (!e ? "" : "\n" + (e.l ? e.l.name + " (" + e.l.lang + ")" : e.c.name + (e.c.lang ? " (" + e.c.lang + ")" : "")) + srcTip);
+    fmtBtn.title = "Format subtitle — pilih 1\n" + (SUBFMT_TIP[subFmt] || "");
     mmMeta("sub").textContent = !e ? "Pilih bahasa dulu"
       : (e.l ? "Terjemahan otomatis · sumber " + e.src.name : (e.c.kind === "asr" ? "Auto-generated (ASR)" : "Subtitle asli")) + " · " + subFmt.toUpperCase();
+    mmMeta("sub").title = !e ? "Pilih bahasa subtitle dulu"
+      : (e.l ? "Terjemahan otomatis YouTube (tlang=" + e.l.lang + ")\nBahasa tujuan: " + e.l.name + "\nSumber: " + e.src.name
+             : (e.c.kind === "asr" ? "Auto-generated (ASR) oleh YouTube" : "Subtitle manual dari kreator") + "\nBahasa: " + e.c.name + (e.c.lang ? " (" + e.c.lang + ")" : ""))
+        + "\nFormat subtitle: " + subFmt.toUpperCase() + " — " + (SUBFMT_TIP[subFmt] || "");
     const ok = !!e;
     for (const k of ["copy", "open", "dl"]) { const b = mmBtn("sub", k); b.disabled = !ok; b.classList.toggle("ytaf-busy", k === "dl" && !ok); }
   }
