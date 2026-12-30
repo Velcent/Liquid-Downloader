@@ -2,9 +2,12 @@
 
 <a href="#"><img src="https://github.com/user-attachments/assets/0334ae7e-9a18-4f30-a816-9f8e73d08d01" width="800"></a>
 
-**English** · [Bahasa Indonesia](README.id.md)
+## ✨ Features
 
-A browser extension that shows a panel containing **all download formats** for YouTube videos.
+- Support Multi Thread & Parallel Download
+- Support Multi Audio & Subtitle in 1 Video
+- All Codec & Format Available for Youtube
+- No YT-DLP API Used
 
 ## 📥 Installation
 
