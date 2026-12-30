@@ -505,8 +505,10 @@ async function doBroadcast() {
 function badge() {
   const n = items.filter(x => !x.mergeId && (x.state === "downloading" || x.state === "queued" || x.state === "saving")).length;
   try {
+    const th = ICON_THEMES[iconTheme] || ICON_THEMES.dark;
     chrome.action.setBadgeText({ text: n ? String(n) : "" }).catch(() => {});
-    chrome.action.setBadgeBackgroundColor({ color: "#e9c87e" }).catch(() => {});
+    chrome.action.setBadgeBackgroundColor({ color: th.acc }).catch(() => {});
+    chrome.action.setBadgeTextColor({ color: th.light ? "#ffffff" : "#141210" }).catch(() => {});
   } catch (e) {}
 }
 
@@ -535,13 +537,14 @@ chrome.alarms.create("ytaf-tick", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener(async a => {
   if (a.name !== "ytaf-tick") return;
   await hydrate();
+  startIconAnim();
   for (const it of items) if (it.state === "waiting") { const ok = await tryRefresh(it); if (ok) { it.state = "queued"; saveItem(it); } }
   pump(); manageTimers();
 });
 chrome.runtime.onStartup.addListener(() => hydrate());
 chrome.runtime.onInstalled.addListener(() => hydrate());
 
-// ---------- ikon toolbar: logo clapperboard panel, gradien mengikuti tema ----------
+// ---------- ikon toolbar: "Liquid Cursor" — animasi + sinkron tema ----------
 const ICON_THEMES = {
   dark:   { tint: "#0b0e13", acc: "#e9c87e", acc2: "#f6e3b4", light: false },
   light:  { tint: "#f7f3ea", acc: "#8f6128", acc2: "#b5813a", light: true },
@@ -553,51 +556,101 @@ const ICON_THEMES = {
   orange: { tint: "#130c06", acc: "#ff9448", acc2: "#ffd0a8", light: false },
   teal:   { tint: "#071110", acc: "#38e0c8", acc2: "#b0f5ea", light: false }
 };
-// path identik dengan I_LOGO di yt-af-panel.js (viewBox 24)
-const LOGO_TOP   = new Path2D("M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z");
-const LOGO_LINES = new Path2D("m6.2 5.3 3.1 3.9m3.1-5.8 3.1 4");
-const LOGO_BODY  = new Path2D("M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z");
-const LOGO_PLAY  = new Path2D("M10.4 13.9v4.2l3.6-2.1z");
-let iconTheme = "";
+const ICON_ANIM_MS = 150;
+let iconTheme = "", iconTimer = 0;
+const iconCvs = new Map();
 
-function drawIcon(px, th) {
-  const cv = new OffscreenCanvas(px, px), x = cv.getContext("2d");
-  // badge ala tombol toggle: latar tint tema + garis rambut → kontras di toolbar terang/gelap
-  const b = Math.max(1, px / 32);
-  x.beginPath();
-  x.roundRect(b / 2, b / 2, px - b, px - b, px * .22);
-  x.fillStyle = th.tint;
-  x.fill();
-  x.lineWidth = b;
-  x.strokeStyle = th.light ? "rgba(70,52,28,.30)" : "rgba(255,255,255,.16)";
-  x.stroke();
-  // logo di tengah badge, skala dari viewBox 24 → 80%
-  const s = px * .8 / 24;
-  x.translate(px * .1, px * .1);
-  x.scale(s, s);
-  const g = x.createLinearGradient(3, 4, 21, 21);
-  g.addColorStop(0, th.acc); g.addColorStop(1, th.acc2);
-  x.strokeStyle = g; x.fillStyle = g;
-  x.lineJoin = "round"; x.lineCap = "round";
-  x.lineWidth = Math.max(1.6, 1.1 / s);   // jaga ≥1px saat 16px
-  x.stroke(LOGO_TOP);
-  x.stroke(LOGO_BODY);
-  x.lineWidth = Math.max(1.4, 1 / s);
-  x.stroke(LOGO_LINES);
-  x.fill(LOGO_PLAY);
-  return cv;
+const imix = (a, b, k) => {
+  const A = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
+  const B = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+  return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, "0")).join("");
+};
+const ia = (h, a) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+const LIQ_CUR = new Path2D("M69.62 97 Q58 76 80.38 84.66 L97.62 91.34 Q120 100 142.38 91.34 L159.62 84.66 Q182 76 170.38 97 L131.62 167 Q120 188 108.38 167 Z");
+const LIQ_SPK = new Path2D("M0 -1 Q.08 -.08 1 0 Q.08 .08 0 1 Q-.08 .08 -1 0 Q-.08 -.08 0 -1 Z");
+const LIQ_SPARKS = [
+  [44, 206, 1.24, .806, -8, 2.28, -50, 0],
+  [198, 214, 1.08, .778, 8, 2.56, 55, 1],
+  [86, 212, 1.40, .346, -5, 2.10, -40, 2],
+  [156, 210, 1.16, .592, 6, 2.40, 45, 0],
+  [120, 218, 1.32, .128, 0, 1.90, 30, 1]
+];
+
+function drawLiquidIcon(px, th, t) {
+  let c = iconCvs.get(px);
+  if (!c) { c = new OffscreenCanvas(px, px); iconCvs.set(px, c); }
+  const x = c.getContext("2d"), s = px / 240;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, px, px);
+  x.setTransform(s, 0, 0, s, 0, 0);
+  const top = th.light ? imix(th.tint, "#ffffff", .55) : imix(th.tint, th.acc, .10);
+  const bot = th.light ? imix(th.tint, "#8f6128", .06) : imix(th.tint, "#000000", .38);
+  let g = x.createLinearGradient(0, 0, 0, 240);
+  g.addColorStop(0, top); g.addColorStop(.55, th.tint); g.addColorStop(1, bot);
+  x.beginPath(); x.roundRect(1, 1, 238, 238, 69); x.fillStyle = g; x.fill();
+  g = x.createRadialGradient(120, 150, 10, 120, 150, 120);
+  g.addColorStop(0, ia(th.acc, .22)); g.addColorStop(1, ia(th.acc, 0));
+  x.fillStyle = g; x.fill();
+  const fl = .5 - .5 * Math.cos(6.2832 * ((t % 2.667) / 2.667));
+  const rot = 1.6 * Math.sin(6.2832 * t / 4.667) * Math.PI / 180;
+  x.fillStyle = ia(th.light ? "#8f6128" : imix(th.acc, "#000000", .35), .22 + .18 * fl);
+  x.beginPath(); x.ellipse(120, 207, 25 + 5 * fl, 4.5, 0, 0, 6.2832); x.fill();
+  x.save();
+  x.translate(120, 132 + 8 * fl); x.rotate(rot); x.scale(1.3, 1.3); x.translate(-120, -132);
+  x.fillStyle = th.acc; x.strokeStyle = th.acc; x.lineWidth = 9.5; x.lineJoin = "round";
+  x.fill(LIQ_CUR); x.stroke(LIQ_CUR);
+  x.save(); x.clip(LIQ_CUR);
+  g = x.createLinearGradient(0, 70, 0, 190);
+  g.addColorStop(0, ia("#ffffff", th.light ? .5 : .34));
+  g.addColorStop(.45, ia(th.acc2, .2));
+  g.addColorStop(1, ia(th.light ? "#ffffff" : "#000000", .14));
+  x.fillStyle = g; x.fillRect(40, 60, 160, 140);
+  x.restore(); x.restore();
+  for (const [sx, sy, dur, off, dx, peak, rr, ci] of LIQ_SPARKS) {
+    const u = ((t + off) % dur) / dur;
+    const op = u < .15 ? u / .15 : u < .65 ? 1 - (u - .15) * .2 : .9 * (1 - (u - .65) / .35);
+    const sc = u < .4 ? .95 + (peak - .95) * (u / .4) : peak + (.66 - peak) * ((u - .4) / .6);
+    x.save();
+    x.translate(sx + dx * u, sy - 150 * u);
+    x.rotate(rr * u * Math.PI / 180);
+    x.scale(7 * sc, 7 * sc);
+    x.globalAlpha = Math.max(0, op) * .9;
+    x.fillStyle = ci === 2 ? (th.light ? th.acc : "#ffffff") : ci === 1 ? th.acc : th.acc2;
+    x.fill(LIQ_SPK);
+    x.restore();
+  }
+  x.globalAlpha = 1;
+  x.lineWidth = Math.max(1.6, 1.2 / s);
+  x.strokeStyle = ia(th.acc, .46);
+  x.beginPath(); x.roundRect(1, 1, 238, 238, 69); x.stroke();
+  if (px >= 32) {
+    g = x.createLinearGradient(58, 0, 182, 0);
+    g.addColorStop(0, ia("#ffffff", 0)); g.addColorStop(.5, ia("#ffffff", th.light ? .9 : .55)); g.addColorStop(1, ia("#ffffff", 0));
+    x.fillStyle = g; x.fillRect(58.6, 2, 122.9, 1.5);
+  }
+  return x.getImageData(0, 0, px, px);
 }
 
+function iconFrame() {
+  const th = ICON_THEMES[iconTheme] || ICON_THEMES.dark;
+  const t = ICON_ANIM_MS ? Date.now() / 1000 : 0, imageData = {};
+  for (const px of [16, 24, 32, 48]) imageData[px] = drawLiquidIcon(px, th, t);
+  chrome.action.setIcon({ imageData }).catch(() => {});
+}
+function startIconAnim() {
+  if (iconTimer) return;
+  iconFrame();
+  if (ICON_ANIM_MS) iconTimer = setInterval(iconFrame, ICON_ANIM_MS);
+}
 async function updateActionIcon() {
   try {
     const s = (await chrome.storage.local.get("ytafSettings")).ytafSettings || {};
     const name = ICON_THEMES[s.theme] ? s.theme : "dark";
-    if (name === iconTheme) return;
-    iconTheme = name;
-    const th = ICON_THEMES[name], imageData = {};
-    for (const px of [16, 24, 32, 48]) imageData[px] = drawIcon(px, th).getContext("2d").getImageData(0, 0, px, px);
-    await chrome.action.setIcon({ imageData });
-    await chrome.action.setTitle({ title: "YT All Formats · Tema " + name.charAt(0).toUpperCase() + name.slice(1) });
+    if (name !== iconTheme) {
+      iconTheme = name;
+      await chrome.action.setTitle({ title: "Liquid Downloader · Tema " + name.charAt(0).toUpperCase() + name.slice(1) });
+      badge();
+    }
+    startIconAnim();
   } catch (e) {}
 }
 

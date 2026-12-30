@@ -1,16 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "YT All Formats",
-  "version": "2.5",
+  "name": "Liquid Downloader",
+  "version": "3.0",
   "minimum_chrome_version": "120",
   "permissions": ["downloads", "downloads.open", "storage", "alarms", "offscreen", "unlimitedStorage", "activeTab"],
   "host_permissions": ["*://*.youtube.com/*", "*://*.googlevideo.com/*"],
-  "action": { "default_icon": "icon.svg", "default_title": "Liquid Downloader", "default_popup": "yt-af-popup.html" },
+  "action": { "default_title": "Liquid Downloader", "default_popup": "yt-af-popup.html" },
   "background": { "service_worker": "yt-af-bg.js" },
   "content_scripts": [
     { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-page.js"], "run_at": "document_start", "world": "MAIN" },
-    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-i18n.js", "yt-af-panel.js"], "run_at": "document_idle" },
-    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-custom.js"], "run_at": "document_idle" }
+    { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-i18n.js", "yt-af-panel.js"], "run_at": "document_idle" }
   ],
   "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
   "web_accessible_resources": [

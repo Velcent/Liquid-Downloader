@@ -156,6 +156,7 @@ function closePop(){ popKind=null; pop.classList.remove("open"); scrim.classList
 
 $("#themeBtn").innerHTML=I.theme; $("#setBtn").innerHTML=I.gear;
 $("#clearBtn").innerHTML=I.trash+" Bersihkan"; $("#ytBtn").innerHTML=I.yt+" Buka YouTube";
+if (RM) document.querySelector(".logo")?.pauseAnimations?.();
 $("#themeBtn").onclick=()=>popKind==="theme"?closePop():openPop("theme");
 $("#setBtn").onclick=()=>popKind==="settings"?closePop():openPop("settings");
 scrim.onclick=closePop;
