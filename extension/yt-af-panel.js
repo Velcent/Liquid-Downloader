@@ -139,7 +139,7 @@
     video: "Hanya video",
     audio: "Hanya audio",
     muxed: "Hanya video+audio",
-    subtitle: "Hanya subtitle asli & terjemahan otomatis"
+    subtitle: "Hanya terjemahan"
   };
   const SORT_TIP = {
     quality: "Urutkan dari resolusi / kualitas tertinggi",
@@ -157,7 +157,7 @@
     !x.url ? "Tidak ada URL dari sumber ini — tidak bisa dipilih"
     : x.cipher ? "🔒 URL terenkripsi — perlu dekripsi signature dulu, sedikit lebih lambat"
     : x.throttled ? "🐌 URL kena throttle YouTube — unduhan bisa sangat lambat"
-    : "URL langsung — siap dipakai, tanpa proses tambahan")
+    : "URL langsung")
     + "\nKlik untuk memakai sumber ini";
   // ---------- muat preferensi yang tersimpan ----------
   try {
@@ -1604,7 +1604,7 @@ void main(){
   const mmVarTip = v => !v || !v.url ? "Tidak ada URL dari sumber ini — tidak bisa dipilih"
     : v.cipher ? "🔒 URL terenkripsi — perlu dekripsi signature dulu, sedikit lebih lambat"
     : (v.throttled || v.throttle) ? "🐌 URL kena throttle YouTube — unduhan bisa sangat lambat"
-    : "URL langsung — siap dipakai, tanpa proses tambahan";
+    : "URL langsung";
   const mmB64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
   function mmVttToSrt(vtt) {
     const fix = t => {
@@ -1732,11 +1732,11 @@ void main(){
     const [row, kind] = btn.dataset.mm.split(":");
     mmDDel.style.maxHeight = "";
     let items = [], multi = false, label = "Pilihan";
-    if (row === "merge" && kind === "v") { label = "Pilih video"; items = mmSorted(mmVideos()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === mmV, tip: "Video-only (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) + "\nKlik untuk memilih — hanya 1 video" })); }
+    if (row === "merge" && kind === "v") { label = "Pilih video"; items = mmSorted(mmVideos()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === mmV, tip: "Hanya video (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) + "\nKlik untuk memilih — hanya 1 video" })); }
     else if (row === "merge" && kind === "a") { multi = true; label = "Pilih audio (multi)"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: mmA.has(fkey(f)), tip: "Audio-only\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) + "\nBisa pilih banyak bahasa · 1 kualitas per bahasa" })); }
     else if (row === "merge" && kind === "s") { multi = true; label = "Pilih subtitle (multi)"; items = mmSubItems(mmS, false); if (subEntries().tl.length) mmDDel.style.maxHeight = "min(420px,calc(100vh - 24px))"; }
-    else if (row === "muxed" && kind === "q") { label = "Pilih video + audio"; items = mmSorted(mmMuxedChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + codecText(f) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowMux, tip: "Video + Audio bawaan (1 file, siap putar tanpa merge)\n" + mmVq(f) + " · " + codecText(f) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
-    else if (row === "video" && kind === "q") { label = "Pilih kualitas video"; items = mmSorted(mmVideoChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowV, tip: "Video-only (tanpa audio) — perlu digabung dengan audio\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
+    else if (row === "muxed" && kind === "q") { label = "Pilih video + audio"; items = mmSorted(mmMuxedChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + codecText(f) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowMux, tip: "Video+Audio bawaan\n" + mmVq(f) + " · " + codecText(f) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
+    else if (row === "video" && kind === "q") { label = "Pilih kualitas video"; items = mmSorted(mmVideoChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowV, tip: "Hanya video (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
     else if (row === "audio" && kind === "q") { label = "Pilih audio"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: fkey(f) === rowA, tip: "Audio-only\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) })); }
     else if (kind === "src") { label = "Sumber URL"; items = mmSrcItems(mmFind(row)); }
     else if (row === "sub" && kind === "lang") { label = "Pilih bahasa subtitle"; items = mmSubItems(rowSub, true); if (subEntries().tl.length) mmDDel.style.maxHeight = "min(420px,calc(100vh - 24px))"; }
@@ -1967,8 +1967,8 @@ void main(){
     const qBtn = mmBtn(row, "q"), srcBtn = mmBtn(row, "src"), srcWrap = srcBtn.closest(".ytaf-selwrap");
     if (row === "audio") mmLbl(qBtn, f ? mmAq(f) + (f.track ? " · " + f.track : "") : "Audio");
     else mmLbl(qBtn, f ? mmVq(f) + " · " + FRIENDLY(f.vcodec) : "Kualitas");
-    const kindTip = row === "muxed" ? "Video + Audio bawaan (1 file, siap putar tanpa merge)"
-      : row === "video" ? "Video-only (tanpa audio) — perlu digabung dengan audio"
+    const kindTip = row === "muxed" ? "Video+Audio bawaan"
+      : row === "video" ? "Hanya video (tanpa audio)"
       : "Audio-only";
     const qDetail = !f ? "" : "\n" + (row === "audio" ? mmAq(f) : mmVq(f) + " · " + (row === "muxed" ? codecText(f) : FRIENDLY(f.vcodec))) + " · itag " + f.itag
       + (row === "audio" && f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "")
