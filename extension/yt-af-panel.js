@@ -395,23 +395,8 @@
 #ytaf-root .ytaf-opt:disabled.act{background:none;box-shadow:none}
 #ytaf-root .ytaf-optlbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ytaf-root .ytaf-mark{margin-left:auto;padding-left:10px;font-size:10px;color:var(--sub);flex:none}
-#ytaf-root #ytaf-pop{position:absolute;z-index:1100;left:50%;top:50%;width:min(300px,calc(100vw - 40px));padding:16px;border-radius:24px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;overflow-y:auto;overscroll-behavior:contain;background:var(--popTint);border:1px solid var(--hair2);box-shadow:0 24px 70px rgba(0,0,0,.45),inset 0 1px 0 var(--edgeHi);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);scrollbar-width:thin;scrollbar-color:var(--acc) transparent;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.96);transition:opacity .22s,transform .25s cubic-bezier(.22,1.2,.36,1),visibility .22s}
+#ytaf-root #ytaf-pop{position:absolute;z-index:1100;left:50%;top:50%;width:min(300px,calc(100vw - 40px));pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.96);transition:opacity .22s,transform .25s cubic-bezier(.22,1.2,.36,1),visibility .22s}
 #ytaf-root #ytaf-pop.open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
-#ytaf-root #ytaf-pop::-webkit-scrollbar{width:5px}
-#ytaf-root #ytaf-pop::-webkit-scrollbar-thumb{background:linear-gradient(var(--acc),var(--acc2));border-radius:3px}
-#ytaf-root .ytaf-popttl{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--sub);padding:0 2px 4px}
-#ytaf-root .ytaf-popttl .ytaf-ib{width:30px;height:30px}
-#ytaf-root .ytaf-popttl .ytaf-ib svg{width:13px;height:13px}
-#ytaf-root .ytaf-sw{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--sub);font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;padding:2px}
-#ytaf-root .ytaf-dotwrap{position:relative;width:40px;height:40px;flex:0 0 auto}
-#ytaf-root .ytaf-dot{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 -6px 10px rgba(0,0,0,.28),inset 0 2px 3px rgba(255,255,255,.34),0 4px 10px rgba(0,0,0,.3);transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s}
-#ytaf-root .ytaf-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.55),rgba(255,255,255,0) 46%)}
-#ytaf-root .ytaf-sw:active .ytaf-dot{transform:scale(.9)}
-#ytaf-root .ytaf-sw.sel{color:var(--txt)}
-#ytaf-root .ytaf-sw.sel .ytaf-dot{transform:scale(1.06);box-shadow:inset 0 -6px 10px rgba(0,0,0,.28),inset 0 2px 3px rgba(255,255,255,.34),0 0 0 1.5px var(--acc),0 0 14px var(--acc)}
-#ytaf-root .ytaf-ck{position:absolute;top:-4px;right:-4px;width:15px;height:15px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--onAcc);display:none;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
-#ytaf-root .ytaf-ck svg{width:8px;height:8px}
-#ytaf-root .ytaf-sw.sel .ytaf-ck{display:flex}
 #ytaf-root #ytaf-toast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%) translateY(16px);z-index:1200;padding:10px 18px;border-radius:999px;font-size:12px;font-weight:500;letter-spacing:.03em;background:var(--popTint);border:1px solid var(--hair2);box-shadow:inset 0 1px 0 var(--edgeHi);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);opacity:0;pointer-events:none;transition:opacity .35s,transform .45s cubic-bezier(.22,1.4,.36,1);max-width:88vw;text-align:center}
 #ytaf-root #ytaf-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #ytaf-root #ytaf-toast.err{color:#ff8f8f}
@@ -482,16 +467,6 @@
 #ytaf-root .ytaf-dlempty svg{width:38px;height:38px;margin:0 auto 12px;opacity:.5}
 #ytaf-root .ytaf-dlempty div{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
 #ytaf-root .ytaf-dlempty p{margin-top:6px;font-size:10px;letter-spacing:.04em;opacity:.8}
-#ytaf-root #ytaf-pop.ytaf-popset{grid-template-columns:1fr;gap:13px}
-#ytaf-root .ytaf-setsec{display:flex;flex-direction:column;gap:8px}
-#ytaf-root .ytaf-setlbl{display:flex;align-items:baseline;justify-content:space-between;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--txt)}
-#ytaf-root .ytaf-setlbl span{font-size:8.5px;color:var(--sub);letter-spacing:.12em}
-#ytaf-root .ytaf-chips{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
-#ytaf-root .ytaf-chip{aspect-ratio:1;border-radius:11px;border:1px solid var(--hair2);background:var(--chip);color:var(--sub);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .2s,color .2s,background .2s,box-shadow .2s}
-#ytaf-root .ytaf-chip:hover{border-color:var(--acc);color:var(--txt)}
-#ytaf-root .ytaf-chip:active{transform:scale(.88)}
-#ytaf-root .ytaf-chip.sel{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent;color:var(--onAcc);box-shadow:0 0 12px color-mix(in srgb,var(--acc) 55%,transparent)}
-#ytaf-root .ytaf-setnote{font-size:9.5px;line-height:1.5;color:var(--sub);letter-spacing:.03em}
 #ytaf-root.ytaf-light .ytaf-dlrow[data-state="error"] .ytaf-dlstate{color:#b3261e}
 #ytaf-root.ytaf-light .ytaf-dlrow[data-state="error"] .ytaf-dlfill{background:#b3261e}
 #ytaf-root.ytaf-light .ytaf-ib.ytaf-danger:hover{border-color:#b3261e;color:#b3261e}
@@ -813,10 +788,6 @@ void main(){
     if (kind === "fk") items = KIND_OPTS.map(([value, label]) => ({ value, label, sel: value === kindFilter, icon: KIND_ICO[value], tip: KIND_TIP[value] }));
     else if (kind === "sk") items = SORT_OPTS.map(([value, label]) => ({ value, label, sel: value === sortBy, icon: SORT_ICO[value], tip: SORT_TIP[value] }));
     else if (kind === "sfmt") items = SUBFMT_OPTS.map(([value, label]) => ({ value, label, sel: value === (subSel[key] || subFmt), tip: SUBFMT_TIP[value] }));
-    else if (kind === "lang") items = window.YTAF_I18N ? YTAF_I18N.langs().map(([value, label]) => ({
-      value, label, sel: value === YTAF_I18N.get(), icon: YTAF_I18N.flag(value), mark: value.toUpperCase(),
-      tip: YTAF_I18N.tip(value)
-    })) : [];
     else {
       const f = data && data.formats.find(x => fkey(x) === key);
       if (!f) return;
@@ -855,7 +826,6 @@ void main(){
     const it = DD.items[i];
     if (!it || it.disabled) return;
     const btn = DD.btn, kind = DD.kind, key = DD.key;
-    if (kind === "lang") { if (window.YTAF_I18N) YTAF_I18N.set(it.value); closeDD(); return; }
     if (kind === "fk") { kindFilter = it.value; try { localStorage.setItem("yt-af-kind", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); renderList(true); }
     else if (kind === "sk") { sortBy = it.value; try { localStorage.setItem("yt-af-sort", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); renderList(true); }
     else if (kind === "sfmt") { subSel[key] = it.value; subFmt = it.value; try { localStorage.setItem("yt-af-subfmt", it.value); } catch (e) {} setDDLbl(btn, it.label); closeDD(); }
@@ -1053,24 +1023,13 @@ void main(){
 
   // ---------- popover tema ----------
   function renderPop() {
-    if (popKind === "settings") {
-      pop.classList.add("ytaf-popset");
-      const chips = (attr, cur) => {
-        let h = "";
-        for (let n = 1; n <= 8; n++) h += `<button class="ytaf-chip${n === cur ? " sel" : ""}" data-${attr}="${n}" title="${n}">${n}</button>`;
-        return h;
-      };
-      pop.innerHTML = '<div class="ytaf-popttl">Pengaturan<button class="ytaf-ib" data-act="closepop" title="Tutup">' + I_CLOSE + "</button></div>" +
-        '<div class="ytaf-setsec"><div class="ytaf-setlbl">Koneksi / item <span>maks 8</span></div><div class="ytaf-chips">' + chips("setconn", maxConn) + "</div></div>" +
-        '<div class="ytaf-setsec"><div class="ytaf-setlbl">Unduhan paralel <span>maks 8</span></div><div class="ytaf-chips">' + chips("setpar", maxPar) + "</div></div>" +
-        '<div class="ytaf-setnote">Koneksi ganda mengunduh beberapa bagian file sekaligus. Perubahan langsung berlaku; antrean menyesuaikan otomatis.</div>';
-    } else {
-      pop.classList.remove("ytaf-popset");
-      pop.innerHTML = '<div class="ytaf-popttl">Tema<button class="ytaf-ib" data-act="closepop" title="Tutup">' + I_CLOSE + "</button></div>" +
-        ORDER.map(k => { const t = THEMES[k];
-          return `<button class="ytaf-sw${k === themeName ? " sel" : ""}" data-theme="${k}" title="${t.name}"><span class="ytaf-dotwrap"><span class="ytaf-dot" style="background:linear-gradient(135deg,${t.acc},${t.tint},${t.acc2})"></span><span class="ytaf-ck">${I_CHECK}</span></span><span>${t.name}</span></button>`;
-        }).join("");
-    }
+    if (!pop || !window.YTAF_PICKER) return;
+    pop.innerHTML = YTAF_PICKER.render(popKind, {
+      theme: themeName, themes: THEMES, order: ORDER,
+      maxConn, maxPar, check: I_CHECK, close: I_CLOSE,
+      i18n: window.YTAF_I18N || null
+    });
+    if (popOpen) placePop();
   }
   function placePop() {
     const r = panel.getBoundingClientRect();
@@ -2050,16 +2009,6 @@ void main(){
   };
 
   // ---------- picker bersama: Tema / Bahasa / Pengaturan ----------
-  const _pkRenderPop = renderPop;
-  renderPop = function (...a) {
-    if (!pop || !window.YTAF_PICKER) return _pkRenderPop.apply(this, a);
-    pop.innerHTML = YTAF_PICKER.render(popKind, {
-      theme: themeName, themes: THEMES, order: ORDER,
-      maxConn, maxPar, check: I_CHECK, close: I_CLOSE,
-      i18n: window.YTAF_I18N || null
-    });
-    if (popOpen) placePop();
-  };
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("#ytaf-root button[data-lang]");
     if (!b || !window.YTAF_I18N) return;

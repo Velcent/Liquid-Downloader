@@ -271,7 +271,7 @@
 #ytaf-root[dir="rtl"] .ytaf-mark{margin-left:0;margin-right:auto;padding-left:0;padding-right:10px}
 #ytaf-root[dir="rtl"] .ytaf-dlname,#ytaf-root[dir="rtl"] .ytaf-ttl{unicode-bidi:plaintext}
 body[dir="rtl"] *{letter-spacing:normal!important}
-body[dir="rtl"] .popttl .ib{margin-left:0;margin-right:auto}
+body[dir="rtl"] .popttl .pk-x{margin-left:0;margin-right:auto}
 body[dir="rtl"] .name,body[dir="rtl"] .meta{unicode-bidi:plaintext}
 `;
   function ensureCss() {
