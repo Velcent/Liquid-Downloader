@@ -1600,7 +1600,7 @@ void main(){
 
 // ---------- Custom Merge ----------
 const I_MINUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg>`;
-let cmRow = null, cmDDel = null, cmOwnSec = null, cmBusy = false, cmVid = "";
+let cmRow = null, cmDDel = null, cmBusy = false, cmVid = "";
 let cmV = ""; const cmA = new Set(), cmS = new Set();
 let cmVBtn, cmABtn, cmSBtn, cmSWrap, cmMeta, cmGoBtn;
 const CM = { open: false, btn: null, kind: "", items: [], act: -1, raf: 0 };
@@ -1630,6 +1630,7 @@ function cmCSS() {
   const st = document.createElement("style");
   st.id = "ytaf-cm-css";
   st.textContent = `
+#ytaf-root .ytaf-row.ytaf-cm-ghost{display:none!important}
 #ytaf-root .ytaf-row.ytaf-cm{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info act"}
 #ytaf-root #ytaf-panel.ytaf-narrow .ytaf-row.ytaf-cm{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info act"}
 #ytaf-root .ytaf-cm .ytaf-q{align-items:center}
@@ -1878,7 +1879,7 @@ function cmUpdate() {
   cmGoBtn.title = ok ? "Unduh & Gabung (.mp4)" : data.isLive ? "Live stream tidak bisa diunduh" : "Pilih video & audio dulu";
 }
 
-// ---------- sinkron pilihan saat data berubah (dipanggil dari wrapper renderList) ----------
+// ---------- sinkron pilihan saat data berubah ----------
 function cmSync() {
   cmClose(false);
   if (!data) { cmDrop(); return; }
@@ -1949,20 +1950,14 @@ async function cmGo() {
   finally { cmBusy = false; cmUpdate(); }
 }
 
-// ---------- pasang baris ke grup "Video + Audio" (tanpa observer/interval lagi) ----------
-function cmOwnCSS() {
-  let st = document.getElementById("ytaf-cm-own-css");
-  if (!st) { st = document.createElement("style"); st.id = "ytaf-cm-own-css"; document.head.appendChild(st); }
-  st.textContent =
-    "#ytaf-root .ytaf-tbl section[data-cm-own] ~ .ytaf-empty{display:none}" +
-    "#ytaf-root .ytaf-tbl section.ytaf-sec[data-cm-own] h3{display:flex}" +
-    "#ytaf-root #ytaf-panel.ytaf-cm-own #ytaf-cur{display:none!important}";
+// ---------- pasang baris ke grup "Video + Audio" ----------
+const CM_KEY = "900001|";
+function cmEligible() {
+  return !!(data && !q.trim() && (kindFilter === "all" || kindFilter === "muxed") &&
+    cmVideos().length && cmAudios().length);
 }
-function cmSyncOwn() { if (panel) panel.classList.toggle("ytaf-cm-own", !!(cmOwnSec && cmOwnSec.parentElement)); }
 function cmDrop() {
   if (cmRow && cmRow.parentElement) cmRow.remove();
-  if (cmOwnSec && cmOwnSec.parentElement) cmOwnSec.remove();
-  cmSyncOwn();
 }
 function cmMount(parent, ref) {
   if (cmRow.parentElement === parent) return;
@@ -1971,39 +1966,47 @@ function cmMount(parent, ref) {
   cmUpdate();
   if (CM.open) { if (!CM.btn || !CM.btn.isConnected) cmClose(false); else cmPlace(); }
 }
+function cmTotal() {
+  if (!tbl) return;
+  const n = tbl.querySelectorAll("section.ytaf-sec .ytaf-row:not(.ytaf-cm-ghost)").length;
+  const b = tog && tog.querySelector("b");
+  if (b) b.textContent = n;
+}
 function cmEnsure() {
   if (!root || !tbl || !data) return;
   cmBuild();
   if (cmDDel.parentElement !== root) root.appendChild(cmDDel);
-  cmOwnCSS();
-  const hasMuxed = (data.formats || []).some(f => f.kind === "muxed");
-  const sec = tbl.querySelector('section.ytaf-sec[data-label="Video + Audio"]:not([data-cm-own])');
-  if (!cmVideos().length || !cmAudios().length || (kindFilter !== "all" && kindFilter !== "muxed") || q.trim()) {
-    cmClose(false); cmDrop(); return;
-  }
-  if (sec) {
-    if (cmOwnSec && cmOwnSec.parentElement) cmOwnSec.remove();
-    cmSyncOwn();
-    const h3 = sec.querySelector("h3");
-    cmMount(sec, h3 ? h3.nextSibling : sec.firstChild);
-    return;
-  }
-  if (hasMuxed) { cmDrop(); return; }
-  if (!cmOwnSec || !tbl.contains(cmOwnSec)) {
-    cmOwnSec = document.createElement("section");
-    cmOwnSec.className = "ytaf-sec";
-    cmOwnSec.dataset.label = "Video + Audio";
-    cmOwnSec.setAttribute("data-cm-own", "1");
-    cmOwnSec.innerHTML = "<h3>Video + Audio <span>custom</span></h3>";
-    tbl.insertBefore(cmOwnSec, tbl.firstChild);
-  }
-  cmMount(cmOwnSec, null);
-  cmSyncOwn();
+  const sec = tbl.querySelector('section.ytaf-sec[data-label="Video + Audio"]');
+  if (!cmEligible() || !sec) { cmClose(false); cmDrop(); cmTotal(); return; }
+  const gb = sec.querySelector('.ytaf-row [data-key="' + CM_KEY + '"]');
+  const ghost = gb && gb.closest(".ytaf-row");
+  if (ghost) ghost.classList.add("ytaf-cm-ghost");
+  const h3 = sec.querySelector("h3");
+  cmMount(sec, h3 ? h3.nextSibling : sec.firstChild);
+  updateCur();
+  cmTotal();
 }
 
-// ---------- kaitkan ke pipeline panel (satu arah, tanpa duplikasi listener) ----------
+// ---------- kaitkan ke pipeline panel ----------
 const _cmRenderList = renderList;
-renderList = function (...a) { cmSync(); const r = _cmRenderList.apply(this, a); cmEnsure(); return r; };
+renderList = function (...a) {
+  cmSync();
+  let ghost = null;
+  if (cmEligible()) {
+    const base = cmVideos()[0];
+    ghost = Object.assign({}, base, { kind: "muxed", itag: 900001, trackId: "",
+      acodec: base.acodec || "mp4a.40.2", container: "mp4" });
+    data.formats.push(ghost);
+  }
+  let r;
+  try { r = _cmRenderList.apply(this, a); }
+  finally {
+    if (ghost) { const i = data.formats.indexOf(ghost); if (i >= 0) data.formats.splice(i, 1); }
+  }
+  cmEnsure();
+  setTimeout(cmTotal, 0);
+  return r;
+};
 const _cmOpenDD = openDD;
 openDD = function (...a) { cmClose(false); return _cmOpenDD.apply(this, a); };
 const _cmCloseDD = closeDD;
