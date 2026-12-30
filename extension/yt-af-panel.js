@@ -1918,7 +1918,12 @@ void main(){
     for (const s of tbl.querySelectorAll("section.ytaf-sec:not([hidden]) h3"))
       if (s.getBoundingClientRect().bottom <= top) h3 = s;
     cur.hidden = !h3;
-    if (h3 && cur.innerHTML !== h3.innerHTML) cur.innerHTML = h3.innerHTML;
+    if (!h3) { cur.dataset.key = ""; return; }
+    if (cur.dataset.key !== h3.innerHTML) {
+      cur.dataset.key = h3.innerHTML;
+      cur.innerHTML = h3.innerHTML;
+      if (!RM) { cur.classList.remove("ytaf-swap"); void cur.offsetWidth; cur.classList.add("ytaf-swap"); }
+    }
   }
   updateCur = mmUpdateCur;
 
