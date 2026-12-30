@@ -5,7 +5,7 @@
   "minimum_chrome_version": "120",
   "permissions": ["downloads", "downloads.open", "storage", "alarms", "offscreen", "unlimitedStorage", "activeTab"],
   "host_permissions": ["*://*.youtube.com/*", "*://*.googlevideo.com/*"],
-  "action": { "default_title": "YT All Formats", "default_popup": "yt-af-popup.html" },
+  "action": { "default_icon": "icon.svg", "default_title": "Liquid Downloader", "default_popup": "yt-af-popup.html" },
   "background": { "service_worker": "yt-af-bg.js" },
   "content_scripts": [
     { "matches": ["*://*.youtube.com/*"], "js": ["yt-af-page.js"], "run_at": "document_start", "world": "MAIN" },

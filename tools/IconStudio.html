@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Liquid Cursor — Flat Studio · Tema Liquid-Downloader</title>
+<meta name="description" content="Ikon kursor flat dengan border radius, 9 tema dari Liquid-Downloader v2, tur tema dengan centang pilihan, dan ekspor SVG yang bertransisi tema sendiri via SMIL.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5.5l7 2.6 7-2.6-7 14z' fill='%2338e0c8' stroke='%2338e0c8' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --a:#38e0c8; --a-soft:#7ceadb; --a-deep:#0d9488; --b:#b0f5ea;
+  --a8:rgba(56,224,200,.08); --a14:rgba(56,224,200,.14); --a20:rgba(56,224,200,.20);
+  --a30:rgba(56,224,200,.30); --a45:rgba(56,224,200,.45);
+  --ok:#34d399; --warn:#fbbf24; --danger:#fb7185; --info:#38bdf8;
+  --surface:rgba(8,32,38,.72); --surface2:rgba(10,40,46,.55);
+  --tx:#e7fbf7; --tx2:#9fc9c3; --tx3:#5d8a85;
+  --disp:'Space Grotesk',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  --body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--body);color:var(--tx);background:linear-gradient(180deg,#031014,#020a0c 45%,#03121a);min-height:100vh;overflow-x:hidden;line-height:1.55}
+::selection{background:var(--a45);color:#04211d}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#04161a;border-radius:99px}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--a-deep),var(--a));border-radius:99px;border:2px solid #04161a}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--a),var(--a-soft))}
+*{scrollbar-width:thin;scrollbar-color:var(--a-deep) #04161a}
+.aurora{position:fixed;inset:-12%;z-index:0;pointer-events:none}
+.aurora i{position:absolute;border-radius:50%;filter:blur(72px);opacity:.55}
+.aurora .a1{width:58vw;height:58vw;left:-12vw;top:-16vw;background:radial-gradient(circle,var(--a20),transparent 65%);animation:drift1 26s ease-in-out infinite alternate}
+.aurora .a2{width:46vw;height:46vw;right:-10vw;bottom:-14vw;background:radial-gradient(circle,var(--a14),transparent 65%);animation:drift2 21s ease-in-out infinite alternate}
+.aurora .a3{width:40vw;height:40vw;left:32vw;top:34vh;background:radial-gradient(circle,var(--a14),transparent 65%);animation:drift3 30s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate(9vw,7vh) scale(1.12)}}
+@keyframes drift2{to{transform:translate(-7vw,-6vh) scale(.92)}}
+@keyframes drift3{to{transform:translate(-6vw,5vh) scale(1.08)}}
+.grain{position:fixed;inset:0;z-index:40;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");background-size:180px 180px}
+header{position:fixed;top:0;left:0;right:0;z-index:100;height:68px;display:flex;align-items:center;gap:22px;padding:0 clamp(16px,3vw,32px);transition:background .3s,border-color .3s,box-shadow .3s;border-bottom:1px solid transparent}
+header.scrolled{background:rgba(3,16,20,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:var(--a14);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--tx)}
+.brand svg{filter:drop-shadow(0 0 8px var(--a45))}
+.brand b{font-family:var(--disp);font-weight:700;font-size:17px;letter-spacing:.2px}
+.brand em{font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:var(--a-soft);border:1px solid var(--a30);background:var(--a8);padding:3px 8px;border-radius:99px}
+nav{display:flex;gap:4px;margin-left:8px}
+nav a{color:var(--tx2);text-decoration:none;font-size:13.5px;font-weight:600;padding:8px 13px;border-radius:10px;transition:.2s}
+nav a:hover{color:var(--tx);background:var(--a8)}
+nav a.active{color:var(--a-soft);background:var(--a14)}
+.hactions{margin-left:auto;display:flex;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:12px;border:1px solid transparent;font-family:var(--body);font-weight:600;font-size:13.5px;cursor:pointer;transition:transform .15s,box-shadow .2s,background .2s,border-color .2s;color:var(--tx);background:var(--surface2)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--a),var(--b));color:#04211d;box-shadow:0 6px 24px var(--a30);border:none}
+.btn.primary:hover{transform:translateY(-1px);box-shadow:0 10px 32px var(--a45)}
+.btn.ghost{border-color:var(--a20)}
+.btn.ghost:hover{border-color:var(--a45);background:var(--a8)}
+.btn.accent{background:var(--a14);border-color:var(--a30);color:var(--a-soft)}
+.btn.accent:hover{background:var(--a20);border-color:var(--a45)}
+.btn.small{padding:7px 12px;font-size:12.5px;border-radius:10px}
+.btn.wide{width:100%}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px;border-radius:8px}
+main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:108px clamp(16px,3vw,28px) 40px}
+section{scroll-margin-top:96px}
+.intro{margin-bottom:26px}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;color:var(--a-soft);display:flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:26px;height:2px;background:linear-gradient(90deg,var(--a),var(--b));border-radius:2px}
+h1{font-family:var(--disp);font-weight:700;font-size:clamp(30px,4.6vw,46px);line-height:1.12;margin:10px 0 10px;letter-spacing:-.5px}
+h1 .grad{background:linear-gradient(90deg,var(--a-soft),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.intro p{color:var(--tx2);font-size:15.5px;max-width:68ch}
+.intro p a{color:var(--a-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;color:var(--tx2);border:1px solid var(--a20);background:var(--surface2);padding:6px 12px;border-radius:99px}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--a);box-shadow:0 0 8px var(--a);animation:blink 2.2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+.workbench{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:26px;align-items:start}
+.stage{position:relative;width:100%;max-width:600px;aspect-ratio:1/1;margin-inline:auto;border-radius:30px;overflow:hidden;border:1px solid var(--a20);background:radial-gradient(120% 100% at 50% 0%,#07222a 0%,#04141a 55%,#031014 100%);box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 1px 0 var(--a14);cursor:crosshair}
+.stage.pulse{animation:pulseGlow .6s ease}
+@keyframes pulseGlow{30%{box-shadow:0 0 0 3px var(--a45),0 30px 90px var(--a30)}}
+.checker{position:absolute;inset:0;background:repeating-conic-gradient(#0b2227 0% 25%,#07181d 0% 50%) 0 0/28px 28px;opacity:.55;transition:opacity .35s}
+.checker.off{opacity:0}
+.stage-glow{position:absolute;inset:-20%;pointer-events:none;background:radial-gradient(closest-side at 50% 62%,var(--a14),transparent 72%)}
+.stage-svg{position:absolute;inset:9% 12% 15%;display:grid;place-items:center;will-change:transform;transform-style:preserve-3d}
+.stage-svg svg{width:100%;height:auto;max-height:100%;display:block;filter:drop-shadow(0 26px 54px rgba(0,0,0,.55))}
+.burst-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.burst-p{position:absolute;pointer-events:none;filter:drop-shadow(0 0 6px var(--a45))}
+.stage-hud{position:absolute;left:14px;right:14px;bottom:14px;display:flex;gap:8px;align-items:center}
+.stage-hud .btn{background:rgba(4,20,25,.75);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-color:var(--a20)}
+.stage-hud .hint{margin-left:auto;font-size:11px;color:var(--tx3);font-family:var(--mono)}
+.pause-flag{position:absolute;top:14px;right:14px;font-family:var(--mono);font-size:11.5px;color:var(--warn);border:1px solid rgba(251,191,36,.4);background:rgba(30,22,4,.7);padding:5px 11px;border-radius:99px;opacity:0;transform:translateY(-6px);transition:.25s;pointer-events:none}
+.pause-flag.show{opacity:1;transform:none}
+.stage-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:12.5px;color:var(--tx2)}
+.stage-meta b{color:var(--a-soft);font-weight:600}
+.panel{position:sticky;top:92px;display:flex;flex-direction:column;max-height:calc(100vh - 116px);background:var(--surface);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--a20);border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.4),inset 0 1px 0 var(--a14);overflow:hidden}
+.panel-head{padding:18px 20px 14px;border-bottom:1px solid var(--a14)}
+.panel-head h2{font-family:var(--disp);font-size:17px;font-weight:700}
+.panel-head p{font-size:12.5px;color:var(--tx2);margin:2px 0 12px}
+.panel-head .row{display:flex;gap:8px}
+.panel-head .row .btn{flex:1}
+.panel-scroll{flex:1;min-height:0;overflow-y:auto;padding:4px 20px 18px}
+.grp{border-top:1px solid var(--a14);padding:14px 0 4px;margin-top:10px}
+.grp:first-child{border-top:none;margin-top:4px}
+.grp h3{font-size:10.5px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--tx3);display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.grp h3 i{width:7px;height:7px;border-radius:2px;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 0 8px var(--a45)}
+.ctl{margin-bottom:13px;transition:opacity .25s}
+.ctl.off{opacity:.38;pointer-events:none}
+.ctl-top{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;margin-bottom:5px}
+.ctl-top output{font-family:var(--mono);font-size:12px;color:var(--a-soft)}
+.ctl select{width:100%}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:26px;background:transparent;cursor:pointer}
+input[type=range]:disabled{cursor:not-allowed}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--a) 0%,var(--b) var(--p,50%),rgba(94,234,212,.13) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:#eafffb;border:2px solid var(--a);box-shadow:0 0 10px var(--a45);transition:transform .15s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.18)}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:rgba(94,234,212,.13)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--a),var(--b))}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#eafffb;border:2px solid var(--a);box-shadow:0 0 10px var(--a45)}
+.trow{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;margin-bottom:12px}
+.switch{position:relative;width:44px;height:25px;border-radius:99px;border:1px solid var(--a20);background:rgba(94,234,212,.08);cursor:pointer;transition:.2s;flex:none}
+.switch i{position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#6f9e97;transition:.22s}
+.switch[aria-pressed=true]{background:var(--a20);border-color:var(--a45)}
+.switch[aria-pressed=true] i{transform:translateX(19px);background:#eafffb;box-shadow:0 0 10px var(--a)}
+.crow{display:flex;gap:9px;align-items:center;margin-bottom:13px}
+input[type=color]{width:46px;height:36px;border:1px solid var(--a20);border-radius:10px;background:var(--surface2);padding:2px;cursor:pointer;flex:none}
+input[type=color]::-webkit-color-swatch-wrapper{padding:2px}
+input[type=color]::-webkit-color-swatch{border:none;border-radius:7px}
+select{appearance:none;-webkit-appearance:none;flex:1;min-width:0;padding:9px 32px 9px 12px;border-radius:10px;border:1px solid var(--a20);
+  background:var(--surface2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235eead4' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center;
+  color:var(--tx);font-family:var(--body);font-size:13px;font-weight:600;cursor:pointer;transition:border-color .2s}
+select:hover{border-color:var(--a45)}
+select option{background:#062024;color:var(--tx)}
+/* ── daftar tema Liquid-Downloader ── */
+.tlist-tools{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.tlist-tools .btn{padding:4px 10px;font-size:11px;border-radius:8px}
+#themeCount{margin-left:auto;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--a-soft)}
+.theme-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;max-height:272px;overflow-y:auto;padding-right:2px}
+.titem{display:flex;align-items:center;gap:8px;border:1px solid var(--a14);background:var(--surface2);border-radius:10px;padding:6px 9px;transition:border-color .2s,background .2s}
+.titem:hover{border-color:var(--a30)}
+.titem.active{border-color:var(--a45);background:var(--a8)}
+.tcheck{width:15px;height:15px;accent-color:var(--a);cursor:pointer;flex:none}
+.tapply{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:none;color:var(--tx);font-family:var(--body);font-weight:600;font-size:12.5px;cursor:pointer;padding:2px 0;text-align:left}
+.tapply .sw{width:13px;height:13px;border-radius:4px;flex:none;border:1px solid rgba(255,255,255,.25);box-shadow:0 0 8px var(--a30)}
+.tapply span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.titem.active .tapply span{color:var(--a-soft)}
+.thex{font-family:var(--mono);font-size:10.5px;color:var(--tx3);flex:none}
+.tcolor{width:32px;height:26px;padding:1px;border-radius:8px;flex:none}
+.exp-stack{display:grid;gap:9px;margin-top:4px}
+.note{font-size:11.5px;color:var(--tx3);margin-top:10px;line-height:1.5}
+.note.flat-note{color:var(--a-soft);border:1px dashed var(--a30);background:var(--a8);border-radius:10px;padding:8px 11px;margin:2px 0 12px}
+.code-sec{margin-top:56px}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.sec-head h2{font-family:var(--disp);font-size:clamp(21px,2.6vw,27px);font-weight:700}
+.sec-head p{color:var(--tx2);font-size:13.5px;margin-top:3px;max-width:62ch}
+.sec-head .right{display:flex;gap:10px;align-items:center}
+.code-wrap{border:1px solid var(--a20);border-radius:18px;background:rgba(3,17,20,.85);overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.code-bar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--a14);font-family:var(--mono);font-size:11.5px;color:var(--tx3)}
+.code-bar .cd{width:9px;height:9px;border-radius:50%}
+.code-bar .fname{margin-left:6px;color:var(--tx2)}
+.code-bar .kb{margin-left:auto;color:var(--a-soft)}
+pre{max-height:430px;overflow:auto;padding:16px 18px;font-family:var(--mono);font-size:12.3px;line-height:1.6;color:#bfeee6;white-space:pre;tab-size:2}
+.anatomi{margin-top:60px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--surface);border:1px solid var(--a20);border-radius:20px;padding:20px;transition:transform .3s,border-color .3s,box-shadow .3s}
+.card:hover{transform:translateY(-4px);border-color:var(--a45);box-shadow:0 18px 44px rgba(0,0,0,.4),0 0 0 1px var(--a20)}
+.card .mini{height:118px;display:grid;place-items:center;border-radius:14px;background:radial-gradient(90% 100% at 50% 0%,#07222a,#04141a);border:1px solid var(--a14);margin-bottom:15px}
+.card h3{font-family:var(--disp);font-size:16.5px;font-weight:700;margin-bottom:6px}
+.card h3 span{color:var(--a-soft)}
+.card p{font-size:13.5px;color:var(--tx2)}
+.card p a{color:var(--a-soft)}
+footer{position:relative;z-index:2;border-top:1px solid var(--a14);margin-top:64px;padding:26px clamp(16px,3vw,28px);display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;max-width:1240px;margin-inline:auto;font-size:12.5px;color:var(--tx3)}
+footer b{color:var(--tx2);font-weight:600}
+footer a{color:var(--a-soft);text-decoration:none}
+#toasts{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,460px);pointer-events:none}
+.toast{display:flex;align-items:center;gap:10px;background:rgba(4,20,25,.92);backdrop-filter:blur(10px);border:1px solid var(--a20);border-left:3px solid var(--ok);padding:10px 16px;border-radius:12px;font-size:13.5px;font-weight:600;box-shadow:0 14px 40px rgba(0,0,0,.5);animation:toastIn .28s cubic-bezier(.2,.9,.3,1.2)}
+.toast.info{border-left-color:var(--info)} .toast.warn{border-left-color:var(--warn)} .toast.danger{border-left-color:var(--danger)}
+.toast.out{opacity:0;transform:translateY(8px);transition:.3s}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.95)}}
+.reveal{opacity:0;transform:translateY(20px)}
+.reveal.in{opacity:1;transform:none;transition:opacity .7s cubic-bezier(.2,.7,.3,1),transform .7s cubic-bezier(.2,.7,.3,1)}
+.hide{display:none!important}
+noscript div{padding:100px 24px;text-align:center;color:var(--warn)}
+@media (max-width:1080px){
+  .workbench{grid-template-columns:1fr}
+  .panel{position:static;max-height:none}
+  .panel-scroll{max-height:none;overflow:visible}
+  .cards{grid-template-columns:1fr}
+}
+@media (max-width:860px){nav{display:none}}
+@media (max-width:560px){
+  .stage-hud .hint{display:none}
+  .brand em{display:none}
+  #soundBtn span.lbl{display:none}
+  main{padding-top:92px}
+}
+@media (prefers-reduced-motion:reduce){
+  .aurora i,.chip .dot{animation:none}
+  .reveal{opacity:1;transform:none;transition:none}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header id="topbar">
+  <a class="brand" href="#studio" aria-label="Liquid Cursor — Flat Studio">
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5l7 2.6 7-2.6-7 14z" fill="#38e0c8" stroke="#38e0c8" stroke-width="2.4" stroke-linejoin="round"/><path d="M20.5 15.5l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z" fill="#b0f5ea"/></svg>
+    <b>Liquid Cursor</b><em>Flat Studio</em>
+  </a>
+  <nav aria-label="Navigasi">
+    <a href="#studio" class="active">Studio</a><a href="#kode">Kode</a><a href="#anatomi">Anatomi</a>
+  </nav>
+  <div class="hactions">
+    <button id="soundBtn" class="btn ghost small" aria-pressed="true" title="Suara aktif — klik untuk membisukan">
+      <svg id="sndOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12"/></svg>
+      <svg id="sndOff" class="hide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M16 9l6 6M22 9l-6 6"/></svg>
+      <span class="lbl" id="sndLabel">Suara</span>
+    </button>
+    <button id="dlTop" class="btn primary small">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>
+      Unduh SVG
+    </button>
+  </div>
+</header>
+
+<main>
+  <section id="studio">
+    <div class="intro reveal in">
+      <div class="eyebrow">Ikon Animasi · SMIL Murni</div>
+      <h1>Flat solid, <span class="grad">9 tema Liquid</span>.</h1>
+      <p>Sembilan tema diambil persis dari <a href="https://github.com/Velcent/Liquid-Downloader/blob/v2/yt-af-panel.js" target="_blank" rel="noopener">Liquid-Downloader v2</a> — Dark, Light, Pink, Green, Purple, Blue, Yellow, Orange, Teal. Centang tema yang ingin diputar di tur, atur durasi transisi &amp; jedanya, lalu unduh: berkas SVG-nya bertransisi tema sendiri lewat SMIL, tanpa JavaScript.</p>
+      <div class="chips">
+        <span class="chip"><span class="dot"></span><span id="chipSpark">5 spark aktif</span></span>
+        <span class="chip"><span class="dot"></span><span id="chipStyle">Gaya: Flat solid</span></span>
+        <span class="chip"><span class="dot"></span><span id="chipTour">Tur: 9 tema</span></span>
+        <span class="chip"><span class="dot"></span><span id="chipTheme">Transisi 2 dtk</span></span>
+        <span class="chip"><span class="dot"></span><span id="chipBytes">… KB</span></span>
+        <span class="chip">Ekspor = SMIL · tanpa JS</span>
+      </div>
+    </div>
+
+    <div class="workbench">
+      <div class="stage-col reveal in">
+        <div class="stage" id="stage" tabindex="0" aria-label="Pratinjau ikon. Spasi: jeda atau putar. B: kejutan sparkle. T: tur tema. Klik: percikan.">
+          <div class="checker" id="checker"></div>
+          <div class="stage-glow"></div>
+          <div class="stage-svg" id="stageSvg"></div>
+          <div class="burst-layer" id="burstLayer"></div>
+          <span class="pause-flag" id="pauseFlag">⏸ Jeda</span>
+          <div class="stage-hud">
+            <button id="pauseBtn" class="btn small" aria-pressed="false"><span id="pauseIco">⏸</span>&nbsp;<span id="pauseLabel">Jeda</span></button>
+            <button id="burstBtn" class="btn small">✦ Kejutan</button>
+            <span class="hint">Spasi = jeda · B = kejutan · T = tur tema</span>
+          </div>
+        </div>
+        <div class="stage-meta">
+          <span>Pratinjau langsung · <b>animasi SMIL</b> berjalan di dalam SVG itu sendiri</span>
+          <span id="sparkDurChip">≈ 2,8 dtk / spark</span>
+        </div>
+      </div>
+
+      <aside class="panel reveal in" id="panel" aria-label="Kontrol langsung">
+        <div class="panel-head">
+          <h2>Kontrol Langsung</h2>
+          <p>Setiap geseran diterapkan seketika — dan ikut tersimpan.</p>
+          <div class="row">
+            <button id="resetBtn" class="btn ghost small">↺ Reset</button>
+            <button id="randBtn" class="btn accent small">✦ Acak</button>
+          </div>
+        </div>
+        <div class="panel-scroll">
+          <div class="grp">
+            <h3><i></i>Sparkle</h3>
+            <div class="ctl"><div class="ctl-top"><label for="cCount">Jumlah spark</label><output id="oCount">5</output></div>
+              <input type="range" id="cCount" min="0" max="8" step="1" value="5"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cSpeed">Kecepatan spark</label><output id="oSpeed">×1</output></div>
+              <input type="range" id="cSpeed" min="0.4" max="2.5" step="0.05" value="1"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cSize">Ukuran spark</label><output id="oSize">×1</output></div>
+              <input type="range" id="cSize" min="0.5" max="2" step="0.05" value="1"></div>
+          </div>
+          <div class="grp">
+            <h3><i></i>Kursor</h3>
+            <div class="ctl">
+              <div class="ctl-top"><label for="cStyle">Gaya ikon</label></div>
+              <select id="cStyle" aria-label="Gaya ikon">
+                <option value="flat">Flat solid</option>
+                <option value="gelap">Kaca gelap — seperti latar</option>
+                <option value="teal">Kaca berwarna</option>
+                <option value="outline">Outline neon</option>
+              </select>
+            </div>
+            <p class="note flat-note" id="flatNote">Mode flat: gradien kaca &amp; sapuan kilau dimatikan otomatis — tinggal warna solid, outline, dan radius.</p>
+            <div class="ctl"><div class="ctl-top"><label for="cScale">Skala kursor</label><output id="oScale">100%</output></div>
+              <input type="range" id="cScale" min="0.6" max="1.4" step="0.01" value="1"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cCorner">Border radius ikon</label><output id="oCorner">8 px</output></div>
+              <input type="range" id="cCorner" min="0" max="24" step="0.5" value="8"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cOutline">Tebal outline ikon</label><output id="oOutline">0 px</output></div>
+              <input type="range" id="cOutline" min="0" max="6" step="0.25" value="0"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cGlass">Ketebalan kaca</label><output id="oGlass">100%</output></div>
+              <input type="range" id="cGlass" min="0.1" max="1.6" step="0.05" value="1"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cGlow" id="glowLabel">Glow spark &amp; bingkai</label><output id="oGlow">100%</output></div>
+              <input type="range" id="cGlow" min="0" max="2" step="0.05" value="1"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cSheen">Sapuan kilau</label><output id="oSheen">×1</output></div>
+              <input type="range" id="cSheen" min="0" max="2" step="0.05" value="1"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cBob">Irama melayang</label><output id="oBob">×1</output></div>
+              <input type="range" id="cBob" min="0.4" max="2" step="0.05" value="1"></div>
+          </div>
+          <div class="grp">
+            <h3><i></i>Bingkai &amp; Latar</h3>
+            <div class="ctl"><div class="ctl-top"><label for="cFrame">Border radius bingkai</label><output id="oFrame">52 px</output></div>
+              <input type="range" id="cFrame" min="0" max="120" step="1" value="52"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cBg">Opasitas latar</label><output id="oBg">62%</output></div>
+              <input type="range" id="cBg" min="0" max="1" step="0.01" value="0.62"></div>
+            <div class="trow"><span>Pola titik</span><button class="switch" id="tDots" aria-pressed="true" aria-label="Pola titik"><i></i></button></div>
+            <div class="trow"><span>Papan transparansi</span><button class="switch" id="tChecker" aria-pressed="true" aria-label="Papan transparansi"><i></i></button></div>
+          </div>
+          <div class="grp">
+            <h3><i></i>Tema Liquid-Downloader</h3>
+            <div class="tlist-tools">
+              <button id="btnAllThemes" class="btn ghost small">✓ Semua</button>
+              <button id="btnNoThemes" class="btn ghost small">✕ Kosong</button>
+              <span id="themeCount">9/9 dicentang</span>
+            </div>
+            <div class="theme-list" id="themeList" aria-label="Daftar tema — centang untuk tur, klik nama untuk menerapkan"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cThemeDur">Durasi transisi tema</label><output id="oThemeDur">2 dtk</output></div>
+              <input type="range" id="cThemeDur" min="0" max="8" step="0.5" value="2"></div>
+            <div class="ctl"><div class="ctl-top"><label for="cHold">Jeda per tema</label><output id="oHold">1,5 dtk</output></div>
+              <input type="range" id="cHold" min="0" max="6" step="0.5" value="1.5"></div>
+            <button id="tourBtn" class="btn accent wide" aria-pressed="false"><span id="tourIco">▶</span>&nbsp;<span id="tourLabel">Tur tema otomatis</span></button>
+            <p class="note">Centang = ikut diputar di tur &amp; ekspor. Klik nama tema = terapkan langsung dengan transisi. Jeda = waktu diam di tiap tema sebelum melebur ke tema berikutnya.</p>
+          </div>
+          <div class="grp">
+            <h3><i></i>Ekspor</h3>
+            <div class="trow"><span>Tur tema di berkas SVG</span><button class="switch" id="tExportTour" aria-pressed="true" aria-label="Sertakan tur tema pada berkas SVG ekspor"><i></i></button></div>
+            <div class="crow">
+              <select id="cExport" aria-label="Ukuran ekspor">
+                <option value="240">240 × 240 px</option>
+                <option value="480">480 × 480 px</option>
+                <option value="960">960 × 960 px</option>
+              </select>
+            </div>
+            <div class="exp-stack">
+              <button id="dlBtn" class="btn primary">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>
+                Unduh .svg
+              </button>
+              <button id="copyBtn" class="btn ghost">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Salin kode
+              </button>
+            </div>
+            <p class="note" id="exportNote">Tur aktif: berkas SVG berputar sendiri melewati tema yang dicentang — warna body, rim, spark, glow, dan latar dianimasikan via SMIL (tanpa JS). Dimulai dari tema yang sedang aktif.</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="kode" class="code-sec reveal">
+    <div class="sec-head">
+      <div>
+        <h2>Kode SVG terkini</h2>
+        <p>Disinkronkan dengan kontrol — elemen <em>&lt;animate&gt;</em> warna yang terlihat di sini adalah tur tema yang ikut ter-ekspor.</p>
+      </div>
+      <div class="right">
+        <span class="chip" id="codeBytes">… KB</span>
+        <button id="copy2" class="btn ghost small">⧉ Salin</button>
+      </div>
+    </div>
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="cd" style="background:#fb7185"></span><span class="cd" style="background:#fbbf24"></span><span class="cd" style="background:#34d399"></span>
+        <span class="fname">liquid-cursor-flat.svg</span>
+        <span class="kb">tersinkron ●</span>
+      </div>
+      <pre id="codeView"><code id="codeText">Memuat…</code></pre>
+    </div>
+  </section>
+
+  <section id="anatomi" class="anatomi reveal">
+    <div class="sec-head">
+      <div>
+        <h2>Anatomi tur tema</h2>
+        <p>Tiga keputusan yang membuat ikon ini hidup di studio maupun di berkas ekspornya.</p>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <div class="mini">
+          <svg width="128" height="96" viewBox="0 0 128 96" aria-hidden="true">
+            <rect x="12" y="10" width="32" height="76" rx="12" fill="#0b0e13" stroke="#e9c87e" stroke-width="1.6"/>
+            <rect x="48" y="10" width="32" height="76" rx="12" fill="#160d12" stroke="#ff7fb0" stroke-width="1.6"/>
+            <rect x="84" y="10" width="32" height="76" rx="12" fill="#071110" stroke="#38e0c8" stroke-width="1.6"/>
+            <path d="M20,32 L28,35 L36,32 L28,56 Z" fill="#e9c87e" stroke="#e9c87e" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M56,32 L64,35 L72,32 L64,56 Z" fill="#ff7fb0" stroke="#ff7fb0" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M92,32 L100,35 L108,32 L100,56 Z" fill="#38e0c8" stroke="#38e0c8" stroke-width="4" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h3><span>01</span> · Tema asli dari repo</h3>
+        <p>Palet dibangun dari objek <em>THEMES</em> di <a href="https://github.com/Velcent/Liquid-Downloader/blob/v2/yt-af-panel.js" target="_blank" rel="noopener">yt-af-panel.js v2</a>: <em>acc</em> untuk body kursor, <em>acc2</em> untuk rim &amp; spark, <em>tint</em> untuk latar pill — termasuk tema Light yang terang. Sembilan tema, plus satu slot Kustom.</p>
+      </div>
+      <div class="card">
+        <div class="mini">
+          <svg width="128" height="96" viewBox="0 0 128 96" aria-hidden="true">
+            <rect x="18" y="14" width="92" height="18" rx="9" fill="none" stroke="#5d8a85" stroke-width="1.4"/>
+            <rect x="24" y="19" width="8" height="8" rx="2" fill="#38e0c8"/>
+            <rect x="38" y="19" width="8" height="8" rx="2" fill="#38e0c8"/>
+            <rect x="52" y="19" width="8" height="8" rx="2" fill="none" stroke="#5d8a85" stroke-width="1.4"/>
+            <circle cx="76" cy="23" r="4" fill="#e9c87e"/><circle cx="90" cy="23" r="4" fill="#ff7fb0"/><circle cx="104" cy="23" r="4" fill="#5eb0ff"/>
+            <path d="M24 52h80" stroke="#5d8a85" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 5"/>
+            <path d="M28 70 L40,74 L52,70 L40,90 Z" fill="#e9c87e" stroke="#e9c87e" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M76 70 L88,74 L100,70 L88,90 Z" fill="#ff7fb0" stroke="#ff7fb0" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M56 78h14m0 0-4-4m4 4-4 4" stroke="#b0f5ea" stroke-width="2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h3><span>02</span> · Centang &amp; putar</h3>
+        <p>Checkbox menentukan tema mana yang ikut tur — minimal dua. Durasi transisi (0–8 dtk) mengatur lamanya peleburan, jeda (0–6 dtk) lamanya diam di tiap tema. Tur studio menginterpolasi seluruh palet (body, tint, spark, glow) secara bersamaan.</p>
+      </div>
+      <div class="card">
+        <div class="mini">
+          <svg width="128" height="96" viewBox="0 0 128 96" aria-hidden="true">
+            <rect x="20" y="16" width="88" height="64" rx="16" fill="#0b0e13" stroke="#e9c87e" stroke-width="1.8"/>
+            <path d="M48,32 L64,38 L80,32 L64,66 Z" fill="#e9c87e" stroke="#e9c87e" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M30 88h68" stroke="url(#tg2)" stroke-width="3" stroke-linecap="round"/>
+            <text x="64" y="12" text-anchor="middle" font-family="monospace" font-size="8" fill="#5eead4">&lt;animate values="gold;pink;teal"&gt;</text>
+            <defs><linearGradient id="tg2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9c87e"/><stop offset=".5" stop-color="#ff7fb0"/><stop offset="1" stop-color="#38e0c8"/></linearGradient></defs>
+          </svg>
+        </div>
+        <h3><span>03</span> · Ekspor yang hidup</h3>
+        <p>Saat <em>Tur tema di berkas SVG</em> aktif, tiap warna diberi <em>&lt;animate&gt;</em> SMIL: values berisi palet tema tercentang, keyTimes menahan lalu melebur (spline). Berkas berdiri sendiri — dibuka di browser mana pun ia berputar tema tanpa JS, mulai dari tema aktifmu.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span><b>Liquid Cursor — Flat Studio</b> · tema dari <a href="https://github.com/Velcent/Liquid-Downloader/tree/v2" target="_blank" rel="noopener">Velcent/Liquid-Downloader v2</a></span>
+  <span>Ekspor = SMIL murni · buka berkasnya di browser untuk melihat animasi &amp; tur temanya</span>
+</footer>
+
+<div id="toasts" aria-live="polite"></div>
+<noscript><div>Aktifkan JavaScript untuk menjalankan studio pratinjau ini.</div></noscript>
+
+<script>
+(function(){
+'use strict';
+/* ═════════ util ═════════ */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const NS='http://www.w3.org/2000/svg';
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const setA=(el,n,v)=>{v=String(v); if(el.getAttribute(n)!==v) el.setAttribute(n,v);};
+const fmtX=v=>'×'+(Math.round(v*100)/100).toString().replace('.',',');
+const pct=v=>Math.round(v*100)+'%';
+const px=v=>String(v).replace('.',',')+' px';
+const dtk=v=>String(v).replace('.',',')+' dtk';
+const kbFmt=b=>(b/1024).toFixed(1).replace('.',',')+' KB';
+function hexToRgb(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+function hexToHsl(hex){let[r,g,b]=hexToRgb(hex).map(v=>v/255);const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0,l=(mx+mn)/2;
+  if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);
+    if(mx===r)h=(g-b)/d+(g<b?6:0);else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h/=6;}
+  return[h,s,l];}
+function hslToHex(h,s,l){h=((h%1)+1)%1;const f=n=>{const k=(n+h*12)%12;const c=l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(c*255).toString(16).padStart(2,'0');};
+  return '#'+f(0)+f(8)+f(4);}
+function mixHex(a,b,t){const A=hexToRgb(a),B=hexToRgb(b);
+  return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('');}
+/* path poligon dengan border radius geometris per-vertex */
+const CUR_PTS=[[58,76],[120,100],[182,76],[120,188]];
+function roundedPath(pts,r){
+  const f=p=>p[0].toFixed(2)+','+p[1].toFixed(2);
+  if(r<=0.01)return 'M'+pts.map(f).join(' L')+' Z';
+  const n=pts.length;let d='';
+  for(let i=0;i<n;i++){
+    const p=pts[i],a=pts[(i-1+n)%n],b=pts[(i+1)%n];
+    const v1=[p[0]-a[0],p[1]-a[1]],v2=[b[0]-p[0],b[1]-p[1]];
+    const l1=Math.hypot(v1[0],v1[1]),l2=Math.hypot(v2[0],v2[1]);
+    const t=Math.min(r,l1*.42,l2*.42);
+    const pA=[p[0]-v1[0]/l1*t,p[1]-v1[1]/l1*t],pB=[p[0]+v2[0]/l2*t,p[1]+v2[1]/l2*t];
+    d+=(i?' L':'M')+f(pA)+' Q'+f(p)+' '+f(pB);
+  }
+  return d+' Z';
+}
+
+/* ═════════ tema — persis THEMES di yt-af-panel.js (Liquid-Downloader v2) ═════════ */
+const THEMES={
+  dark:  {name:'Dark',  light:false,tint:'#0b0e13',acc:'#e9c87e',acc2:'#f6e3b4',spark:['#f6e3b4','#e9c87e','#ffffff']},
+  light: {name:'Light', light:true, tint:'#f7f3ea',acc:'#8f6128',acc2:'#b5813a',spark:['#b5813a','#8f6128','#ffffff']},
+  pink:  {name:'Pink',  light:false,tint:'#160d12',acc:'#ff7fb0',acc2:'#ffc2d8',spark:['#ffc2d8','#ff7fb0','#fff1f7']},
+  green: {name:'Green', light:false,tint:'#0a120d',acc:'#3ddc97',acc2:'#a9f0cf',spark:['#a9f0cf','#3ddc97','#ffffff']},
+  purple:{name:'Purple',light:false,tint:'#100c19',acc:'#b78cff',acc2:'#e0ccff',spark:['#e0ccff','#b78cff','#ffffff']},
+  blue:  {name:'Blue',  light:false,tint:'#0a0f18',acc:'#5eb0ff',acc2:'#bcdcff',spark:['#bcdcff','#5eb0ff','#ffffff']},
+  yellow:{name:'Yellow',light:false,tint:'#120e06',acc:'#ffcf4d',acc2:'#ffe9ad',spark:['#ffe9ad','#ffcf4d','#ffffff']},
+  orange:{name:'Orange',light:false,tint:'#130c06',acc:'#ff9448',acc2:'#ffd0a8',spark:['#ffd0a8','#ff9448','#ffffff']},
+  teal:  {name:'Teal',  light:false,tint:'#071110',acc:'#38e0c8',acc2:'#b0f5ea',spark:['#b0f5ea','#38e0c8','#ffffff']}
+};
+const ORDER=['dark','light','pink','green','purple','blue','yellow','orange','teal'];
+const ALL_IDS=[...ORDER,'custom'];
+const PAL_KEYS=['a050','a100','a200','a300','a400','a500','a600','a700','a800','dT','dM','dB','bgT','bgM','bgB','sp0','sp1','sp2'];
+function themePalette(t){
+  const acc=t.acc,acc2=t.acc2||mixHex(acc,'#ffffff',.55);
+  const[h,s]=hexToHsl(acc);const S=clamp(s,.35,1);const f=l=>hslToHex(h,S,l);
+  const tint=t.tint||hslToHex(h,S*.75,.06);
+  const[th,ts,tl]=hexToHsl(tint);const cl=v=>clamp(v,0,1);
+  const spark=t.spark||[acc2,acc,'#ffffff'];
+  return{a050:mixHex(acc2,'#ffffff',.6),a100:mixHex(acc2,'#ffffff',.3),a200:acc2,
+    a300:mixHex(acc2,acc,.45),a400:mixHex(acc,acc2,.25),a500:acc,a600:f(.42),a700:f(.32),a800:f(.24),
+    dT:hslToHex(th,cl(ts+.08),cl(tl+.11)),dM:hslToHex(th,ts,cl(tl+.055)),dB:hslToHex(th,ts,cl(tl+.02)),
+    bgT:hslToHex(th,ts,cl(tl+.05)),bgM:tint,bgB:hslToHex(th,ts,cl(tl-.025)),
+    sp0:spark[0],sp1:spark[1],sp2:spark[2]};
+}
+
+/* ═════════ data sparkle ═════════ */
+const SPARKS=[
+  {x:70, y:212,dx:-12,rise:172,dur:2.6,ph:.10,peak:1.7, rot:60, c:'sp0'},
+  {x:174,y:208,dx:12, rise:170,dur:2.9,ph:.48,peak:2.0, rot:-70,c:'sp1'},
+  {x:122,y:216,dx:-4, rise:178,dur:2.4,ph:.36,peak:1.5, rot:45, c:'sp2'},
+  {x:44, y:206,dx:-8, rise:150,dur:3.1,ph:.65,peak:1.2, rot:-50,c:'sp0'},
+  {x:198,y:214,dx:8,  rise:158,dur:2.7,ph:.72,peak:1.35,rot:55, c:'sp1'},
+  {x:96, y:220,dx:6,  rise:185,dur:3.3,ph:.80,peak:1.1, rot:80, c:'sp2'},
+  {x:150,y:222,dx:-6, rise:182,dur:2.5,ph:.06,peak:1.45,rot:-65,c:'sp0'},
+  {x:28, y:218,dx:10, rise:140,dur:3.5,ph:.33,peak:.9,  rot:40, c:'sp1'}
+];
+const sparkMarkup=SPARKS.map((s,i)=>{const beg=(-(s.ph*s.dur)).toFixed(3);return `
+  <g data-spark="${i}" transform="translate(${s.x},${s.y})">
+    <g opacity="0">
+      <animate data-t="1" attributeName="opacity" values="0;1;0.9;0" keyTimes="0;0.15;0.65;1" dur="${s.dur}s" begin="${beg}s" repeatCount="indefinite"/>
+      <animateTransform data-t="1" attributeName="transform" type="translate" values="0 0;${s.dx} ${-s.rise}" keyTimes="0;1" calcMode="spline" keySplines="0.3 0 0.45 1" dur="${s.dur}s" begin="${beg}s" repeatCount="indefinite"/>
+      <use href="#spk" xlink:href="#spk" data-c="${s.c}" data-cattr="fill" fill="#b0f5ea" filter="url(#sparkGlow)">
+        <animateTransform data-t="1" data-sc="${s.peak}" attributeName="transform" type="scale" values="0.5;${s.peak};0.35" keyTimes="0;0.4;1" calcMode="spline" keySplines="0.3 0 0.5 1;0.4 0 0.6 1" dur="${s.dur}s" begin="${beg}s" repeatCount="indefinite"/>
+        <animateTransform data-t="1" attributeName="transform" type="rotate" additive="sum" values="0;${s.rot}" dur="${s.dur}s" begin="${beg}s" repeatCount="indefinite"/>
+      </use>
+    </g>
+  </g>`;}).join('');
+const CUR_D=roundedPath(CUR_PTS,8);
+
+const SVG_TEMPLATE=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="240" viewBox="0 0 240 240" role="img" aria-labelledby="ict icd">
+  <title id="ict">Liquid Cursor — Flat Animated Icon</title>
+  <desc id="icd">Cursor flat solid dengan sudut membulat menghadap ke bawah, melayang halus, dengan 5 sparkle cepat naik dari bawah ke atas.</desc>
+  <defs>
+    <linearGradient id="bgG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" data-c="bgT" data-cattr="stop-color" stop-color="#0d1f1d"/>
+      <stop offset="0.55" data-c="bgM" data-cattr="stop-color" stop-color="#071110"/>
+      <stop offset="1" data-c="bgB" data-cattr="stop-color" stop-color="#040c0b"/>
+    </linearGradient>
+    <radialGradient id="blobG">
+      <stop offset="0" data-c="a600" data-cattr="stop-color" stop-color="#17a08c" stop-opacity="0.22"/>
+      <stop offset="1" data-c="a600" data-cattr="stop-color" stop-color="#17a08c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassDarkG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" data-c="dT" data-cattr="stop-color" stop-color="#123330" stop-opacity="0.7" data-glassop="" data-baseop="0.7"/>
+      <stop offset="0.45" data-c="dM" data-cattr="stop-color" stop-color="#0b201e" stop-opacity="0.55" data-glassop="" data-baseop="0.55"/>
+      <stop offset="1" data-c="dB" data-cattr="stop-color" stop-color="#081514" stop-opacity="0.8" data-glassop="" data-baseop="0.8"/>
+      <animateTransform data-bob="" data-base="4" attributeName="gradientTransform" type="translate" values="0 -0.1;0 0.1;0 -0.1" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="4s" repeatCount="indefinite"/>
+    </linearGradient>
+    <linearGradient id="glassG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" data-c="a050" data-cattr="stop-color" stop-color="#e2fbf7" stop-opacity="0.5" data-glassop="" data-baseop="0.5"/>
+      <stop offset="0.35" data-c="a200" data-cattr="stop-color" stop-color="#b0f5ea" stop-opacity="0.2" data-glassop="" data-baseop="0.2"/>
+      <stop offset="0.7" data-c="a500" data-cattr="stop-color" stop-color="#38e0c8" stop-opacity="0.16" data-glassop="" data-baseop="0.16"/>
+      <stop offset="1" data-c="a700" data-cattr="stop-color" stop-color="#0d9488" stop-opacity="0.42" data-glassop="" data-baseop="0.42"/>
+      <animateTransform data-bob="" data-base="4" attributeName="gradientTransform" type="translate" values="0 -0.12;0 0.12;0 -0.12" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="4s" repeatCount="indefinite"/>
+    </linearGradient>
+    <linearGradient id="rimG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" data-c="a100" data-cattr="stop-color" stop-color="#c8f8f0" stop-opacity="0.95"/>
+      <stop offset="0.5" data-c="a400" data-cattr="stop-color" stop-color="#54e3cf" stop-opacity="0.8"/>
+      <stop offset="1" data-c="a200" data-cattr="stop-color" stop-color="#b0f5ea" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="sheenGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="edgeG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" data-c="a100" data-cattr="stop-color" stop-color="#c8f8f0" stop-opacity="0"/>
+      <stop offset="0.5" data-c="a100" data-cattr="stop-color" stop-color="#c8f8f0" stop-opacity="0.5"/>
+      <stop offset="1" data-c="a100" data-cattr="stop-color" stop-color="#c8f8f0" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow id="glowShadow" dx="0" dy="0" stdDeviation="6" data-c="a500" data-cattr="flood-color" flood-color="#38e0c8" flood-opacity="0.55"/>
+    </filter>
+    <filter id="sparkGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feDropShadow id="sparkShadow" dx="0" dy="0" stdDeviation="3" data-c="a500" data-cattr="flood-color" flood-color="#38e0c8" flood-opacity="0.7"/>
+    </filter>
+    <filter id="borderGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow id="borderShadow" dx="0" dy="0" stdDeviation="4" data-c="a500" data-cattr="flood-color" flood-color="#38e0c8" flood-opacity="0.6"/>
+    </filter>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3"/></filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" data-c="a300" data-cattr="fill" fill="#7ceadb" opacity="0.06"/>
+    </pattern>
+    <path id="spk" d="M0,-7 C0.8,-2.5 2.5,-0.8 7,0 C2.5,0.8 0.8,2.5 0,7 C-0.8,2.5 -2.5,0.8 -7,0 C-2.5,-0.8 -0.8,-2.5 0,-7 Z"/>
+    <clipPath id="frame"><rect id="frameRect" width="240" height="240" rx="52"/></clipPath>
+    <mask id="curMask" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+      <path id="maskPath" data-curpath="" d="${CUR_D}" fill="#ffffff" stroke="#ffffff" stroke-width="9.5" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect id="bgRect" width="240" height="240" rx="52" fill="url(#bgG)" fill-opacity="0.62"/>
+  <rect id="dotsRect" width="240" height="240" rx="52" fill="url(#dots)"/>
+  <g clip-path="url(#frame)">
+    <g id="blobs">
+      <circle cx="120" cy="150" r="105" fill="url(#blobG)">
+        <animate attributeName="cy" values="150;142;150" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="7s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="58" cy="56" r="70" fill="url(#blobG)" opacity="0.7"/>
+      <ellipse cx="120" cy="58" rx="42" ry="26" fill="url(#blobG)">
+        <animate data-bob="" data-base="3.2" attributeName="opacity" values="0.5;1;0.5" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="3.2s" repeatCount="indefinite"/>
+      </ellipse>
+    </g>
+${sparkMarkup}
+    <ellipse cx="120" cy="207" rx="25" ry="4.5" data-c="a700" data-cattr="fill" fill="#0d9488" opacity="0.22" filter="url(#soft)">
+      <animate data-bob="" data-base="3.2" attributeName="rx" values="25;30;25" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="3.2s" repeatCount="indefinite"/>
+      <animate data-bob="" data-base="3.2" attributeName="opacity" values="0.22;0.4;0.22" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="3.2s" repeatCount="indefinite"/>
+    </ellipse>
+    <g id="curScale">
+      <g id="curGlowG" filter="none">
+        <g>
+          <animateTransform data-bob="" data-base="3.2" attributeName="transform" type="translate" values="0 0;0 8;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="3.2s" repeatCount="indefinite"/>
+          <g>
+            <animateTransform data-bob="" data-base="5.6" attributeName="transform" type="rotate" values="-1.6 120 132;1.6 120 132;-1.6 120 132" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="5.6s" repeatCount="indefinite"/>
+            <path id="curOutline" data-curpath="" d="${CUR_D}" fill="none" data-c="a800" data-cattr="stroke" stroke="#155e54" stroke-width="9.5" stroke-linejoin="round" display="none"/>
+            <path id="curRim" data-curpath="" d="${CUR_D}" fill="none" stroke="url(#rimG)" stroke-width="13" stroke-linejoin="round" display="none"/>
+            <path id="curBody" data-curpath="" d="${CUR_D}" fill="#38e0c8" stroke="#38e0c8" stroke-width="9.5" stroke-linejoin="round"/>
+            <path id="curHair" data-curpath="" d="${CUR_D}" fill="none" data-c="a050" data-cattr="stroke" stroke="#e2fbf7" stroke-width="1.6" stroke-linejoin="round" opacity="0.5" data-glassop="" data-baseop="0.5" display="none"/>
+            <g mask="url(#curMask)">
+              <ellipse id="innerTint" cx="120" cy="140" rx="58" ry="66" fill="url(#blobG)" opacity="0.9" display="none"/>
+              <g id="sheenWrap" display="none">
+                <g>
+                  <animateTransform data-sheen="" data-base="3.6" attributeName="transform" type="translate" values="0 0;310 0;310 0" keyTimes="0;0.42;1" calcMode="spline" keySplines="0.4 0 0.2 1;0 0 1 1" dur="3.6s" repeatCount="indefinite"/>
+                  <rect x="-70" y="20" width="46" height="210" fill="url(#sheenGrad)" transform="rotate(18 0 130)"/>
+                  <rect x="-104" y="20" width="16" height="210" fill="url(#sheenGrad)" opacity="0.5" transform="rotate(18 0 130)"/>
+                </g>
+              </g>
+              <circle cx="106" cy="170" r="2" data-c="a050" data-cattr="fill" fill="#e2fbf7" opacity="0">
+                <animate attributeName="cy" values="176;108" dur="5.2s" begin="-2s" repeatCount="indefinite"/>
+                <animate attributeName="opacity" values="0;0.4;0" keyTimes="0;0.5;1" dur="5.2s" begin="-2s" repeatCount="indefinite"/>
+              </circle>
+              <circle cx="133" cy="172" r="1.3" data-c="a050" data-cattr="fill" fill="#e2fbf7" opacity="0">
+                <animate attributeName="cy" values="178;112" dur="6.4s" begin="-4s" repeatCount="indefinite"/>
+                <animate attributeName="opacity" values="0;0.35;0" keyTimes="0;0.5;1" dur="6.4s" begin="-4s" repeatCount="indefinite"/>
+              </circle>
+            </g>
+            <path id="facetTop" d="M68,84 L120,104 L172,84" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.7" display="none"/>
+            <path id="facetSub" d="M76,91 L120,108 L164,91" fill="none" data-c="a100" data-cattr="stroke" stroke="#c8f8f0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.4" display="none"/>
+            <path id="centerTeal" d="M120,112 L120,174" data-c="a300" data-cattr="stroke" stroke="#7ceadb" stroke-width="2.2" stroke-linecap="round" opacity="0.5" display="none"/>
+            <path id="centerDeep" d="M120,112 L120,174" data-c="a800" data-cattr="stroke" stroke="#155e54" stroke-width="2.4" stroke-linecap="round" opacity="0.35" display="none"/>
+            <path id="centerHair" d="M117.6,112 L117.6,168" data-c="a050" data-cattr="stroke" stroke="#e2fbf7" stroke-width="1.1" stroke-linecap="round" opacity="0.3" display="none"/>
+            <use id="tipStar" href="#spk" xlink:href="#spk" transform="translate(120,187) scale(0.55)" fill="#ffffff" filter="url(#sparkGlow)" display="none">
+              <animate attributeName="opacity" values="0.45;1;0.45" keyTimes="0;0.5;1" dur="2.2s" repeatCount="indefinite"/>
+            </use>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <rect id="borderRect" x="1" y="1" width="238" height="238" rx="51" fill="none" data-c="a500" data-cattr="stroke" stroke="#38e0c8" stroke-opacity="0.5" stroke-width="1.6" filter="url(#borderGlow)"/>
+  <rect id="edgeRect" x="34" y="2" width="172" height="1.5" fill="url(#edgeG)"/>
+</svg>`;
+
+/* ═════════ pasang SVG & cache node ═════════ */
+const stageSvg=$('#stageSvg'); stageSvg.innerHTML=SVG_TEMPLATE;
+const svg=stageSvg.querySelector('svg');
+const sparkEls=[...svg.querySelectorAll('[data-spark]')];
+const bobAnims=[...svg.querySelectorAll('[data-bob]')];
+const sheenAnims=[...svg.querySelectorAll('[data-sheen]')];
+const glassNodes=[...svg.querySelectorAll('[data-glassop]')];
+const colorNodes=[...svg.querySelectorAll('[data-c]')];
+const curPathNodes=[...svg.querySelectorAll('[data-curpath]')];
+const curScale=svg.querySelector('#curScale'), curGlowG=svg.querySelector('#curGlowG'),
+      curOutline=svg.querySelector('#curOutline'), curRim=svg.querySelector('#curRim'),
+      curBody=svg.querySelector('#curBody'), curHair=svg.querySelector('#curHair'),
+      maskPath=svg.querySelector('#maskPath'), facetTop=svg.querySelector('#facetTop'),
+      facetSub=svg.querySelector('#facetSub'), centerTeal=svg.querySelector('#centerTeal'),
+      centerDeep=svg.querySelector('#centerDeep'), centerHair=svg.querySelector('#centerHair'),
+      innerTint=svg.querySelector('#innerTint'), tipStar=svg.querySelector('#tipStar'),
+      bgRect=svg.querySelector('#bgRect'), dotsRect=svg.querySelector('#dotsRect'),
+      borderRect=svg.querySelector('#borderRect'), frameRect=svg.querySelector('#frameRect'),
+      edgeRect=svg.querySelector('#edgeRect'), blobs=svg.querySelector('#blobs'),
+      sheenWrap=svg.querySelector('#sheenWrap'), descNode=svg.querySelector('#icd');
+const glowMap=[['#glowShadow',6,.55],['#sparkShadow',3,.7],['#borderShadow',4,.6]]
+  .map(([id,std,op])=>[svg.querySelector(id),std,op]);
+
+/* ═════════ state ═════════ */
+const DEFAULTS={count:5,speed:1,size:1,scale:1,corner:8,outline:0,glass:1,glow:1,sheen:1,bob:1,
+  frame:52,bg:.62,style:'flat',themeDur:2,hold:1.5,themeId:'teal',accent:'#38e0c8',customAccent:'#2dd4bf',
+  tourThemes:[...ORDER],exportTour:true,dots:true,checker:true,exportSize:240};
+const RANGES={count:[0,8],speed:[.4,2.5],size:[.5,2],scale:[.6,1.4],corner:[0,24],outline:[0,6],
+  glass:[.1,1.6],glow:[0,2],sheen:[0,2],bob:[.4,2],frame:[0,120],bg:[0,1],themeDur:[0,8],hold:[0,6]};
+const STYLES=['flat','gelap','teal','outline'];
+const STYLE_NAMES={flat:'Flat solid',gelap:'Kaca gelap',teal:'Kaca berwarna',outline:'Outline neon'};
+const LS_KEY='liquid-cursor-flat-v4';
+let restored=false;
+function loadState(){
+  const st={...DEFAULTS,tourThemes:[...ORDER]};
+  try{const raw=localStorage.getItem(LS_KEY);
+    if(raw){const s=JSON.parse(raw);restored=true;
+      for(const k in RANGES){if(typeof s[k]==='number'&&isFinite(s[k]))st[k]=clamp(s[k],RANGES[k][0],RANGES[k][1]);}
+      st.count=Math.round(st.count);st.frame=Math.round(st.frame);
+      if(STYLES.includes(s.style))st.style=s.style;
+      if(ALL_IDS.includes(s.themeId))st.themeId=s.themeId;
+      if(/^#[0-9a-f]{6}$/i.test(s.customAccent||''))st.customAccent=s.customAccent.toLowerCase();
+      if(Array.isArray(s.tourThemes))st.tourThemes=ALL_IDS.filter(id=>s.tourThemes.includes(id));
+      st.exportTour=s.exportTour!==false;
+      st.dots=s.dots!==false; st.checker=s.checker!==false;
+      if([240,480,960].includes(s.exportSize))st.exportSize=s.exportSize;
+      st.accent=(st.themeId==='custom'?st.customAccent:THEMES[st.themeId].acc);
+    }}catch(e){}
+  return st;
+}
+let state=loadState();
+let persistT=0;
+function persist(){clearTimeout(persistT);persistT=setTimeout(()=>{try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){}},350);}
+function currentTheme(){return state.themeId==='custom'
+  ?{id:'custom',name:'Kustom',acc:state.customAccent}
+  :{id:state.themeId,...THEMES[state.themeId]};}
+function checkedList(){return ALL_IDS.filter(id=>state.tourThemes.includes(id))
+  .map(id=>id==='custom'?{id:'custom',name:'Kustom',acc:state.customAccent}:{id,...THEMES[id]});}
+
+/* ═════════ render palet + transisi tema ═════════ */
+let lastPal=null,themeRaf=0,targetKey=null;
+function setAccentVars(p){
+  const[r,g,b]=hexToRgb(p.a500),root=document.documentElement.style;
+  const rgba=a=>'rgba('+r+','+g+','+b+','+a+')';
+  root.setProperty('--a',p.a500);root.setProperty('--a-soft',p.a300);root.setProperty('--a-deep',p.a700);
+  root.setProperty('--b',p.a200);
+  root.setProperty('--a8',rgba(.08));root.setProperty('--a14',rgba(.14));root.setProperty('--a20',rgba(.20));
+  root.setProperty('--a30',rgba(.30));root.setProperty('--a45',rgba(.45));
+}
+function renderPal(p){
+  lastPal=p;
+  colorNodes.forEach(n=>setA(n,n.dataset.cattr||'fill',p[n.dataset.c]||p.a500));
+  if(state.style==='flat'){setA(curBody,'fill',p.a500);setA(curBody,'stroke',p.a500);}
+  setAccentVars(p);
+}
+function transitionTo(theme){
+  const key=theme.id+'|'+theme.acc;
+  if(key===targetKey)return;
+  targetKey=key;
+  cancelAnimationFrame(themeRaf);
+  const to=themePalette(theme);
+  if(state.themeDur<=0||!lastPal){renderPal(to);scheduleCode();return;}
+  const from={...lastPal};
+  const t0=performance.now(),durMs=state.themeDur*1000;themeS();
+  const step=n=>{
+    const k=clamp((n-t0)/durMs,0,1);
+    const e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+    const mix={};PAL_KEYS.forEach(kk=>mix[kk]=mixHex(from[kk],to[kk],e));
+    renderPal(mix);
+    if(k<1)themeRaf=requestAnimationFrame(step);else{themeRaf=0;scheduleCode();}
+  };
+  themeRaf=requestAnimationFrame(step);
+}
+
+/* ═════════ penerapan live ═════════ */
+let lastCorner=-1,lastMetaKey='';
+function applySparks(){
+  sparkEls.forEach((g,i)=>{
+    const s=SPARKS[i], on=i<state.count;
+    setA(g,'display',on?'inline':'none');
+    if(!on)return;
+    const dur=s.dur/state.speed, durS=dur.toFixed(3)+'s', begS=(-(s.ph*dur)).toFixed(3)+'s';
+    g.querySelectorAll('[data-t]').forEach(a=>{setA(a,'dur',durS);setA(a,'begin',begS);});
+    const sc=g.querySelector('[data-sc]'), peak=parseFloat(sc.dataset.sc);
+    setA(sc,'values',(0.5*state.size).toFixed(2)+';'+(peak*state.size).toFixed(2)+';'+(0.35*state.size).toFixed(2));
+  });
+}
+function applyCursor(){
+  setA(curScale,'transform','translate(120 132) scale('+state.scale+') translate(-120 -132)');
+  const st=state.style, flat=st==='flat', neo=st==='outline';
+  setA(curGlowG,'filter',flat?'none':'url(#glow)');
+  setA(curBody,'display',neo?'none':'inline');
+  if(flat){const c=(lastPal||themePalette(currentTheme())).a500;setA(curBody,'fill',c);setA(curBody,'stroke',c);}
+  else{const f=st==='teal'?'url(#glassG)':'url(#glassDarkG)';setA(curBody,'fill',f);setA(curBody,'stroke',f);}
+  setA(curBody,'stroke-width','9.5');
+  setA(curRim,'display',flat?'none':'inline');
+  const rimW=neo?clamp(6*state.glass,2,12):13;
+  setA(curRim,'stroke-width',rimW.toFixed(2));
+  setA(curOutline,'display',state.outline>0?'inline':'none');
+  setA(curOutline,'stroke-width',(9.5+state.outline*2).toFixed(2));
+  setA(maskPath,'fill',neo?'none':'#ffffff');
+  setA(maskPath,'stroke-width',(flat?9.5:rimW).toFixed(2));
+  [facetTop,facetSub,centerHair,curHair,tipStar].forEach(n=>setA(n,'display',flat?'none':'inline'));
+  setA(centerTeal,'display',(!flat&&st!=='teal')?'inline':'none');
+  setA(centerDeep,'display',(!flat&&st==='teal')?'inline':'none');
+  setA(innerTint,'display',flat?'none':'inline');
+  setA(innerTint,'opacity',st==='gelap'?'0.9':neo?'0.5':'0.4');
+  if(state.corner!==lastCorner){
+    const d=roundedPath(CUR_PTS,state.corner);
+    curPathNodes.forEach(n=>setA(n,'d',d));
+    lastCorner=state.corner;
+  }
+  glassNodes.forEach(n=>{const v=Math.min(.95,parseFloat(n.dataset.baseop)*state.glass).toFixed(3);
+    if(n.tagName.toLowerCase()==='stop')setA(n,'stop-opacity',v);else setA(n,'opacity',v);});
+  glowMap.forEach(([el,std,op])=>{setA(el,'stdDeviation',(std*state.glow).toFixed(2));
+    setA(el,'flood-opacity',Math.min(.95,op*Math.min(state.glow,1.5)).toFixed(3));});
+  const sheenOn=!flat&&state.sheen>0;
+  setA(sheenWrap,'display',sheenOn?'inline':'none');
+  if(sheenOn)sheenAnims.forEach(a=>setA(a,'dur',(parseFloat(a.dataset.base)/state.sheen).toFixed(3)+'s'));
+  bobAnims.forEach(a=>setA(a,'dur',(parseFloat(a.dataset.base)/state.bob).toFixed(3)+'s'));
+  ['cGlass','cSheen'].forEach(id=>{const el=$('#'+id);el.disabled=flat;
+    el.closest('.ctl').classList.toggle('off',flat);});
+  $('#glowLabel').textContent=flat?'Glow spark & bingkai':'Intensitas glow';
+  $('#flatNote').classList.toggle('hide',!flat);
+}
+function applyBg(){
+  const r=state.frame;
+  [bgRect,dotsRect,frameRect].forEach(el=>setA(el,'rx',r));
+  setA(borderRect,'rx',Math.max(0,r-1));
+  const y=2.75;let inset=0;
+  if(r>y){const dd=r-y;inset=r-Math.sqrt(Math.max(0,r*r-dd*dd));}
+  const ex=Math.min(112,inset+8), ew=240-2*ex;
+  setA(edgeRect,'x',ex.toFixed(1));setA(edgeRect,'width',Math.max(0,ew).toFixed(1));
+  setA(edgeRect,'display',ew>16?'inline':'none');
+  setA(bgRect,'fill-opacity',state.bg.toFixed(2));
+  setA(dotsRect,'opacity',state.bg.toFixed(2));
+  setA(dotsRect,'display',state.dots?'inline':'none');
+  setA(borderRect,'stroke-opacity',(0.28+0.35*state.bg).toFixed(2));
+  setA(blobs,'opacity',(0.45+0.55*state.bg).toFixed(2));
+  $('#checker').classList.toggle('off',!state.checker);
+}
+function updateMeta(){
+  const n=state.tourThemes.length;
+  const key=state.count+'|'+state.style+'|'+n+'|'+state.themeDur+'|'+state.hold+'|'+state.exportTour;
+  if(key!==lastMetaKey){
+    descNode.textContent='Cursor '+STYLE_NAMES[state.style].toLowerCase()+' dengan sudut membulat menghadap ke bawah, melayang halus, dengan '+state.count+' sparkle cepat naik dari bawah ke atas.';
+    lastMetaKey=key;
+  }
+  $('#chipSpark').textContent=state.count+' spark aktif';
+  $('#chipStyle').textContent='Gaya: '+STYLE_NAMES[state.style];
+  $('#chipTour').textContent='Tur: '+n+' tema'+(state.exportTour?' · ekspor hidup':' · ekspor statis');
+  $('#chipTheme').textContent=(state.themeDur===0?'Transisi instan':'Transisi '+dtk(state.themeDur))+' · jeda '+dtk(state.hold);
+  $('#sparkDurChip').textContent='≈ '+(2.75/state.speed).toFixed(1).replace('.',',')+' dtk / spark';
+  $('#themeCount').textContent=n+'/10 dicentang';
+  $('#exportNote').textContent=state.exportTour
+    ?(n>=2?'Tur aktif: berkas SVG berputar sendiri melewati '+n+' tema tercentang — body, rim, spark, glow, dan latar dianimasikan via SMIL (tanpa JS), mulai dari tema aktif.'
+          :'Tur aktif tapi tema tercentang < 2 — ekspor jatuh kembali ke statis. Centang minimal dua tema.')
+    :'Tur nonaktif: berkas SVG statis, memakai tema yang sedang aktif saja.';
+}
+let codeQueued=false;
+function scheduleCode(){
+  if(codeQueued)return;codeQueued=true;
+  requestAnimationFrame(()=>{codeQueued=false;
+    const str=exportString(state.exportSize,false),kb=kbFmt(new Blob([str]).size);
+    $('#codeText').textContent=str;$('#codeBytes').textContent=kb;
+    $('#chipBytes').textContent=kb+' · '+state.exportSize+'px';});
+}
+function applyAll(){applySparks();applyCursor();applyBg();transitionTo(currentTheme());updateMeta();scheduleCode();persist();}
+
+/* ═════════ ekspor: SMIL tur tema ═════════ */
+function cycleAnim(attr,vals){
+  const n=vals.length;
+  const eDur=Math.max(state.themeDur,.05), eHold=Math.max(state.hold,.2);
+  const T=n*(eDur+eHold);
+  const v=[],kt=[],ks=[];let t=0;
+  for(let i=0;i<n;i++){
+    v.push(vals[i]);kt.push(t/T);
+    v.push(vals[i]);kt.push((t+eHold)/T);
+    ks.push('0 0 1 1');ks.push('0.4 0 0.2 1');
+    t+=eDur+eHold;
+  }
+  v.push(vals[0]);kt.push(1);
+  const a=document.createElementNS(NS,'animate');
+  a.setAttribute('attributeName',attr);
+  a.setAttribute('values',v.join(';'));
+  a.setAttribute('keyTimes',kt.map(x=>+x.toFixed(4)).join(';'));
+  a.setAttribute('calcMode','spline');
+  a.setAttribute('keySplines',ks.join(';'));
+  a.setAttribute('dur',T.toFixed(2)+'s');
+  a.setAttribute('repeatCount','indefinite');
+  return a;
+}
+function exportString(size,forFile){
+  const clone=svg.cloneNode(true);
+  clone.querySelectorAll('[display="none"]').forEach(n=>n.remove());
+  const list=checkedList();
+  const useTour=state.exportTour&&list.length>=2;
+  let pals=null,order=list;
+  if(useTour){
+    const idx=list.findIndex(t=>t.id===state.themeId);
+    if(idx>0)order=list.slice(idx).concat(list.slice(0,idx));
+    pals=order.map(themePalette);
+  }
+  const target=themePalette(currentTheme());
+  clone.querySelectorAll('[data-c]').forEach(el=>{
+    const attr=el.dataset.cattr||'fill',key=el.dataset.c;
+    el.setAttribute(attr,useTour?pals[0][key]:target[key]);
+    if(useTour){
+      const vals=pals.map(p=>p[key]);
+      if(new Set(vals).size>1)el.appendChild(cycleAnim(attr,vals));
+    }
+  });
+  const body=clone.querySelector('#curBody');
+  if(body&&(body.getAttribute('fill')||'').startsWith('#')){
+    const base=useTour?pals[0].a500:target.a500;
+    body.setAttribute('fill',base);body.setAttribute('stroke',base);
+    if(useTour){
+      const vals=pals.map(p=>p.a500);
+      if(new Set(vals).size>1){body.appendChild(cycleAnim('fill',vals));body.appendChild(cycleAnim('stroke',vals));}
+    }
+  }
+  const d=clone.querySelector('#icd');
+  if(d&&useTour)d.textContent+=' Tur tema SMIL: '+order.map(t=>t.name).join(' → ')+'.';
+  [clone,...clone.querySelectorAll('*')].forEach(el=>{
+    [...el.attributes].forEach(a=>{if(a.name.indexOf('data-')===0)el.removeAttribute(a.name);});
+    if(el.getAttribute('display')==='inline')el.removeAttribute('display');
+  });
+  clone.setAttribute('width',String(size));clone.setAttribute('height',String(size));
+  const str=new XMLSerializer().serializeToString(clone);
+  return (forFile?'<?xml version="1.0" encoding="UTF-8"?>\n':'')+str;
+}
+function download(){
+  const str=exportString(state.exportSize,true);
+  const url=URL.createObjectURL(new Blob([str],{type:'image/svg+xml'}));
+  const a=document.createElement('a');a.href=url;a.download='liquid-cursor-flat.svg';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  toast('SVG '+state.exportSize+'px diunduh ✓'+(state.exportTour&&state.tourThemes.length>=2?' · tur '+state.tourThemes.length+' tema ikut':''),'ok');successS();
+}
+async function copyCode(){
+  const str=exportString(state.exportSize,true);
+  const ok=()=>{toast('Kode SVG disalin ✓','ok');successS();};
+  try{await navigator.clipboard.writeText(str);ok();}
+  catch(e){
+    try{const ta=document.createElement('textarea');ta.value=str;ta.style.cssText='position:fixed;opacity:0';
+      document.body.appendChild(ta);ta.select();const done=document.execCommand('copy');ta.remove();
+      done?ok():toast('Gagal menyalin — salin manual dari panel kode','danger');
+    }catch(e2){toast('Gagal menyalin — salin manual dari panel kode','danger');}
+  }
+}
+
+/* ═════════ daftar tema (centang + terapkan) ═════════ */
+function themeRow(id,name,acc,isCustom){
+  const div=document.createElement('div');div.className='titem';div.dataset.tid=id;
+  div.innerHTML='<input type="checkbox" class="tcheck" aria-label="Sertakan '+name+' di tur">'
+    +'<button type="button" class="tapply"><i class="sw" style="background:'+acc+'"></i><span>'+name+'</span></button>'
+    +(isCustom?'<input type="color" class="tcolor" value="'+acc+'" aria-label="Warna kustom">'
+              :'<span class="thex">'+acc.toUpperCase()+'</span>');
+  div.querySelector('.tcheck').addEventListener('change',e=>{
+    const on=e.target.checked;
+    state.tourThemes=on?[...new Set([...state.tourThemes,id])]:state.tourThemes.filter(x=>x!==id);
+    if(tourOn&&checkedList().length<2){stopTour();toast('Tur berhenti — tema tercentang kurang dari 2','warn');}
+    updateMeta();scheduleCode();persist();clickS();
+  });
+  div.querySelector('.tapply').addEventListener('click',()=>{stopTour();applyTheme(id);clickS();});
+  if(isCustom)div.querySelector('.tcolor').addEventListener('input',e=>{
+    state.customAccent=e.target.value.toLowerCase();
+    div.querySelector('.sw').style.background=state.customAccent;
+    if(state.themeId==='custom'){state.accent=state.customAccent;applyAll();}
+    else{persist();scheduleCode();}
+    tick();
+  });
+  return div;
+}
+function buildThemeList(){
+  const box=$('#themeList');box.innerHTML='';
+  ORDER.forEach(id=>box.appendChild(themeRow(id,THEMES[id].name,THEMES[id].acc,false)));
+  box.appendChild(themeRow('custom','Kustom',state.customAccent,true));
+}
+function syncThemeUI(){
+  $$('#themeList .titem').forEach(row=>{
+    const id=row.dataset.tid;
+    row.querySelector('.tcheck').checked=state.tourThemes.includes(id);
+    row.classList.toggle('active',id===state.themeId);
+    if(id==='custom'){
+      row.querySelector('.sw').style.background=state.customAccent;
+      row.querySelector('.tcolor').value=state.customAccent;
+    }
+  });
+}
+function applyTheme(id){
+  state.themeId=id;
+  state.accent=id==='custom'?state.customAccent:THEMES[id].acc;
+  syncThemeUI();applyAll();
+}
+$('#btnAllThemes').addEventListener('click',()=>{state.tourThemes=[...ORDER];syncThemeUI();updateMeta();scheduleCode();persist();clickS();toast('Semua 9 tema Liquid dicentang ✓','info');});
+$('#btnNoThemes').addEventListener('click',()=>{state.tourThemes=[];if(tourOn)stopTour();syncThemeUI();updateMeta();scheduleCode();persist();clickS();});
+
+/* ═════════ sinkron UI umum ═════════ */
+const BINDS=[['cCount','count',v=>String(v)],['cSpeed','speed',fmtX],['cSize','size',fmtX],
+  ['cScale','scale',pct],['cCorner','corner',px],['cOutline','outline',px],
+  ['cGlass','glass',pct],['cGlow','glow',pct],
+  ['cSheen','sheen',v=>v===0?'Mati':fmtX(v)],['cBob','bob',fmtX],
+  ['cFrame','frame',px],['cBg','bg',pct],
+  ['cThemeDur','themeDur',v=>v===0?'Instan':dtk(v)],
+  ['cHold','hold',dtk]];
+function setP(el){const mn=+el.min,mx=+el.max;el.style.setProperty('--p',((+el.value-mn)/(mx-mn)*100)+'%');}
+function syncUI(){
+  BINDS.forEach(([id,key,fmt])=>{const el=$('#'+id);el.value=state[key];
+    $('#o'+id.slice(1)).textContent=fmt(state[key]);setP(el);});
+  $('#cStyle').value=state.style;
+  $('#tDots').setAttribute('aria-pressed',String(state.dots));
+  $('#tChecker').setAttribute('aria-pressed',String(state.checker));
+  $('#tExportTour').setAttribute('aria-pressed',String(state.exportTour));
+  $('#cExport').value=String(state.exportSize);
+  syncThemeUI();
+}
+BINDS.forEach(([id,key,fmt])=>{
+  $('#'+id).addEventListener('input',e=>{
+    const el=e.target;state[key]=el.step==='1'?parseInt(el.value,10):parseFloat(el.value);
+    $('#o'+id.slice(1)).textContent=fmt(state[key]);setP(el);applyAll();tick();});
+});
+$('#cStyle').addEventListener('change',e=>{state.style=e.target.value;applyAll();clickS();
+  toast('Gaya ikon: '+STYLE_NAMES[state.style],'info');});
+[['tDots','dots'],['tChecker','checker'],['tExportTour','exportTour']].forEach(([id,key])=>{
+  $('#'+id).addEventListener('click',e=>{state[key]=!state[key];
+    e.currentTarget.setAttribute('aria-pressed',String(state[key]));applyAll();clickS();});
+});
+$('#cExport').addEventListener('change',e=>{state.exportSize=parseInt(e.target.value,10);scheduleCode();persist();tick();});
+$('#dlBtn').addEventListener('click',download);
+$('#dlTop').addEventListener('click',download);
+$('#copyBtn').addEventListener('click',copyCode);
+$('#copy2').addEventListener('click',copyCode);
+$('#resetBtn').addEventListener('click',()=>{stopTour();state={...DEFAULTS,tourThemes:[...ORDER]};
+  targetKey=null;lastCorner=-1;lastMetaKey='';syncUI();applyAll();clickS();toast('Kembali ke setelan awal','info');});
+$('#randBtn').addEventListener('click',()=>{
+  stopTour();
+  const R=(a,b)=>a+Math.random()*(b-a);
+  const tid=Math.random()<.75?ORDER[Math.floor(Math.random()*ORDER.length)]:'custom';
+  Object.assign(state,{count:Math.round(R(3,8)),speed:+R(.7,2).toFixed(2),size:+R(.7,1.6).toFixed(2),
+    scale:+R(.8,1.25).toFixed(2),corner:+R(2,20).toFixed(1),outline:Math.random()<.5?0:+R(.5,3).toFixed(2),
+    glass:+R(.5,1.4).toFixed(2),glow:+R(.5,1.8).toFixed(2),
+    sheen:+R(.6,1.8).toFixed(2),bob:+R(.6,1.6).toFixed(2),frame:Math.round(R(20,110)),bg:+R(.3,.85).toFixed(2),
+    style:STYLES[Math.floor(Math.random()*STYLES.length)],themeDur:+R(1,4).toFixed(1),hold:+R(.5,3).toFixed(1),
+    dots:Math.random()<.8,themeId:tid,
+    customAccent:hslToHex(Math.random(),R(.65,.9),R(.48,.6))});
+  state.accent=tid==='custom'?state.customAccent:THEMES[tid].acc;
+  lastMetaKey='';syncUI();applyAll();chime();burstAt();
+  const st=$('#stage');st.classList.remove('pulse');void st.offsetWidth;st.classList.add('pulse');
+  toast('Konfigurasi baru diacak ✦','info');});
+
+/* ═════════ tur tema otomatis (hanya tema tercentang) ═════════ */
+let tourOn=false,tourTimer=0,tourIdx=-1;
+function tourStep(){
+  const list=checkedList();
+  if(list.length<2){stopTour();toast('Centang minimal 2 tema untuk tur','warn');return;}
+  tourIdx=(tourIdx+1)%list.length;
+  applyTheme(list[tourIdx].id);
+  tourTimer=setTimeout(tourStep,(state.themeDur+Math.max(state.hold,.2))*1000);
+}
+function startTour(){
+  const list=checkedList();
+  if(list.length<2){toast('Centang minimal 2 tema untuk tur','warn');return;}
+  tourOn=true;tourIdx=list.findIndex(t=>t.id===state.themeId);
+  $('#tourBtn').setAttribute('aria-pressed','true');
+  $('#tourIco').textContent='⏸';$('#tourLabel').textContent='Hentikan tur tema';
+  chime();tourStep();toast('Tur dimulai — '+list.length+' tema tercentang ✦','info');
+}
+function stopTour(){
+  if(!tourOn)return;
+  tourOn=false;clearTimeout(tourTimer);
+  $('#tourBtn').setAttribute('aria-pressed','false');
+  $('#tourIco').textContent='▶';$('#tourLabel').textContent='Tur tema otomatis';
+}
+$('#tourBtn').addEventListener('click',()=>{tourOn?(stopTour(),clickS(),toast('Tur tema dihentikan','info')):startTour();});
+
+/* ═════════ jeda / kejutan ═════════ */
+const pauseBtn=$('#pauseBtn');
+function togglePause(){
+  if(typeof svg.pauseAnimations!=='function'){toast('Browser ini tidak mendukung kontrol SMIL','warn');return;}
+  const paused=svg.animationsPaused();
+  paused?svg.unpauseAnimations():svg.pauseAnimations();
+  const nowPaused=!paused;
+  $('#pauseIco').textContent=nowPaused?'▶':'⏸';
+  $('#pauseLabel').textContent=nowPaused?'Putar':'Jeda';
+  pauseBtn.setAttribute('aria-pressed',String(nowPaused));
+  $('#pauseFlag').classList.toggle('show',nowPaused);clickS();
+}
+pauseBtn.addEventListener('click',togglePause);
+const burstLayer=$('#burstLayer');
+function burstAt(px,py){
+  if(burstLayer.childElementCount>70)return;
+  const r=$('#stage').getBoundingClientRect();
+  if(px===undefined){px=r.width*(.35+Math.random()*.3);py=r.height*.72;}
+  const p=lastPal||themePalette(currentTheme()),cols=[p.sp0,p.sp1,p.sp2,p.a100];
+  for(let i=0;i<14;i++){
+    const el=document.createElement('span');el.className='burst-p';
+    const sz=8+Math.random()*16,col=cols[Math.floor(Math.random()*cols.length)];
+    el.style.left=px+'px';el.style.top=py+'px';
+    el.innerHTML='<svg viewBox="-8 -8 16 16" width="'+sz+'" height="'+sz+'"><path d="M0,-7 C0.8,-2.5 2.5,-0.8 7,0 C2.5,0.8 0.8,2.5 0,7 C-0.8,2.5 -2.5,0.8 -7,0 C-2.5,-0.8 -0.8,-2.5 0,-7 Z" fill="'+col+'"/></svg>';
+    burstLayer.appendChild(el);
+    if(!el.animate){setTimeout(()=>el.remove(),900);continue;}
+    const dx=(Math.random()-.5)*240,dy=-(60+Math.random()*220),rot=(Math.random()-.5)*240;
+    const an=el.animate([
+      {transform:'translate(0,0) scale(.3) rotate(0deg)',opacity:0},
+      {opacity:1,offset:.12},
+      {transform:'translate('+dx+'px,'+dy+'px) scale(1.05) rotate('+rot+'deg)',opacity:0}
+    ],{duration:800+Math.random()*700,easing:'cubic-bezier(.16,.8,.3,1)',fill:'forwards'});
+    an.onfinish=()=>el.remove();
+  }
+  popS();
+}
+$('#burstBtn').addEventListener('click',()=>burstAt());
+$('#stage').addEventListener('pointerdown',e=>{
+  if(e.target.closest('button'))return;
+  const r=e.currentTarget.getBoundingClientRect();
+  burstAt(e.clientX-r.left,e.clientY-r.top);
+  e.currentTarget.focus({preventScroll:true});
+});
+document.addEventListener('keydown',e=>{
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(e.code==='Space'&&(e.target===$('#stage')||e.target===document.body)){e.preventDefault();togglePause();}
+  if(e.code==='KeyB')burstAt();
+  if(e.code==='KeyT')$('#tourBtn').click();
+});
+
+/* ═════════ suara (WebAudio, tanpa aset) ═════════ */
+let actx=null,master=null,soundOn=true,lastTick=0;
+function ac(){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  if(!actx){actx=new AC();master=actx.createGain();master.gain.value=soundOn?.4:0;master.connect(actx.destination);}
+  if(actx.state==='suspended')actx.resume();
+  return actx;
+}
+function env(freq,o){
+  if(!soundOn)return;const c=ac();if(!c)return;
+  o=o||{};const t=c.currentTime+(o.delay||0),dur=o.dur||.12;
+  const osc=c.createOscillator(),g=c.createGain();
+  osc.type=o.type||'sine';osc.frequency.setValueAtTime(freq,t);
+  if(o.slide)osc.frequency.exponentialRampToValueAtTime(Math.max(40,freq+o.slide),t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(o.vol||.2,t+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  osc.connect(g);g.connect(master);osc.start(t);osc.stop(t+dur+.05);
+}
+function tick(){const n=performance.now();if(n-lastTick<70)return;lastTick=n;env(1400,{type:'triangle',dur:.05,vol:.1});}
+function clickS(){env(900,{type:'triangle',dur:.07,vol:.18});env(1350,{dur:.06,vol:.1,delay:.05});}
+function chime(){[880,1174.7,1568,2093].forEach((f,i)=>env(f,{dur:.5,vol:.14,delay:i*.07}));}
+function successS(){env(659.3,{dur:.18,vol:.18});env(987.8,{dur:.3,vol:.18,delay:.09});}
+function popS(){env(520,{type:'triangle',dur:.12,vol:.18,slide:600});env(1800,{dur:.2,vol:.07,delay:.03});}
+function themeS(){env(320,{dur:.6,vol:.11,slide:520});env(1240,{dur:.5,vol:.05,delay:.15});}
+$('#soundBtn').addEventListener('click',()=>{
+  soundOn=!soundOn;
+  if(master)master.gain.value=soundOn?.4:0;
+  const b=$('#soundBtn');b.setAttribute('aria-pressed',String(soundOn));
+  b.title=soundOn?'Suara aktif — klik untuk membisukan':'Suara nonaktif — klik untuk menyalakan';
+  $('#sndOn').classList.toggle('hide',!soundOn);$('#sndOff').classList.toggle('hide',soundOn);
+  $('#sndLabel').textContent=soundOn?'Suara':'Bisu';
+  if(soundOn)clickS();
+  toast(soundOn?'Suara aktif 🔊':'Suara dibisukan 🔇','info');
+});
+
+/* ═════════ toast ═════════ */
+function toast(msg,type){
+  const box=$('#toasts');
+  while(box.childElementCount>=3)box.firstChild.remove();
+  const t=document.createElement('div');t.className='toast '+(type||'ok');t.textContent=msg;
+  box.appendChild(t);
+  setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),320);},2600);
+}
+
+/* ═════════ parallax panggung ═════════ */
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const finePtr=matchMedia('(pointer: fine)').matches;
+let tx=0,ty=0,cx=0,cy=0;
+const stageEl=$('#stage');
+stageEl.addEventListener('pointermove',e=>{
+  if(reduced||!finePtr)return;
+  const r=stageEl.getBoundingClientRect();
+  tx=((e.clientX-r.left)/r.width-.5)*7;
+  ty=-((e.clientY-r.top)/r.height-.5)*7;
+});
+stageEl.addEventListener('pointerleave',()=>{tx=0;ty=0;});
+(function loop(){
+  cx+=(tx-cx)*.08;cy+=(ty-cy)*.08;
+  if(!reduced&&finePtr)stageSvg.style.transform='perspective(900px) rotateX('+cy.toFixed(2)+'deg) rotateY('+cx.toFixed(2)+'deg)';
+  requestAnimationFrame(loop);
+})();
+
+/* ═════════ header, reveal, nav aktif ═════════ */
+const topbar=$('#topbar');
+addEventListener('scroll',()=>topbar.classList.toggle('scrolled',scrollY>8),{passive:true});
+topbar.classList.toggle('scrolled',scrollY>8);
+const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}}),{threshold:.12});
+$$('.reveal:not(.in)').forEach(el=>io.observe(el));
+const navLinks=$$('nav a');
+const secIO=new IntersectionObserver(es=>es.forEach(en=>{
+  if(en.isIntersecting)navLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+en.target.id));
+}),{rootMargin:'-40% 0px -55% 0px'});
+['studio','kode','anatomi'].forEach(id=>{const el=document.getElementById(id);if(el)secIO.observe(el);});
+
+/* ═════════ init ═════════ */
+buildThemeList();syncUI();applyAll();
+setTimeout(()=>toast(restored?'Setelan terakhirmu dipulihkan ✓':'Centang tema untuk tur — ekspornya ikut bertransisi ✦','info'),700);
+})();
+</script>
+</body>
+</html>
