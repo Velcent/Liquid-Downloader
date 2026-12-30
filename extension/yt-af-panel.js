@@ -571,7 +571,7 @@
           '<div class="ytaf-tabs" role="tablist">' +
             '<span class="ytaf-tabpill"></span>' +
             '<button class="ytaf-tab on" data-act="view" data-view="list" role="tab" aria-selected="true" title="Daftar format" aria-label="Daftar format">' + I_TAB_FMT + '</button>' +
-            '<button class="ytaf-tab" data-act="view" data-view="dl" role="tab" aria-selected="false" title="Download manager" aria-label="Download manager">' + I_DL + '<span class="ytaf-tabb" hidden>0</span></button>' +
+            '<button class="ytaf-tab" data-act="view" data-view="dl" role="tab" aria-selected="false" title="Manajer unduhan" aria-label="Manajer unduhan">' + I_DL + '<span class="ytaf-tabb" hidden>0</span></button>' +
           '</div>' +
           '<div class="ytaf-ttl"></div>' +
           '<button class="ytaf-ib" data-act="size" title="Ukuran panel"><span class="ytaf-sizelbl">' + sizeIco(sizeMode) + '</span></button>' +
@@ -1650,8 +1650,8 @@ void main(){
   #ytaf-root .ytaf-mm .ytaf-meta{margin-top:6px}
   #ytaf-root .ytaf-mm-sels{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%}
   #ytaf-root .ytaf-mm-sels .ytaf-selwrap{min-width:0}
-  #ytaf-root .ytaf-mm-sels .ytaf-sel{max-width:150px}
-  #ytaf-root .ytaf-mm-sels .ytaf-selwrap::after{right:10px;width:5px;height:5px;margin-top:-3px;border-right-width:1.2px;border-bottom-width:1.2px}
+  #ytaf-root[dir="rtl"] .ytaf-mm-sels .ytaf-sel{padding:0 12px 0 24px}
+  #ytaf-root[dir="rtl"] .ytaf-mm-sels .ytaf-selwrap::after{right:auto;left:10px}
   #ytaf-root .ytaf-mm-sels .ytaf-selwrap.dd-open::after{margin-top:-1px}
   #ytaf-root .ytaf-mm .ytaf-act{align-items:center}
   #ytaf-root .ytaf-opt.mm-mini{color:var(--acc)}
@@ -1709,14 +1709,16 @@ void main(){
     const se = subEntries();
     if (!se.orig.length && !se.tl.length) return [];
     const isSel = k => single ? k === selSet : selSet.has(k);
-    let items = [{ act: "grp", grp: "orig", label: "Terjemahan Asli", tip: "Subtitle asli video ini · " + se.orig.length + " bahasa" }]
+    const pickTip = single ? "" : "\nKlik untuk pilih / batal pilih";
+    const grpTip = single ? "" : "\nKlik: pilih semua / hapus semua seleksi grup ini";
+    let items = [{ act: "grp", grp: "orig", label: "Terjemahan Asli", tip: "Subtitle asli video ini · " + se.orig.length + " bahasa" + grpTip }]
       .concat(se.orig.filter(mmQsub).map(e => ({ value: e.key, grp: "orig", label: e.c.name + (e.c.lang ? " (" + e.c.lang + ")" : ""), mark: e.c.kind === "asr" ? "auto" : "", sel: isSel(e.key),
-        tip: (e.c.kind === "asr" ? "Auto-generated (ASR) oleh YouTube" : "Subtitle manual dari kreator") + "\nBahasa: " + e.c.name + (e.c.lang ? " (" + e.c.lang + ")" : "") })));
+        tip: (e.c.kind === "asr" ? "Auto-generated (ASR) oleh YouTube" : "Subtitle manual dari kreator") + "\nBahasa: " + e.c.name + (e.c.lang ? " (" + e.c.lang + ")" : "") + pickTip })));
     const tl = se.tl.filter(mmQsub);
     if (tl.length) {
-      items.push({ act: "grp", grp: "tl", label: "Terjemahan Otomatis", tip: "Terjemahan mesin YouTube · " + se.tl.length + " bahasa" });
+      items.push({ act: "grp", grp: "tl", label: "Terjemahan Otomatis", tip: "Terjemahan mesin YouTube · " + se.tl.length + " bahasa" + grpTip });
       for (const e of tl) items.push({ value: e.key, grp: "tl", label: e.l.name + " (" + e.l.lang + ")", mark: "auto", sel: isSel(e.key),
-        tip: "Terjemahan otomatis YouTube (tlang=" + e.l.lang + ")\nSumber: " + e.src.name });
+        tip: "Terjemahan otomatis YouTube (tlang=" + e.l.lang + ")\nBahasa tujuan: " + e.l.name + "\nSumber: " + e.src.name + pickTip });
     }
     mmSyncGrps(items);
     return items.filter(x => x.act === "grp" ? items.some(y => y.grp === x.grp && y.value) : true);
@@ -1730,8 +1732,8 @@ void main(){
     const [row, kind] = btn.dataset.mm.split(":");
     mmDDel.style.maxHeight = "";
     let items = [], multi = false, label = "Pilihan";
-    if (row === "merge" && kind === "v") { label = "Pilih video"; items = mmSorted(mmVideos()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === mmV, tip: "Video-only (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
-    else if (row === "merge" && kind === "a") { multi = true; label = "Pilih audio (multi)"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: mmA.has(fkey(f)), tip: "Audio-only\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nBisa pilih banyak bahasa · 1 kualitas per bahasa" })); }
+    if (row === "merge" && kind === "v") { label = "Pilih video"; items = mmSorted(mmVideos()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === mmV, tip: "Video-only (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) + "\nKlik untuk memilih — hanya 1 video" })); }
+    else if (row === "merge" && kind === "a") { multi = true; label = "Pilih audio (multi)"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: mmA.has(fkey(f)), tip: "Audio-only\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) + "\nBisa pilih banyak bahasa · 1 kualitas per bahasa" })); }
     else if (row === "merge" && kind === "s") { multi = true; label = "Pilih subtitle (multi)"; items = mmSubItems(mmS, false); if (subEntries().tl.length) mmDDel.style.maxHeight = "min(420px,calc(100vh - 24px))"; }
     else if (row === "muxed" && kind === "q") { label = "Pilih video + audio"; items = mmSorted(mmMuxedChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + codecText(f) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowMux, tip: "Video + Audio bawaan (1 file, siap putar tanpa merge)\n" + mmVq(f) + " · " + codecText(f) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
     else if (row === "video" && kind === "q") { label = "Pilih kualitas video"; items = mmSorted(mmVideoChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowV, tip: "Video-only (tanpa audio) — perlu digabung dengan audio\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
@@ -1872,7 +1874,7 @@ void main(){
     if (mmRows.merge) return;
     mmCSS();
     for (const r of ["merge", "muxed", "video", "audio", "sub"]) mmRows[r] = mmRowEl(r);
-    mmRows.merge.title = "Multimedia — merge lokal (ffmpeg.wasm) · tanpa re-encode · codec asli · 1 entri unduhan";
+    mmRows.merge.title = "Di gabungkan dengan ffmpeg.wasm";
     for (const [label, rows] of MM_SECS) {
       const sec = document.createElement("section");
       sec.className = "ytaf-sec"; sec.dataset.label = label;
@@ -1937,6 +1939,9 @@ void main(){
     mmLbl(mmBtn("merge", "v"), v ? "Video · " + mmVq(v) : "Video");
     mmLbl(mmBtn("merge", "a"), as.length ? "Audio · " + as.length : "Audio");
     mmLbl(mmBtn("merge", "s"), mmS.size ? "Subtitle · " + mmS.size : "Subtitle");
+    mmBtn("merge", "v").title = "Video (video-only) — pilih 1" + (v ? " · " + FRIENDLY(v.vcodec) + " · " + size(v.clen) : "");
+    mmBtn("merge", "a").title = "Audio (audio-only) — bisa pilih banyak bahasa" + (as.length ? "\n" + as.map(f => mmAq(f) + (f.track ? " · " + f.track : "")).join("\n") : "");
+    mmBtn("merge", "s").title = "Subtitle — bisa pilih banyak bahasa";
     const tot = (v && v.clen || 0) + as.reduce((t, f) => t + (f.clen || 0), 0);
     mmMeta("merge").textContent = data.isLive ? "Live stream tidak bisa diunduh"
       : v && a0 ? "≈ " + size(tot) + " · " + as.length + " audio · " + mmS.size + " subtitle · " + FRIENDLY(v.vcodec) + " + " + FRIENDLY(a0.acodec) + " → MP4"

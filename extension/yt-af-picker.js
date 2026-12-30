@@ -14,7 +14,7 @@
     }
     if (kind === "lang" && c.i18n) {
       const cur = c.i18n.get();
-      return '<div class="pk-grid">' + head("Bahasa · Language", c.close) + c.i18n.langs().map(([k, label]) => {
+      return '<div class="pk-grid">' + head("Bahasa", c.close) + c.i18n.langs().map(([k, label]) => {
         const fl = c.i18n.flag(k).replace('viewBox="0 0 20 14"', 'viewBox="0 0 20 14" preserveAspectRatio="xMidYMid slice"');
         return '<button type="button" class="sw' + (k === cur ? " sel" : "") + '" data-lang="' + k + '" title="' + esc(c.i18n.tip(k)) + '">' +
           '<span class="dotwrap"><span class="dot pk-flag">' + fl + '</span><span class="ck">' + c.check + '</span></span><span>' + esc(label) + '</span></button>';
