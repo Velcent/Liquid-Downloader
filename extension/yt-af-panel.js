@@ -292,6 +292,7 @@
   const CSS = `
 #ytaf-root,#ytaf-root *{-webkit-user-select:none;user-select:none}
 #ytaf-root input,#ytaf-root textarea,#ytaf-root [contenteditable]{-webkit-user-select:text;user-select:text}
+#ytaf-root.ytaf-off>*:not(style){display:none!important}
 #ytaf-root,#ytaf-root *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 #ytaf-root{position:fixed;inset:0;z-index:2147483647;pointer-events:none;color:var(--txt);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
 #ytaf-root button{appearance:none;-webkit-appearance:none;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
@@ -607,7 +608,8 @@
               '<span class="ytaf-selwrap ytaf-selico"><button type="button" id="ytaf-sk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="sk" title="Urutkan" aria-haspopup="listbox" aria-expanded="false">' + I_SORT + '</button></span>' +
               '<button class="ytaf-ib" data-act="refresh" title="Refresh">' + I_REFRESH + '</button>' +
               '<button class="ytaf-ib" data-act="theme" title="Tema">' + I_THEME + '</button>' +
-              '<button class="ytaf-ib" data-act="dd" data-dd="lang" title="Bahasa · Language" aria-haspopup="listbox" aria-expanded="false">' + I_LANG + '</button></div>' +
+              '<button class="ytaf-ib" data-act="dd" data-dd="lang" title="Bahasa" aria-haspopup="listbox" aria-expanded="false">' + I_LANG + '</button>' +
+'<button class="ytaf-ib" data-act="settings" title="Pengaturan unduhan" aria-haspopup="dialog" aria-expanded="false">' + I_GEAR + '</button></div>' +
             '<h3 class="ytaf-cur" id="ytaf-cur" hidden></h3><div class="ytaf-tbl"></div>' +
           '</div>' +
           '<div class="ytaf-view ytaf-vdl">' +
@@ -1586,7 +1588,7 @@ void main(){
   function frame() {
     requestAnimationFrame(frame);
     const t = performance.now() / 1000, dt = Math.min(.033, t - lastT); lastT = t;
-    if (!root) return;
+    if (!root || !enabled) return;
     if (t - fsLastT > .4) { fsLastT = t; syncFs(); }
     if (document.hidden || fsOn) return;
     G.press *= Math.exp(-4 * dt);
@@ -1988,9 +1990,34 @@ function cmEnsure() {
 }
 
 // ---------- kaitkan ke pipeline panel ----------
+let enabled = true;
+function setEnabled(on) {
+  on = !!on;
+  if (on === enabled) return;
+  enabled = on;
+  if (!root) return;
+  root.classList.toggle("ytaf-off", !on);
+  if (!on) {
+    closeDD(false);
+    if (popOpen) closePop();
+    if (isOpen) closePanel();
+    if (toast) toast.classList.remove("show");
+  } else {
+    if (data) render();
+    renderDL();
+    if (dockInited) place(false);
+  }
+}
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== "local" || !ch.ytafSettings) return;
+  setEnabled((ch.ytafSettings.newValue || {}).enabled !== false);
+});
+chrome.storage.local.get("ytafSettings").then(o => setEnabled((o.ytafSettings || {}).enabled !== false)).catch(() => {});
+
 const _cmRenderList = renderList;
 renderList = function (...a) {
   cmSync();
+  if (!enabled) return;
   let ghost = null;
   if (cmEligible()) {
     const base = cmVideos()[0];

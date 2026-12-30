@@ -505,7 +505,7 @@ async function doBroadcast() {
 function badge() {
   const n = items.filter(x => !x.mergeId && (x.state === "downloading" || x.state === "queued" || x.state === "saving")).length;
   try {
-    const th = ICON_THEMES[iconTheme] || ICON_THEMES.dark;
+    const th = iconPalette();
     chrome.action.setBadgeText({ text: n ? String(n) : "" }).catch(() => {});
     chrome.action.setBadgeBackgroundColor({ color: th.acc }).catch(() => {});
     chrome.action.setBadgeTextColor({ color: th.light ? "#ffffff" : "#141210" }).catch(() => {});
@@ -558,6 +558,8 @@ const ICON_THEMES = {
 };
 const ICON_ANIM_MS = 150;
 let iconTheme = "", iconTimer = 0;
+const ICON_OFF = { tint: "#15171c", acc: "#787f8a", acc2: "#a9afba", light: false };
+let iconOn = true;
 const iconCvs = new Map();
 
 const imix = (a, b, k) => {
@@ -630,13 +632,16 @@ function drawLiquidIcon(px, th, t) {
   return x.getImageData(0, 0, px, px);
 }
 
+function iconPalette() { return iconOn ? (ICON_THEMES[iconTheme] || ICON_THEMES.dark) : ICON_OFF; }
 function iconFrame() {
-  const th = ICON_THEMES[iconTheme] || ICON_THEMES.dark;
-  const t = ICON_ANIM_MS ? Date.now() / 1000 : 0, imageData = {};
+  const th = iconPalette();
+  const t = ICON_ANIM_MS && iconOn ? Date.now() / 1000 : 0, imageData = {};
   for (const px of [16, 24, 32, 48]) imageData[px] = drawLiquidIcon(px, th, t);
   chrome.action.setIcon({ imageData }).catch(() => {});
 }
+function stopIconAnim() { if (iconTimer) { clearInterval(iconTimer); iconTimer = 0; } }
 function startIconAnim() {
+  if (!iconOn) { stopIconAnim(); iconFrame(); return; }
   if (iconTimer) return;
   iconFrame();
   if (ICON_ANIM_MS) iconTimer = setInterval(iconFrame, ICON_ANIM_MS);
@@ -644,13 +649,16 @@ function startIconAnim() {
 async function updateActionIcon() {
   try {
     const s = (await chrome.storage.local.get("ytafSettings")).ytafSettings || {};
+    const on = s.enabled !== false;
     const name = ICON_THEMES[s.theme] ? s.theme : "dark";
-    if (name !== iconTheme) {
-      iconTheme = name;
-      await chrome.action.setTitle({ title: "Liquid Downloader · Tema " + name.charAt(0).toUpperCase() + name.slice(1) });
+    if (name !== iconTheme || on !== iconOn) {
+      iconTheme = name; iconOn = on;
+      await chrome.action.setTitle({ title: on
+        ? "Liquid Downloader · Tema " + name.charAt(0).toUpperCase() + name.slice(1)
+        : "Liquid Downloader · Nonaktif" });
       badge();
     }
-    startIconAnim();
+    if (on) startIconAnim(); else { stopIconAnim(); iconFrame(); }
   } catch (e) {}
 }
 

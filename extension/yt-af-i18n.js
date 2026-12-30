@@ -181,7 +181,7 @@
     ["Pilih audio (multi)", "Pick audio (multi)", "选择音频（多选）", "音声を選択（複数可）", "Выбор аудио (несколько)", "اختيار الصوت (متعدد)"],
     ["Pilih video", "Pick video", "选择视频", "動画を選択", "Выбор видео", "اختيار الفيديو"],
     ["Pilihan", "Options", "选项", "オプション", "Параметры", "الخيارات"],
-    ["Bahasa · Language", "Language", "语言", "言語", "Язык", "اللغة"],
+    ["Bahasa", "Language", "语言", "言語", "Язык", "اللغة"],
     ["Video + Audio", "Video + Audio", "视频 + 音频", "動画 + 音声", "Видео + аудио", "فيديو + صوت"],
     ["Video · ", "Video · ", "视频 · ", "動画 · ", "Видео · ", "فيديو · "],
     ["Audio · ", "Audio · ", "音频 · ", "音声 · ", "Аудио · ", "صوت · "],
@@ -189,7 +189,11 @@
     [" subtitle · ", " subtitles · ", " 条字幕 · ", " 字幕 · ", " субт. · ", " ترجمة · "],
     [" audio · ", " audio · ", " 条音频 · ", " 音声 · ", " аудио · ", " صوت · "],
     ["Toggle → ", "Toggle → ", "切换按钮 → ", "トグル → ", "Кнопка → ", "الزر → "],
-    ["Panel → ", "Panel → ", "面板 → ", "パネル → ", "Панель → ", "اللوحة → "]
+    ["Panel → ", "Panel → ", "面板 → ", "パネル → ", "Панель → ", "اللوحة → "],
+    ["Nonaktifkan di YouTube", "Disable on YouTube", "在 YouTube 上停用", "YouTube で無効にする", "Отключить на YouTube", "تعطيل على YouTube"],
+    ["Aktifkan di YouTube", "Enable on YouTube", "在 YouTube 上启用", "YouTube で有効にする", "Включить на YouTube", "تفعيل على YouTube"],
+    ["Panel YouTube nonaktif — unduhan tetap berjalan", "YouTube panel is off — downloads keep running", "YouTube 面板已关闭 — 下载仍在继续", "YouTube パネルはオフ — ダウンロードは続行中", "Панель YouTube выключена — загрузки продолжаются", "لوحة YouTube متوقفة — التنزيلات مستمرة"],
+    ["Pengaturan unduhan", "Download settings", "下载设置", "ダウンロード設定", "Настройки загрузки", "إعدادات التنزيل"],
   ].sort((a, b) => b[0].length - a[0].length);
 
   function translate(src) {

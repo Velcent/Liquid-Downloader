@@ -138,7 +138,7 @@ function renderPop(){
       <div class="setnote">Koneksi ganda mengunduh beberapa bagian file sekaligus. Perubahan langsung berlaku; antrean menyesuaikan otomatis.</div>`;
   } else if(popKind==="lang"){
     pop.classList.remove("popset");
-    pop.innerHTML=`<div class="popttl">Bahasa · Language<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>`+
+    pop.innerHTML=`<div class="popttl">Bahasa<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>`+
       (window.YTAF_I18N?YTAF_I18N.langs():[]).map(([k,label])=>{
         const fl=YTAF_I18N.flag(k).replace('viewBox="0 0 20 14"','viewBox="0 0 20 14" preserveAspectRatio="xMidYMid slice"');
         return `<button class="sw${k===YTAF_I18N.get()?" sel":""}" data-lang="${k}" title="${YTAF_I18N.tip(k)}"><span class="dotwrap"><span class="dot" style="background:none;overflow:hidden">${fl}</span><span class="ck">${I.check}</span></span><span>${label}</span></button>`;
@@ -205,9 +205,39 @@ if (window.YTAF_I18N) {
   const st = document.createElement("style");
   st.textContent = "#pop .dot svg{width:100%;height:100%;display:block;border-radius:inherit}";
   document.head.appendChild(st);
-  $("#setBtn").insertAdjacentHTML("beforebegin", '<button id="langBtn" class="ib" title="Bahasa · Language" aria-haspopup="dialog" aria-expanded="false"></button>');
+  $("#setBtn").insertAdjacentHTML("beforebegin", '<button id="langBtn" class="ib" title="Bahasa" aria-haspopup="dialog" aria-expanded="false"></button>');
   $("#langBtn").innerHTML = I.lang;
   $("#langBtn").onclick = () => popKind === "lang" ? closePop() : openPop("lang");
   YTAF_I18N.observe(document.body);
   YTAF_I18N.on(() => { render(); if (popKind) renderPop(); });
 }
+
+// ---------- saklar master on/off ----------
+(() => {
+  const I_POWER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3.5v7.5"/><path d="M7.2 6.2a7.5 7.5 0 1 0 9.6 0"/></svg>';
+  const st = document.createElement("style");
+  st.textContent = `
+.ib.power{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,var(--hair2));box-shadow:0 0 10px color-mix(in srgb,var(--acc) 28%,transparent)}
+.ib.power:hover{border-color:var(--acc);background:var(--chip)}
+.ib.power.off{color:var(--sub);border-color:var(--hair2);box-shadow:none}
+.offnote{margin:0 16px 10px;padding:8px 12px;border-radius:12px;border:1px solid var(--hair2);background:var(--chip);color:var(--sub);font-size:10.5px;letter-spacing:.04em;display:flex;align-items:center;gap:8px}
+.offnote svg{width:13px;height:13px;flex:none}`;
+  document.head.appendChild(st);
+  $("#setBtn").insertAdjacentHTML("afterend", '<button id="powerBtn" class="ib power" aria-pressed="true"></button>');
+  $(".head").insertAdjacentHTML("afterend", '<div id="offNote" class="offnote" hidden>' + I_POWER + '<span>Panel YouTube nonaktif — unduhan tetap berjalan</span></div>');
+  const btn = $("#powerBtn"), note = $("#offNote");
+  btn.innerHTML = I_POWER;
+  let on = true;
+  const sync = v => {
+    on = v !== false;
+    btn.classList.toggle("off", !on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.title = on ? "Nonaktifkan di YouTube" : "Aktifkan di YouTube";
+    note.hidden = on;
+  };
+  btn.onclick = () => { const next = !on; sync(next); cmd("settings", { set: { enabled: next } }); };
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area === "local" && ch.ytafSettings) sync((ch.ytafSettings.newValue || {}).enabled);
+  });
+  chrome.storage.local.get("ytafSettings").then(o => sync((o.ytafSettings || {}).enabled));
+})();
