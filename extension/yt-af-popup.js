@@ -129,27 +129,12 @@ function applySnapshot(listData, settings){
   prevIds=new Set(items.map(x=>x.id));
 }
 function renderPop(){
-  if(popKind==="settings"){
-    pop.classList.add("popset");
-    const chips=(attr,cur)=>{ let h=""; for(let n=1;n<=8;n++) h+=`<button class="chip${n===cur?" sel":""}" data-${attr}="${n}" title="${n}">${n}</button>`; return h; };
-    pop.innerHTML=`<div class="popttl">Pengaturan<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>
-      <div class="setsec"><div class="setlbl">Koneksi / item <span>maks 8</span></div><div class="chips">${chips("setconn",maxConn)}</div></div>
-      <div class="setsec"><div class="setlbl">Unduhan paralel <span>maks 8</span></div><div class="chips">${chips("setpar",maxPar)}</div></div>
-      <div class="setnote">Koneksi ganda mengunduh beberapa bagian file sekaligus. Perubahan langsung berlaku; antrean menyesuaikan otomatis.</div>`;
-  } else if(popKind==="lang"){
-    pop.classList.remove("popset");
-    pop.innerHTML=`<div class="popttl">Bahasa<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>`+
-      (window.YTAF_I18N?YTAF_I18N.langs():[]).map(([k,label])=>{
-        const fl=YTAF_I18N.flag(k).replace('viewBox="0 0 20 14"','viewBox="0 0 20 14" preserveAspectRatio="xMidYMid slice"');
-        return `<button class="sw${k===YTAF_I18N.get()?" sel":""}" data-lang="${k}" title="${YTAF_I18N.tip(k)}"><span class="dotwrap"><span class="dot" style="background:none;overflow:hidden">${fl}</span><span class="ck">${I.check}</span></span><span>${label}</span></button>`;
-      }).join("");
-  } else {
-    pop.classList.remove("popset");
-    pop.innerHTML=`<div class="popttl">Tema<button class="ib" data-act="closepop" title="Tutup">${I.close}</button></div>`+
-      ORDER.map(k=>{ const t=THEMES[k];
-        return `<button class="sw${k===themeName?" sel":""}" data-theme="${k}" title="${t.name}"><span class="dotwrap"><span class="dot" style="background:linear-gradient(135deg,${t.acc},${t.tint},${t.acc2})"></span><span class="ck">${I.check}</span></span><span>${t.name}</span></button>`;
-      }).join("");
-  }
+  if (!popKind) return;
+  pop.innerHTML = YTAF_PICKER.render(popKind, {
+    theme: themeName, themes: THEMES, order: ORDER,
+    maxConn, maxPar, check: I.check, close: I.close,
+    i18n: window.YTAF_I18N || null
+  });
 }
 function openPop(kind){ popKind=kind; renderPop(); pop.classList.add("open"); scrim.classList.add("open"); }
 function closePop(){ popKind=null; pop.classList.remove("open"); scrim.classList.remove("open"); }

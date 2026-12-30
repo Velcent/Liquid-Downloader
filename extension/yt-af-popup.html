@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Liquid Downloader</title>
+<link rel="stylesheet" href="yt-af-picker.css">
 <style>
 :root{
   --txt:#f5f2ea;--sub:#a7a294;--acc:#e9c87e;--acc2:#f6e3b4;--onAcc:#141210;
@@ -87,48 +88,13 @@ svg{display:block;pointer-events:none;flex:none}
 .btn.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--onAcc);border:0}
 .scrim{position:fixed;inset:0;pointer-events:none}
 .scrim.open{pointer-events:auto}
-.pop{position:fixed;left:50%;top:50%;width:min(300px,calc(100vw - 40px));max-height:520px;padding:16px;border-radius:24px;
-  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;overflow-y:auto;overscroll-behavior:contain;
-  background:var(--popTint);border:1px solid var(--hair2);box-shadow:var(--popShadow),inset 0 1px 0 var(--edgeHi);
-  backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);
-  scrollbar-width:thin;scrollbar-color:var(--acc) transparent;pointer-events:none;opacity:0;visibility:hidden;
+.pop{position:fixed;left:50%;top:50%;width:min(300px,calc(100vw - 40px));max-height:520px;
+  pointer-events:none;opacity:0;visibility:hidden;
   transform:translate(-50%,-46%) scale(.96);transition:opacity .22s,transform .25s cubic-bezier(.22,1.2,.36,1),visibility .22s}
 .pop.open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
-.pop.popset{grid-template-columns:1fr;gap:13px}
-.popttl{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:600;
-  letter-spacing:.22em;text-transform:uppercase;color:var(--sub);padding:0 2px 4px}
-.popttl .ib{width:30px;height:30px}
-.popttl .ib svg{width:13px;height:13px}
-.setsec{display:flex;flex-direction:column;gap:8px}
-.setlbl{display:flex;align-items:baseline;justify-content:space-between;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--txt)}
-.setlbl span{font-size:8.5px;color:var(--sub);letter-spacing:.12em}
-.chips{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
-.chip{aspect-ratio:1;border-radius:11px;border:1px solid var(--hair2);background:var(--chip);color:var(--sub);font-size:11px;font-weight:600;
-  display:flex;align-items:center;justify-content:center;
-  transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .2s,color .2s,background .2s,box-shadow .2s}
-.chip:hover{border-color:var(--acc);color:var(--txt)}
-.chip:active{transform:scale(.88)}
-.chip.sel{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent;color:var(--onAcc);
-  box-shadow:0 0 12px color-mix(in srgb,var(--acc) 55%,transparent)}
-.setnote{font-size:9.5px;line-height:1.5;color:var(--sub);letter-spacing:.03em}
-.sw{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--sub);font-size:9px;font-weight:600;
-  letter-spacing:.14em;text-transform:uppercase;padding:2px}
-.dotwrap{position:relative;width:40px;height:40px;flex:0 0 auto}
-.dot{position:absolute;inset:0;border-radius:50%;
-  box-shadow:inset 0 -6px 10px rgba(0,0,0,.28),inset 0 2px 3px rgba(255,255,255,.34),0 4px 10px rgba(0,0,0,.3);
-  transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s}
-.dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.55),rgba(255,255,255,0) 46%)}
-.sw:active .dot{transform:scale(.9)}
-.sw.sel{color:var(--txt)}
-.sw.sel .dot{transform:scale(1.06);box-shadow:inset 0 -6px 10px rgba(0,0,0,.28),inset 0 2px 3px rgba(255,255,255,.34),0 0 0 1.5px var(--acc),0 0 14px var(--acc)}
-.ck{position:absolute;top:-4px;right:-4px;width:15px;height:15px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));
-  color:var(--onAcc);display:none;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
-.ck svg{width:8px;height:8px}
-.sw.sel .ck{display:flex}
 .light .row[data-state="error"] .state{color:#b3261e}
 .light .row[data-state="error"] .fill{background:#b3261e}
 .light .act .ib.danger:hover{border-color:#b3261e;color:#b3261e}
-.light .sw{color:#6e4a1c}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -158,8 +124,9 @@ svg{display:block;pointer-events:none;flex:none}
   </div>
 </div>
 <div class="scrim" id="scrim"></div>
-<div class="pop" id="pop"></div>
+<div class="pop ytaf-picker" id="pop"></div>
 <script src="yt-af-i18n.js"></script>
+<script src="yt-af-picker.js"></script>
 <script src="yt-af-popup.js"></script>
 </body>
 </html>

@@ -608,7 +608,7 @@
               '<span class="ytaf-selwrap ytaf-selico"><button type="button" id="ytaf-sk" class="ytaf-sel ytaf-ddbtn" data-act="dd" data-dd="sk" title="Urutkan" aria-haspopup="listbox" aria-expanded="false">' + I_SORT + '</button></span>' +
               '<button class="ytaf-ib" data-act="refresh" title="Refresh">' + I_REFRESH + '</button>' +
               '<button class="ytaf-ib" data-act="theme" title="Tema">' + I_THEME + '</button>' +
-              '<button class="ytaf-ib" data-act="dd" data-dd="lang" title="Bahasa" aria-haspopup="listbox" aria-expanded="false">' + I_LANG + '</button>' +
+              '<button class="ytaf-ib" data-act="lang" title="Bahasa" aria-haspopup="dialog" aria-expanded="false">' + I_LANG + '</button>' +
 '<button class="ytaf-ib" data-act="settings" title="Pengaturan unduhan" aria-haspopup="dialog" aria-expanded="false">' + I_GEAR + '</button></div>' +
             '<h3 class="ytaf-cur" id="ytaf-cur" hidden></h3><div class="ytaf-tbl"></div>' +
           '</div>' +
@@ -620,7 +620,7 @@
           '</div>' +
         '</div>' +
       '</div></section>' +
-      '<div id="ytaf-scrim"></div><div id="ytaf-pop"></div><div id="ytaf-dd" role="listbox" tabindex="-1" aria-label="Pilihan"></div><div id="ytaf-toast"></div>');
+      '<div id="ytaf-scrim"></div><div id="ytaf-pop" class="ytaf-picker"></div><div id="ytaf-dd" role="listbox" tabindex="-1" aria-label="Pilihan"></div><div id="ytaf-toast"></div>');
     document.documentElement.appendChild(root);
     tog = root.querySelector("#ytaf-tog"); panel = root.querySelector("#ytaf-panel");
     tbl = root.querySelector(".ytaf-vlist .ytaf-tbl"); ttl = root.querySelector(".ytaf-ttl");
@@ -1276,6 +1276,7 @@ void main(){
     if (act === "close") return closePanel();
     if (act === "closepop") return closePop();
     if (act === "theme") return popOpen && popKind === "theme" ? closePop() : openPop("theme");
+    if (act === "lang" && window.YTAF_I18N) return popOpen && popKind === "lang" ? closePop() : openPop("lang");
     if (act === "settings") return popOpen && popKind === "settings" ? closePop() : openPop("settings");
     if (act === "view") return setView(b.dataset.view);
     if (act === "size") return cycleSize();
@@ -1389,7 +1390,7 @@ void main(){
     G.mouse = [e.clientX, e.clientY]; G.press = 1;
     if (DD.open && !e.composedPath().includes(dd) && !e.composedPath().includes(DD.btn)) closeDD(false);
     if (!RM && inUI(e.clientX, e.clientY)) { burst(e.clientX, e.clientY); ripples.push({ x: e.clientX, y: e.clientY, t0: performance.now() / 1000 }); }
-    if (popOpen && !e.composedPath().includes(pop) && !e.composedPath().some(n => n.dataset && (n.dataset.act === "theme" || n.dataset.act === "settings"))) closePop();
+    if (popOpen && !e.composedPath().includes(pop) && !e.composedPath().some(n => n.dataset && (n.dataset.act === "theme" || n.dataset.act === "settings" || n.dataset.act === "lang"))) closePop();
   }
   function updateRects() {
     uiRects.length = 0;
@@ -1600,453 +1601,471 @@ void main(){
     if (t - dlLastT > .4) { dlLastT = t; tickDL(t); }
   }
 
-// ---------- Custom Merge ----------
-const I_MINUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg>`;
-let cmRow = null, cmDDel = null, cmBusy = false, cmVid = "";
-let cmV = ""; const cmA = new Set(), cmS = new Set();
-let cmVBtn, cmABtn, cmSBtn, cmSWrap, cmMeta, cmGoBtn;
-const CM = { open: false, btn: null, kind: "", items: [], act: -1, raf: 0 };
+  // ---------- Custom Merge ----------
+  const I_MINUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg>`;
+  let cmRow = null, cmDDel = null, cmBusy = false, cmVid = "";
+  let cmV = ""; const cmA = new Set(), cmS = new Set();
+  let cmVBtn, cmABtn, cmSBtn, cmSWrap, cmMeta, cmGoBtn;
+  const CM = { open: false, btn: null, kind: "", items: [], act: -1, raf: 0 };
 
-const CM_SORT = { quality: f => (f.height || 0) * 100 + (f.fps || 0), size: f => f.clen || 0, bitrate: f => f.bitrate || 0, itag: f => -f.itag };
-const cmSorted = list => { const k = CM_SORT[sortBy] || CM_SORT.quality; return list.slice().sort((a, b) => k(b) - k(a)); };
-const cmVideos = () => (data && data.formats || []).filter(f => f.kind === "video");
-const cmAudios = () => (data && data.formats || []).filter(f => f.kind === "audio");
-const cmVq = f => f.height ? f.height + "p" + (f.fps > 30 ? f.fps : "") : (f.quality || "?");
-const cmAq = f => br(f.averageBitrate || f.bitrate) + " " + FRIENDLY(f.acodec);
-function cmAudioChoices() {
-  const all = cmAudios();
-  const hasTrack = new Set(all.filter(f => f.trackId).map(f => f.itag));
-  const list = all.filter(f => f.trackId || !hasTrack.has(f.itag));
-  list.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) ||
-    String(a.trackId || "").localeCompare(String(b.trackId || "")) ||
-    (b.averageBitrate || b.bitrate || 0) - (a.averageBitrate || a.bitrate || 0));
-  return list;
-}
-const cmSelAudios = () => cmAudioChoices().filter(f => cmA.has(fkey(f)))
-  .sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || (b.averageBitrate || b.bitrate || 0) - (a.averageBitrate || a.bitrate || 0));
-const cmLbl = (btn, text) => { const l = btn && btn.querySelector(".ytaf-ddlbl"); if (l) l.textContent = text; };
+  const CM_SORT = { quality: f => (f.height || 0) * 100 + (f.fps || 0), size: f => f.clen || 0, bitrate: f => f.bitrate || 0, itag: f => -f.itag };
+  const cmSorted = list => { const k = CM_SORT[sortBy] || CM_SORT.quality; return list.slice().sort((a, b) => k(b) - k(a)); };
+  const cmVideos = () => (data && data.formats || []).filter(f => f.kind === "video");
+  const cmAudios = () => (data && data.formats || []).filter(f => f.kind === "audio");
+  const cmVq = f => f.height ? f.height + "p" + (f.fps > 30 ? f.fps : "") : (f.quality || "?");
+  const cmAq = f => br(f.averageBitrate || f.bitrate) + " " + FRIENDLY(f.acodec);
+  function cmAudioChoices() {
+    const all = cmAudios();
+    const hasTrack = new Set(all.filter(f => f.trackId).map(f => f.itag));
+    const list = all.filter(f => f.trackId || !hasTrack.has(f.itag));
+    list.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) ||
+      String(a.trackId || "").localeCompare(String(b.trackId || "")) ||
+      (b.averageBitrate || b.bitrate || 0) - (a.averageBitrate || a.bitrate || 0));
+    return list;
+  }
+  const cmSelAudios = () => cmAudioChoices().filter(f => cmA.has(fkey(f)))
+    .sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || (b.averageBitrate || b.bitrate || 0) - (a.averageBitrate || a.bitrate || 0));
+  const cmLbl = (btn, text) => { const l = btn && btn.querySelector(".ytaf-ddlbl"); if (l) l.textContent = text; };
 
-// ---------- CSS tambahan baris custom ----------
-function cmCSS() {
-  if (document.getElementById("ytaf-cm-css")) return;
-  const st = document.createElement("style");
-  st.id = "ytaf-cm-css";
-  st.textContent = `
-#ytaf-root .ytaf-row.ytaf-cm-ghost{display:none!important}
-#ytaf-root .ytaf-row.ytaf-cm{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info act"}
-#ytaf-root #ytaf-panel.ytaf-narrow .ytaf-row.ytaf-cm{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info act"}
-#ytaf-root .ytaf-cm .ytaf-q{align-items:center}
-#ytaf-root .ytaf-cm .ytaf-cm-sels{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%}
-#ytaf-root .ytaf-cm-sels .ytaf-selwrap{min-width:0}
-#ytaf-root .ytaf-cm-sels .ytaf-sel{max-width:132px}
-#ytaf-root .ytaf-cm-sels .ytaf-selwrap::after{right:10px;width:5px;height:5px;margin-top:-3px;border-right-width:1.2px;border-bottom-width:1.2px}
-#ytaf-root .ytaf-cm-sels .ytaf-selwrap.dd-open::after{margin-top:-1px}
-#ytaf-root .ytaf-opt.cm-mini{color:var(--acc)}
-#ytaf-root .ytaf-opt.cm-mini .ytaf-optico{color:currentColor}
-#ytaf-root .ytaf-opt.cm-grp{color:var(--acc);cursor:pointer}
-#ytaf-root .ytaf-opt.cm-grp .ytaf-optlbl{font-weight:600}
-#ytaf-root .ytaf-opt.cm-grp.part .ytaf-ck2{opacity:.55}
-#ytaf-root .ytaf-opt.cm-grp .ytaf-mark{font-variant-numeric:tabular-nums}
-#ytaf-root .ytaf-opt.cm-grp ~ .ytaf-opt.cm-grp{margin-top:4px;border-top:1px solid var(--hair2)}
-#ytaf-root #ytaf-cmdd{position:absolute;z-index:1150;min-width:132px;max-width:280px;max-height:min(300px,calc(100vh - 24px));overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:16px;background:var(--popTint);border:1px solid var(--hair2);box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 var(--edgeHi);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);scrollbar-width:thin;scrollbar-color:var(--acc) transparent;opacity:0;visibility:hidden;transform:translateY(-4px) scale(.97);transform-origin:top left;transition:opacity .16s,transform .18s cubic-bezier(.22,1.2,.36,1),visibility .16s;pointer-events:none;outline:none}
-#ytaf-root #ytaf-cmdd.up{transform-origin:bottom left;transform:translateY(4px) scale(.97)}
-#ytaf-root #ytaf-cmdd.open{opacity:1;visibility:visible;transform:none;pointer-events:auto}
-#ytaf-root #ytaf-cmdd::-webkit-scrollbar{width:5px}
-#ytaf-root #ytaf-cmdd::-webkit-scrollbar-track{background:transparent}
-#ytaf-root #ytaf-cmdd::-webkit-scrollbar-thumb{background:linear-gradient(var(--acc),var(--acc2));border-radius:3px}`;
-  document.head.appendChild(st);
-}
+  // ---------- CSS tambahan baris custom ----------
+  function cmCSS() {
+    if (document.getElementById("ytaf-cm-css")) return;
+    const st = document.createElement("style");
+    st.id = "ytaf-cm-css";
+    st.textContent = `
+  #ytaf-root .ytaf-row.ytaf-cm-ghost{display:none!important}
+  #ytaf-root .ytaf-row.ytaf-cm{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info act"}
+  #ytaf-root #ytaf-panel.ytaf-narrow .ytaf-row.ytaf-cm{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info act"}
+  #ytaf-root .ytaf-cm .ytaf-q{align-items:center}
+  #ytaf-root .ytaf-cm .ytaf-cm-sels{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%}
+  #ytaf-root .ytaf-cm-sels .ytaf-selwrap{min-width:0}
+  #ytaf-root .ytaf-cm-sels .ytaf-sel{max-width:132px}
+  #ytaf-root .ytaf-cm-sels .ytaf-selwrap::after{right:10px;width:5px;height:5px;margin-top:-3px;border-right-width:1.2px;border-bottom-width:1.2px}
+  #ytaf-root .ytaf-cm-sels .ytaf-selwrap.dd-open::after{margin-top:-1px}
+  #ytaf-root .ytaf-opt.cm-mini{color:var(--acc)}
+  #ytaf-root .ytaf-opt.cm-mini .ytaf-optico{color:currentColor}
+  #ytaf-root .ytaf-opt.cm-grp{color:var(--acc);cursor:pointer}
+  #ytaf-root .ytaf-opt.cm-grp .ytaf-optlbl{font-weight:600}
+  #ytaf-root .ytaf-opt.cm-grp.part .ytaf-ck2{opacity:.55}
+  #ytaf-root .ytaf-opt.cm-grp .ytaf-mark{font-variant-numeric:tabular-nums}
+  #ytaf-root .ytaf-opt.cm-grp ~ .ytaf-opt.cm-grp{margin-top:4px;border-top:1px solid var(--hair2)}
+  #ytaf-root #ytaf-cmdd{position:absolute;z-index:1150;min-width:132px;max-width:280px;max-height:min(300px,calc(100vh - 24px));overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:16px;background:var(--popTint);border:1px solid var(--hair2);box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 var(--edgeHi);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);scrollbar-width:thin;scrollbar-color:var(--acc) transparent;opacity:0;visibility:hidden;transform:translateY(-4px) scale(.97);transform-origin:top left;transition:opacity .16s,transform .18s cubic-bezier(.22,1.2,.36,1),visibility .16s;pointer-events:none;outline:none}
+  #ytaf-root #ytaf-cmdd.up{transform-origin:bottom left;transform:translateY(4px) scale(.97)}
+  #ytaf-root #ytaf-cmdd.open{opacity:1;visibility:visible;transform:none;pointer-events:auto}
+  #ytaf-root #ytaf-cmdd::-webkit-scrollbar{width:5px}
+  #ytaf-root #ytaf-cmdd::-webkit-scrollbar-track{background:transparent}
+  #ytaf-root #ytaf-cmdd::-webkit-scrollbar-thumb{background:linear-gradient(var(--acc),var(--acc2));border-radius:3px}`;
+    document.head.appendChild(st);
+  }
 
-// ---------- dropdown multi-pilih khusus custom merge ----------
-function cmSetAct(i, scroll) {
-  CM.act = i;
-  for (let k = 0; k < cmDDel.children.length; k++) cmDDel.children[k].classList.toggle("act", k === i);
-  cmDDel.setAttribute("aria-activedescendant", "ytaf-cmopt-" + i);
-  if (scroll) { const el = cmDDel.children[i]; if (el) el.scrollIntoView({ block: "nearest" }); }
-}
-function cmPlace() {
-  if (!CM.btn || !root) return;
-  const r = CM.btn.getBoundingClientRect(), vr = root.getBoundingClientRect();
-  cmDDel.style.minWidth = Math.max(132, r.width) + "px";
-  cmDDel.style.maxWidth = Math.min(280, vr.width - 16) + "px";
-  const w = cmDDel.offsetWidth, h = cmDDel.offsetHeight;
-  const left = Math.min(Math.max(r.left, vr.left + 8), vr.right - w - 8);
-  const below = vr.bottom - r.bottom - 14, above = r.top - vr.top - 14;
-  let up = false, top;
-  if (h <= below) top = r.bottom + 6;
-  else if (h <= above || above > below) { top = r.top - h - 6; up = true; }
-  else top = vr.bottom - h - 8;
-  top = Math.min(Math.max(top, vr.top + 8), vr.bottom - h - 8);
-  cmDDel.classList.toggle("up", up);
-  cmDDel.style.left = (left - vr.left) + "px";
-  cmDDel.style.top = (top - vr.top) + "px";
-}
-function cmSyncGrps(items) {
-  for (const h of items) {
-    if (h.act !== "grp") continue;
-    const mem = items.filter(x => x.grp === h.grp && x.value);
-    const n = mem.reduce((t, x) => t + (x.sel ? 1 : 0), 0);
-    h.sel = mem.length > 0 && n === mem.length;
-    h.part = n > 0 && !h.sel;
-    h.mark = n + "/" + mem.length;
+  // ---------- dropdown multi-pilih khusus custom merge ----------
+  function cmSetAct(i, scroll) {
+    CM.act = i;
+    for (let k = 0; k < cmDDel.children.length; k++) cmDDel.children[k].classList.toggle("act", k === i);
+    cmDDel.setAttribute("aria-activedescendant", "ytaf-cmopt-" + i);
+    if (scroll) { const el = cmDDel.children[i]; if (el) el.scrollIntoView({ block: "nearest" }); }
   }
-}
-function cmOpen(btn) {
-  const kind = btn.dataset.cm;
-  cmDDel.style.maxHeight = "";
-  let items = [];
-  if (kind === "v") items = cmSorted(cmVideos()).map(f => ({ value: fkey(f), label: cmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === cmV,
-    tip: "Video-only (tanpa audio)\n" + cmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) + "\nKlik untuk memilih — hanya 1 video" }));
-  else if (kind === "a") items = cmSorted(cmAudioChoices()).map(f => ({ value: fkey(f), label: cmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: cmA.has(fkey(f)),
-    tip: "Audio-only\n" + cmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) + "\nBisa pilih banyak bahasa · 1 kualitas per bahasa" }));
-  else {
-    const se = subEntries();
-    if (!se.orig.length) return;
-    items = [{ act: "grp", grp: "orig", label: "Terjemahan Asli",
-        tip: "Subtitle asli video ini · " + se.orig.length + " bahasa\nKlik: pilih semua / hapus semua seleksi grup ini" }]
-      .concat(se.orig.map(e => ({ value: e.key, grp: "orig", label: e.c.name + (e.c.lang ? " (" + e.c.lang + ")" : ""), mark: e.c.kind === "asr" ? "auto" : "", sel: cmS.has(e.key),
-        tip: (e.c.kind === "asr" ? "Auto-generated (ASR) oleh YouTube" : "Subtitle manual dari kreator") + "\nBahasa: " + e.c.name + (e.c.lang ? " (" + e.c.lang + ")" : "") + "\nKlik untuk pilih / batal pilih" })));
-    if (se.tl.length) {
-      items.push({ act: "grp", grp: "tl", label: "Terjemahan Otomatis",
-        tip: "Terjemahan mesin YouTube · " + se.tl.length + " bahasa\nKlik: pilih semua / hapus semua seleksi grup ini" });
-      for (const e of se.tl) items.push({ value: e.key, grp: "tl", label: e.l.name + " (" + e.l.lang + ")", mark: "auto", sel: cmS.has(e.key),
-        tip: "Terjemahan otomatis YouTube (tlang=" + e.l.lang + ")\nBahasa tujuan: " + e.l.name + "\nSumber: " + e.src.name + "\nKlik untuk pilih / batal pilih" });
-      cmDDel.style.maxHeight = "min(420px,calc(100vh - 24px))";
-    }
-    cmSyncGrps(items);
-  }
-  if (!items.length) return;
-  CM.open = true; CM.btn = btn; CM.kind = kind; CM.items = items;
-  CM.act = Math.max(0, items.findIndex(i => i.sel));
-  cmDDel.setAttribute("aria-multiselectable", kind === "v" ? "false" : "true");
-  cmDDel.setAttribute("aria-label", kind === "v" ? "Pilih video" : kind === "a" ? "Pilih audio (multi)" : "Pilih subtitle (multi)");
-  cmDDel.innerHTML = items.map((it, i) =>
-    `<button type="button" role="option" id="ytaf-cmopt-${i}" class="ytaf-opt${i === CM.act ? " act" : ""}${it.sel ? " sel" : ""}${it.act ? " cm-mini" : ""}${it.act === "grp" ? " cm-grp" : ""}${it.part ? " part" : ""}" data-cm-opt="${i}" aria-selected="${it.sel ? "true" : "false"}"${it.tip ? ` title="${esc(it.tip)}"` : ""}>` +
-    (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${it.act === "grp" && !it.sel ? I_MINUS : I_CHECK}</span>`) +
-    `<span class="ytaf-optlbl">${esc(it.label)}</span>` +
-    (it.mark ? `<span class="ytaf-mark">${esc(it.mark)}</span>` : "") + `</button>`).join("");
-  btn.setAttribute("aria-expanded", "true");
-  const wrap = btn.closest(".ytaf-selwrap"); if (wrap) wrap.classList.add("dd-open");
-  cmPlace();
-  cmDDel.classList.add("open");
-  cmDDel.focus({ preventScroll: true });
-  const a = cmDDel.children[CM.act]; if (a) a.scrollIntoView({ block: "nearest" });
-}
-function cmClose(refocus = true) {
-  if (!CM.open) return;
-  CM.open = false;
-  cmDDel.classList.remove("open");
-  if (CM.btn) {
-    CM.btn.setAttribute("aria-expanded", "false");
-    const w = CM.btn.closest(".ytaf-selwrap"); if (w) w.classList.remove("dd-open");
-    if (refocus && CM.btn.isConnected) CM.btn.focus({ preventScroll: true });
-  }
-  CM.btn = null; CM.items = [];
-  if (CM.raf) { cancelAnimationFrame(CM.raf); CM.raf = 0; }
-}
-function cmSyncOpt(k) {
-  const el = cmDDel.children[k], it = CM.items[k]; if (!el || !it) return;
-  el.classList.toggle("sel", !!it.sel);
-  el.setAttribute("aria-selected", it.sel ? "true" : "false");
-  if (it.act === "grp") {
-    el.classList.toggle("part", !!it.part);
-    const ck = el.querySelector(".ytaf-ck2"); if (ck) ck.innerHTML = it.sel ? I_CHECK : I_MINUS;
-    const mk = el.querySelector(".ytaf-mark"); if (mk) mk.textContent = it.mark || "";
-  }
-}
-function cmChoose(i) {
-  const it = CM.items[i]; if (!it) return;
-  if (CM.kind === "v") {
-    cmV = it.value;
-    CM.items.forEach((x, k) => { x.sel = x === it; cmSyncOpt(k); });
-    cmClose(); cmUpdate(); return;
-  }
-  if (CM.kind === "a") {
-    const f = cmAudioChoices().find(x => fkey(x) === it.value); if (!f) return;
-    if (cmA.has(it.value)) cmA.delete(it.value);
-    else {
-      for (const k of [...cmA]) { const o = cmAudioChoices().find(x => fkey(x) === k); if (o && (o.trackId || "") === (f.trackId || "")) cmA.delete(k); }
-      cmA.add(it.value);
-    }
-    CM.items.forEach((x, k) => { x.sel = cmA.has(x.value); cmSyncOpt(k); });
-    cmUpdate(); return;
-  }
-  if (it.act === "grp") {
-    const mem = CM.items.filter(x => x.grp === it.grp && x.value);
-    const all = mem.length > 0 && mem.every(x => cmS.has(x.value));
-    mem.forEach(x => all ? cmS.delete(x.value) : cmS.add(x.value));
-  } else cmS.has(it.value) ? cmS.delete(it.value) : cmS.add(it.value);
-  CM.items.forEach(x => { if (x.value) x.sel = cmS.has(x.value); });
-  cmSyncGrps(CM.items);
-  CM.items.forEach((x, k) => cmSyncOpt(k));
-  cmUpdate();
-}
-function cmKey(e) {
-  const n = CM.items.length; if (!n) return;
-  const step = d => cmSetAct((CM.act + d + n) % n, true);
-  if (e.key === "ArrowDown") { e.preventDefault(); step(1); }
-  else if (e.key === "ArrowUp") { e.preventDefault(); step(-1); }
-  else if (e.key === "Home") { e.preventDefault(); cmSetAct(0, true); }
-  else if (e.key === "End") { e.preventDefault(); cmSetAct(n - 1, true); }
-  else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cmChoose(CM.act); }
-  else if (e.key === "Tab" || e.key === "Escape") { e.preventDefault(); cmClose(); }
-  else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    const c = e.key.toLowerCase();
-    for (let k = 1; k <= n; k++) { const i = (CM.act + k) % n;
-      if (CM.items[i].label.toLowerCase().indexOf(c) === 0) { cmSetAct(i, true); break; } }
-  }
-}
-function cmHover(e) {
-  const b = e.target.closest(".ytaf-opt"); if (!b) return;
-  const i = +b.dataset.cmOpt;
-  if (i !== CM.act) cmSetAct(i, false);
-}
-function cmScroll() {
-  if (!CM.open || CM.raf) return;
-  CM.raf = requestAnimationFrame(() => {
-    CM.raf = 0;
-    if (!CM.open) return;
-    if (!CM.btn || !CM.btn.isConnected) return cmClose(false);
-    if (panel && panel.dataset.view !== "list") return cmClose(false);
+  function cmPlace() {
+    if (!CM.btn || !root) return;
     const r = CM.btn.getBoundingClientRect(), vr = root.getBoundingClientRect();
-    if (r.bottom < vr.top || r.top > vr.bottom) return cmClose(false);
-    if (panel) { const pr = panel.getBoundingClientRect(), cy = r.top + r.height / 2;
-      if (cy < pr.top || cy > pr.bottom) return cmClose(false); }
+    cmDDel.style.minWidth = Math.max(132, r.width) + "px";
+    cmDDel.style.maxWidth = Math.min(280, vr.width - 16) + "px";
+    const w = cmDDel.offsetWidth, h = cmDDel.offsetHeight;
+    const left = Math.min(Math.max(r.left, vr.left + 8), vr.right - w - 8);
+    const below = vr.bottom - r.bottom - 14, above = r.top - vr.top - 14;
+    let up = false, top;
+    if (h <= below) top = r.bottom + 6;
+    else if (h <= above || above > below) { top = r.top - h - 6; up = true; }
+    else top = vr.bottom - h - 8;
+    top = Math.min(Math.max(top, vr.top + 8), vr.bottom - h - 8);
+    cmDDel.classList.toggle("up", up);
+    cmDDel.style.left = (left - vr.left) + "px";
+    cmDDel.style.top = (top - vr.top) + "px";
+  }
+  function cmSyncGrps(items) {
+    for (const h of items) {
+      if (h.act !== "grp") continue;
+      const mem = items.filter(x => x.grp === h.grp && x.value);
+      const n = mem.reduce((t, x) => t + (x.sel ? 1 : 0), 0);
+      h.sel = mem.length > 0 && n === mem.length;
+      h.part = n > 0 && !h.sel;
+      h.mark = n + "/" + mem.length;
+    }
+  }
+  function cmOpen(btn) {
+    const kind = btn.dataset.cm;
+    cmDDel.style.maxHeight = "";
+    let items = [];
+    if (kind === "v") items = cmSorted(cmVideos()).map(f => ({ value: fkey(f), label: cmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === cmV,
+      tip: "Video-only (tanpa audio)\n" + cmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) + "\nKlik untuk memilih — hanya 1 video" }));
+    else if (kind === "a") items = cmSorted(cmAudioChoices()).map(f => ({ value: fkey(f), label: cmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: cmA.has(fkey(f)),
+      tip: "Audio-only\n" + cmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) + "\nBisa pilih banyak bahasa · 1 kualitas per bahasa" }));
+    else {
+      const se = subEntries();
+      if (!se.orig.length) return;
+      items = [{ act: "grp", grp: "orig", label: "Terjemahan Asli",
+          tip: "Subtitle asli video ini · " + se.orig.length + " bahasa\nKlik: pilih semua / hapus semua seleksi grup ini" }]
+        .concat(se.orig.map(e => ({ value: e.key, grp: "orig", label: e.c.name + (e.c.lang ? " (" + e.c.lang + ")" : ""), mark: e.c.kind === "asr" ? "auto" : "", sel: cmS.has(e.key),
+          tip: (e.c.kind === "asr" ? "Auto-generated (ASR) oleh YouTube" : "Subtitle manual dari kreator") + "\nBahasa: " + e.c.name + (e.c.lang ? " (" + e.c.lang + ")" : "") + "\nKlik untuk pilih / batal pilih" })));
+      if (se.tl.length) {
+        items.push({ act: "grp", grp: "tl", label: "Terjemahan Otomatis",
+          tip: "Terjemahan mesin YouTube · " + se.tl.length + " bahasa\nKlik: pilih semua / hapus semua seleksi grup ini" });
+        for (const e of se.tl) items.push({ value: e.key, grp: "tl", label: e.l.name + " (" + e.l.lang + ")", mark: "auto", sel: cmS.has(e.key),
+          tip: "Terjemahan otomatis YouTube (tlang=" + e.l.lang + ")\nBahasa tujuan: " + e.l.name + "\nSumber: " + e.src.name + "\nKlik untuk pilih / batal pilih" });
+        cmDDel.style.maxHeight = "min(420px,calc(100vh - 24px))";
+      }
+      cmSyncGrps(items);
+    }
+    if (!items.length) return;
+    CM.open = true; CM.btn = btn; CM.kind = kind; CM.items = items;
+    CM.act = Math.max(0, items.findIndex(i => i.sel));
+    cmDDel.setAttribute("aria-multiselectable", kind === "v" ? "false" : "true");
+    cmDDel.setAttribute("aria-label", kind === "v" ? "Pilih video" : kind === "a" ? "Pilih audio (multi)" : "Pilih subtitle (multi)");
+    cmDDel.innerHTML = items.map((it, i) =>
+      `<button type="button" role="option" id="ytaf-cmopt-${i}" class="ytaf-opt${i === CM.act ? " act" : ""}${it.sel ? " sel" : ""}${it.act ? " cm-mini" : ""}${it.act === "grp" ? " cm-grp" : ""}${it.part ? " part" : ""}" data-cm-opt="${i}" aria-selected="${it.sel ? "true" : "false"}"${it.tip ? ` title="${esc(it.tip)}"` : ""}>` +
+      (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${it.act === "grp" && !it.sel ? I_MINUS : I_CHECK}</span>`) +
+      `<span class="ytaf-optlbl">${esc(it.label)}</span>` +
+      (it.mark ? `<span class="ytaf-mark">${esc(it.mark)}</span>` : "") + `</button>`).join("");
+    btn.setAttribute("aria-expanded", "true");
+    const wrap = btn.closest(".ytaf-selwrap"); if (wrap) wrap.classList.add("dd-open");
     cmPlace();
-  });
-}
+    cmDDel.classList.add("open");
+    cmDDel.focus({ preventScroll: true });
+    const a = cmDDel.children[CM.act]; if (a) a.scrollIntoView({ block: "nearest" });
+  }
+  function cmClose(refocus = true) {
+    if (!CM.open) return;
+    CM.open = false;
+    cmDDel.classList.remove("open");
+    if (CM.btn) {
+      CM.btn.setAttribute("aria-expanded", "false");
+      const w = CM.btn.closest(".ytaf-selwrap"); if (w) w.classList.remove("dd-open");
+      if (refocus && CM.btn.isConnected) CM.btn.focus({ preventScroll: true });
+    }
+    CM.btn = null; CM.items = [];
+    if (CM.raf) { cancelAnimationFrame(CM.raf); CM.raf = 0; }
+  }
+  function cmSyncOpt(k) {
+    const el = cmDDel.children[k], it = CM.items[k]; if (!el || !it) return;
+    el.classList.toggle("sel", !!it.sel);
+    el.setAttribute("aria-selected", it.sel ? "true" : "false");
+    if (it.act === "grp") {
+      el.classList.toggle("part", !!it.part);
+      const ck = el.querySelector(".ytaf-ck2"); if (ck) ck.innerHTML = it.sel ? I_CHECK : I_MINUS;
+      const mk = el.querySelector(".ytaf-mark"); if (mk) mk.textContent = it.mark || "";
+    }
+  }
+  function cmChoose(i) {
+    const it = CM.items[i]; if (!it) return;
+    if (CM.kind === "v") {
+      cmV = it.value;
+      CM.items.forEach((x, k) => { x.sel = x === it; cmSyncOpt(k); });
+      cmClose(); cmUpdate(); return;
+    }
+    if (CM.kind === "a") {
+      const f = cmAudioChoices().find(x => fkey(x) === it.value); if (!f) return;
+      if (cmA.has(it.value)) cmA.delete(it.value);
+      else {
+        for (const k of [...cmA]) { const o = cmAudioChoices().find(x => fkey(x) === k); if (o && (o.trackId || "") === (f.trackId || "")) cmA.delete(k); }
+        cmA.add(it.value);
+      }
+      CM.items.forEach((x, k) => { x.sel = cmA.has(x.value); cmSyncOpt(k); });
+      cmUpdate(); return;
+    }
+    if (it.act === "grp") {
+      const mem = CM.items.filter(x => x.grp === it.grp && x.value);
+      const all = mem.length > 0 && mem.every(x => cmS.has(x.value));
+      mem.forEach(x => all ? cmS.delete(x.value) : cmS.add(x.value));
+    } else cmS.has(it.value) ? cmS.delete(it.value) : cmS.add(it.value);
+    CM.items.forEach(x => { if (x.value) x.sel = cmS.has(x.value); });
+    cmSyncGrps(CM.items);
+    CM.items.forEach((x, k) => cmSyncOpt(k));
+    cmUpdate();
+  }
+  function cmKey(e) {
+    const n = CM.items.length; if (!n) return;
+    const step = d => cmSetAct((CM.act + d + n) % n, true);
+    if (e.key === "ArrowDown") { e.preventDefault(); step(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+    else if (e.key === "Home") { e.preventDefault(); cmSetAct(0, true); }
+    else if (e.key === "End") { e.preventDefault(); cmSetAct(n - 1, true); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cmChoose(CM.act); }
+    else if (e.key === "Tab" || e.key === "Escape") { e.preventDefault(); cmClose(); }
+    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const c = e.key.toLowerCase();
+      for (let k = 1; k <= n; k++) { const i = (CM.act + k) % n;
+        if (CM.items[i].label.toLowerCase().indexOf(c) === 0) { cmSetAct(i, true); break; } }
+    }
+  }
+  function cmHover(e) {
+    const b = e.target.closest(".ytaf-opt"); if (!b) return;
+    const i = +b.dataset.cmOpt;
+    if (i !== CM.act) cmSetAct(i, false);
+  }
+  function cmScroll() {
+    if (!CM.open || CM.raf) return;
+    CM.raf = requestAnimationFrame(() => {
+      CM.raf = 0;
+      if (!CM.open) return;
+      if (!CM.btn || !CM.btn.isConnected) return cmClose(false);
+      if (panel && panel.dataset.view !== "list") return cmClose(false);
+      const r = CM.btn.getBoundingClientRect(), vr = root.getBoundingClientRect();
+      if (r.bottom < vr.top || r.top > vr.bottom) return cmClose(false);
+      if (panel) { const pr = panel.getBoundingClientRect(), cy = r.top + r.height / 2;
+        if (cy < pr.top || cy > pr.bottom) return cmClose(false); }
+      cmPlace();
+    });
+  }
 
-// ---------- baris custom (kelas panel: ytaf-row / ytaf-sel / ytaf-ib) ----------
-function cmBuild() {
-  if (cmRow) return;
-  cmCSS();
-  cmRow = document.createElement("div");
-  cmRow.className = "ytaf-row ytaf-cm";
-  cmRow.title = "Custom Merge — merge lokal (ffmpeg.wasm) · tanpa re-encode · codec asli · 1 entri unduhan";
-  cmRow.innerHTML =
-    '<div class="ytaf-info">' +
-      '<div class="ytaf-q"><span class="ytaf-num">MP4</span>' +
-        '<div class="ytaf-cm-sels">' +
-          '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="v" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Video</span></button></span>' +
-          '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="a" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Audio</span></button></span>' +
-          '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="s" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Subtitle</span></button></span>' +
+  // ---------- baris custom (kelas panel: ytaf-row / ytaf-sel / ytaf-ib) ----------
+  function cmBuild() {
+    if (cmRow) return;
+    cmCSS();
+    cmRow = document.createElement("div");
+    cmRow.className = "ytaf-row ytaf-cm";
+    cmRow.title = "Custom Merge — merge lokal (ffmpeg.wasm) · tanpa re-encode · codec asli · 1 entri unduhan";
+    cmRow.innerHTML =
+      '<div class="ytaf-info">' +
+        '<div class="ytaf-q"><span class="ytaf-num">MP4</span>' +
+          '<div class="ytaf-cm-sels">' +
+            '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="v" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Video</span></button></span>' +
+            '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="a" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Audio</span></button></span>' +
+            '<span class="ytaf-selwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-cm="s" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">Subtitle</span></button></span>' +
+          '</div>' +
         '</div>' +
+        '<div class="ytaf-meta"></div>' +
       '</div>' +
-      '<div class="ytaf-meta"></div>' +
-    '</div>' +
-    '<div class="ytaf-act"><button type="button" class="ytaf-ib" data-cm="go">' + I_DL + '</button></div>';
-  cmVBtn = cmRow.querySelector('[data-cm="v"]'); cmABtn = cmRow.querySelector('[data-cm="a"]');
-  cmSBtn = cmRow.querySelector('[data-cm="s"]'); cmSWrap = cmSBtn.closest(".ytaf-selwrap");
-  cmMeta = cmRow.querySelector(".ytaf-meta"); cmGoBtn = cmRow.querySelector('[data-cm="go"]');
-  cmRow.addEventListener("click", ev => {
-    const b = ev.target.closest("[data-cm]"); if (!b || !cmRow.contains(b)) return;
-    if (b.dataset.cm === "go") return cmGo();
-    if (CM.open && CM.btn === b) cmClose();
-    else { cmClose(false); cmOpen(b); }
-  });
-  cmRow.addEventListener("keydown", ev => {
-    const b = ev.target.closest && ev.target.closest(".ytaf-ddbtn"); if (!b) return;
-    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); if (!CM.open || CM.btn !== b) { cmClose(false); cmOpen(b); } }
-  });
-  cmDDel = document.createElement("div");
-  cmDDel.id = "ytaf-cmdd"; cmDDel.tabIndex = -1; cmDDel.setAttribute("role", "listbox");
-  cmDDel.addEventListener("click", ev => { const b = ev.target.closest("[data-cm-opt]"); if (b) cmChoose(+b.dataset.cmOpt); });
-  cmDDel.addEventListener("keydown", cmKey);
-  cmDDel.addEventListener("mousemove", cmHover);
-  document.addEventListener("pointerdown", ev => {
-    if (CM.open && !ev.composedPath().includes(cmDDel) && !ev.composedPath().includes(CM.btn)) cmClose(false);
-  }, true);
-  document.addEventListener("scroll", cmScroll, true);
-  window.addEventListener("resize", () => { if (CM.open) cmClose(false); });
-}
-
-function cmUpdate() {
-  if (!cmRow || !data) return;
-  const v = cmVideos().find(f => fkey(f) === cmV);
-  const as = cmSelAudios(), a0 = as[0];
-  cmSWrap.hidden = !(data.captions || []).length;
-  cmLbl(cmVBtn, v ? "Video · " + cmVq(v) : "Video");
-  cmLbl(cmABtn, as.length ? "Audio · " + as.length : "Audio");
-  cmLbl(cmSBtn, cmS.size ? "Subtitle · " + cmS.size : "Subtitle");
-  cmVBtn.title = "Video (video-only) — pilih 1" + (v ? " · " + FRIENDLY(v.vcodec) + " · " + size(v.clen) : "");
-  cmABtn.title = "Audio (audio-only) — bisa pilih banyak bahasa" + (as.length ? "\n" + as.map(f => cmAq(f) + (f.track ? " · " + f.track : "")).join("\n") : "");
-  cmSBtn.title = "Subtitle — bisa pilih banyak bahasa";
-  const tot = (v && v.clen || 0) + as.reduce((t, f) => t + (f.clen || 0), 0);
-  cmMeta.textContent = data.isLive ? "Live stream tidak bisa diunduh"
-    : v && a0 ? "≈ " + size(tot) + " · " + as.length + " audio · " + cmS.size + " subtitle · " + FRIENDLY(v.vcodec) + " + " + FRIENDLY(a0.acodec) + " → MP4"
-    : "Pilih video & audio dulu";
-  const ok = !!(v && a0 && !data.isLive && !cmBusy);
-  cmGoBtn.classList.toggle("ytaf-busy", !ok);
-  cmGoBtn.disabled = !ok;
-  cmGoBtn.title = ok ? "Unduh & Gabung (.mp4)" : data.isLive ? "Live stream tidak bisa diunduh" : "Pilih video & audio dulu";
-}
-
-// ---------- sinkron pilihan saat data berubah ----------
-function cmSync() {
-  cmClose(false);
-  if (!data) { cmDrop(); return; }
-  if (data.videoId !== cmVid) {
-    cmVid = data.videoId;
-    const vs = cmVideos(); cmV = vs.length ? fkey(vs[0]) : "";
-    cmA.clear(); cmS.clear();
-    const as = cmAudioChoices();
-    const p = as.find(f => f.itag === 140 && f.isDefault) || as.find(f => f.isDefault) || as[0];
-    if (p) cmA.add(fkey(p));
-  } else {
-    const vs = cmVideos(), as = cmAudioChoices();
-    if (!vs.some(f => fkey(f) === cmV)) cmV = vs.length ? fkey(vs[0]) : "";
-    for (const k of [...cmA]) if (!as.some(f => fkey(f) === k)) cmA.delete(k);
-    const se = subEntries();
-    const validS = new Set([...se.orig.map(e => e.key), ...se.tl.map(e => e.key)]);
-    for (const k of [...cmS]) if (!validS.has(k)) cmS.delete(k);
+      '<div class="ytaf-act"><button type="button" class="ytaf-ib" data-cm="go">' + I_DL + '</button></div>';
+    cmVBtn = cmRow.querySelector('[data-cm="v"]'); cmABtn = cmRow.querySelector('[data-cm="a"]');
+    cmSBtn = cmRow.querySelector('[data-cm="s"]'); cmSWrap = cmSBtn.closest(".ytaf-selwrap");
+    cmMeta = cmRow.querySelector(".ytaf-meta"); cmGoBtn = cmRow.querySelector('[data-cm="go"]');
+    cmRow.addEventListener("click", ev => {
+      const b = ev.target.closest("[data-cm]"); if (!b || !cmRow.contains(b)) return;
+      if (b.dataset.cm === "go") return cmGo();
+      if (CM.open && CM.btn === b) cmClose();
+      else { cmClose(false); cmOpen(b); }
+    });
+    cmRow.addEventListener("keydown", ev => {
+      const b = ev.target.closest && ev.target.closest(".ytaf-ddbtn"); if (!b) return;
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); if (!CM.open || CM.btn !== b) { cmClose(false); cmOpen(b); } }
+    });
+    cmDDel = document.createElement("div");
+    cmDDel.id = "ytaf-cmdd"; cmDDel.tabIndex = -1; cmDDel.setAttribute("role", "listbox");
+    cmDDel.addEventListener("click", ev => { const b = ev.target.closest("[data-cm-opt]"); if (b) cmChoose(+b.dataset.cmOpt); });
+    cmDDel.addEventListener("keydown", cmKey);
+    cmDDel.addEventListener("mousemove", cmHover);
+    document.addEventListener("pointerdown", ev => {
+      if (CM.open && !ev.composedPath().includes(cmDDel) && !ev.composedPath().includes(CM.btn)) cmClose(false);
+    }, true);
+    document.addEventListener("scroll", cmScroll, true);
+    window.addEventListener("resize", () => { if (CM.open) cmClose(false); });
   }
-  cmUpdate();
-}
 
-// ---------- unduh & gabung (protokol add-merge tetap sama) ----------
-async function cmGo() {
-  if (cmBusy || !data) return;
-  if (data.isLive) return toastMsg("Live stream tidak bisa diunduh", true);
-  const v = cmVideos().find(f => fkey(f) === cmV);
-  const as = cmSelAudios();
-  if (!v || !as.length) return toastMsg("Pilih video dan audio dulu", true);
-  const a0 = as[0];
-  const se = subEntries(), subs = [];
-  for (const k of cmS) {
-    if (k.indexOf("tl|") === 0) {
-      const e = se.tl.find(x => x.key === k);
-      if (e) subs.push({ url: setQParam(e.src.baseUrl, "tlang", e.l.lang), lang: e.l.lang, name: e.l.name, kind: "" });
+  function cmUpdate() {
+    if (!cmRow || !data) return;
+    const v = cmVideos().find(f => fkey(f) === cmV);
+    const as = cmSelAudios(), a0 = as[0];
+    cmSWrap.hidden = !(data.captions || []).length;
+    cmLbl(cmVBtn, v ? "Video · " + cmVq(v) : "Video");
+    cmLbl(cmABtn, as.length ? "Audio · " + as.length : "Audio");
+    cmLbl(cmSBtn, cmS.size ? "Subtitle · " + cmS.size : "Subtitle");
+    cmVBtn.title = "Video (video-only) — pilih 1" + (v ? " · " + FRIENDLY(v.vcodec) + " · " + size(v.clen) : "");
+    cmABtn.title = "Audio (audio-only) — bisa pilih banyak bahasa" + (as.length ? "\n" + as.map(f => cmAq(f) + (f.track ? " · " + f.track : "")).join("\n") : "");
+    cmSBtn.title = "Subtitle — bisa pilih banyak bahasa";
+    const tot = (v && v.clen || 0) + as.reduce((t, f) => t + (f.clen || 0), 0);
+    cmMeta.textContent = data.isLive ? "Live stream tidak bisa diunduh"
+      : v && a0 ? "≈ " + size(tot) + " · " + as.length + " audio · " + cmS.size + " subtitle · " + FRIENDLY(v.vcodec) + " + " + FRIENDLY(a0.acodec) + " → MP4"
+      : "Pilih video & audio dulu";
+    const ok = !!(v && a0 && !data.isLive && !cmBusy);
+    cmGoBtn.classList.toggle("ytaf-busy", !ok);
+    cmGoBtn.disabled = !ok;
+    cmGoBtn.title = ok ? "Unduh & Gabung (.mp4)" : data.isLive ? "Live stream tidak bisa diunduh" : "Pilih video & audio dulu";
+  }
+
+  // ---------- sinkron pilihan saat data berubah ----------
+  function cmSync() {
+    cmClose(false);
+    if (!data) { cmDrop(); return; }
+    if (data.videoId !== cmVid) {
+      cmVid = data.videoId;
+      const vs = cmVideos(); cmV = vs.length ? fkey(vs[0]) : "";
+      cmA.clear(); cmS.clear();
+      const as = cmAudioChoices();
+      const p = as.find(f => f.itag === 140 && f.isDefault) || as.find(f => f.isDefault) || as[0];
+      if (p) cmA.add(fkey(p));
     } else {
-      const e = se.orig.find(x => x.key === k);
-      if (e) subs.push({ url: e.c.baseUrl, lang: e.c.lang, name: e.c.name, kind: e.c.kind });
+      const vs = cmVideos(), as = cmAudioChoices();
+      if (!vs.some(f => fkey(f) === cmV)) cmV = vs.length ? fkey(vs[0]) : "";
+      for (const k of [...cmA]) if (!as.some(f => fkey(f) === k)) cmA.delete(k);
+      const se = subEntries();
+      const validS = new Set([...se.orig.map(e => e.key), ...se.tl.map(e => e.key)]);
+      for (const k of [...cmS]) if (!validS.has(k)) cmS.delete(k);
+    }
+    cmUpdate();
+  }
+
+  // ---------- unduh & gabung (protokol add-merge tetap sama) ----------
+  async function cmGo() {
+    if (cmBusy || !data) return;
+    if (data.isLive) return toastMsg("Live stream tidak bisa diunduh", true);
+    const v = cmVideos().find(f => fkey(f) === cmV);
+    const as = cmSelAudios();
+    if (!v || !as.length) return toastMsg("Pilih video dan audio dulu", true);
+    const a0 = as[0];
+    const se = subEntries(), subs = [];
+    for (const k of cmS) {
+      if (k.indexOf("tl|") === 0) {
+        const e = se.tl.find(x => x.key === k);
+        if (e) subs.push({ url: setQParam(e.src.baseUrl, "tlang", e.l.lang), lang: e.l.lang, name: e.l.name, kind: "" });
+      } else {
+        const e = se.orig.find(x => x.key === k);
+        if (e) subs.push({ url: e.c.baseUrl, lang: e.c.lang, name: e.c.name, kind: e.c.kind });
+      }
+    }
+    const key = "merge:" + data.videoId + ":" + v.itag + ":" + as.map(f => fkey(f)).join(",") + ":" + [...cmS].join(",");
+    const dup = DL.items.find(x => x.key === key && x.state !== "done" && x.state !== "error");
+    if (dup) { setView("dl"); flashRow(dup.id); return toastMsg("Sudah ada di daftar unduhan"); }
+    cmBusy = true; cmUpdate(); pendStart();
+    try {
+      const parts = [];
+      const push = async (f, role, label, lang, isDefault) => {
+        const u = await freshUrl(f);   // ← resolve milik panel (ikut pilihan sumber per format)
+        if (!u) throw new Error("URL " + role + " tidak tersedia 🔒");
+        parts.push({ role, itag: f.itag, trackId: f.trackId || "", client: (variantOf(f) || {}).client || "?",
+          url: u, clen: f.clen || null, mime: (role === "video" ? "video/" : "audio/") + (f.container || "mp4"),
+          container: f.container || "mp4", label, lang, isDefault });
+      };
+      await push(v, "video", cmVq(v) + " " + FRIENDLY(v.vcodec), "", false);
+      const skipped = [];
+      for (let i = 0; i < as.length; i++) {
+        const f = as[i];
+        try { await push(f, "audio", cmAq(f) + (f.track ? " · " + f.track : ""), (f.trackId || "").split(".")[0] || "", i === 0); }
+        catch (e) { if (i === 0) throw e; skipped.push(f.track || ("#" + f.itag)); }
+      }
+      const name = sanitize(data.title) + " [" + cmVq(v) + "+" + br(a0.averageBitrate || a0.bitrate) + (as.length > 1 ? " ×" + as.length : "") + " merge].mp4";
+      const r = await sendCmd("add-merge", { item: { key, vid: data.videoId, name, mime: "video/mp4",
+        durationS: data.durationS || 0, parts, subs } });
+      if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
+      pulseBadge();
+      pendEnd(skipped.length ? "Ditambahkan ✔ (audio dilewati: " + skipped.join(", ") + ")" : "Ditambahkan ✔ semua bagian diunduh → merge .mp4 otomatis");
+      setView("dl");
+    } catch (e) { pendEnd(String(e && e.message || e), true); }
+    finally { cmBusy = false; cmUpdate(); }
+  }
+
+  // ---------- pasang baris ke grup "Video + Audio" ----------
+  const CM_KEY = "900001|";
+  function cmEligible() {
+    return !!(data && !q.trim() && (kindFilter === "all" || kindFilter === "muxed") &&
+      cmVideos().length && cmAudios().length);
+  }
+  function cmDrop() {
+    if (cmRow && cmRow.parentElement) cmRow.remove();
+  }
+  function cmMount(parent, ref) {
+    if (cmRow.parentElement === parent) return;
+    parent.insertBefore(cmRow, ref || null);
+    if (!RM) { cmRow.classList.remove("ytaf-anim"); void cmRow.offsetWidth; cmRow.classList.add("ytaf-anim"); }
+    cmUpdate();
+    if (CM.open) { if (!CM.btn || !CM.btn.isConnected) cmClose(false); else cmPlace(); }
+  }
+  function cmTotal() {
+    if (!tbl) return;
+    const n = tbl.querySelectorAll("section.ytaf-sec .ytaf-row:not(.ytaf-cm-ghost)").length;
+    const b = tog && tog.querySelector("b");
+    if (b) b.textContent = n;
+  }
+  function cmEnsure() {
+    if (!root || !tbl || !data) return;
+    cmBuild();
+    if (cmDDel.parentElement !== root) root.appendChild(cmDDel);
+    const sec = tbl.querySelector('section.ytaf-sec[data-label="Video + Audio"]');
+    if (!cmEligible() || !sec) { cmClose(false); cmDrop(); cmTotal(); return; }
+    const gb = sec.querySelector('.ytaf-row [data-key="' + CM_KEY + '"]');
+    const ghost = gb && gb.closest(".ytaf-row");
+    if (ghost) ghost.classList.add("ytaf-cm-ghost");
+    const h3 = sec.querySelector("h3");
+    cmMount(sec, h3 ? h3.nextSibling : sec.firstChild);
+    updateCur();
+    cmTotal();
+  }
+
+  // ---------- kaitkan ke pipeline panel ----------
+  let enabled = true;
+  function setEnabled(on) {
+    on = !!on;
+    if (on === enabled) return;
+    enabled = on;
+    if (!root) return;
+    root.classList.toggle("ytaf-off", !on);
+    if (!on) {
+      closeDD(false);
+      if (popOpen) closePop();
+      if (isOpen) closePanel();
+      if (toast) toast.classList.remove("show");
+    } else {
+      if (data) render();
+      renderDL();
+      if (dockInited) place(false);
     }
   }
-  const key = "merge:" + data.videoId + ":" + v.itag + ":" + as.map(f => fkey(f)).join(",") + ":" + [...cmS].join(",");
-  const dup = DL.items.find(x => x.key === key && x.state !== "done" && x.state !== "error");
-  if (dup) { setView("dl"); flashRow(dup.id); return toastMsg("Sudah ada di daftar unduhan"); }
-  cmBusy = true; cmUpdate(); pendStart();
-  try {
-    const parts = [];
-    const push = async (f, role, label, lang, isDefault) => {
-      const u = await freshUrl(f);   // ← resolve milik panel (ikut pilihan sumber per format)
-      if (!u) throw new Error("URL " + role + " tidak tersedia 🔒");
-      parts.push({ role, itag: f.itag, trackId: f.trackId || "", client: (variantOf(f) || {}).client || "?",
-        url: u, clen: f.clen || null, mime: (role === "video" ? "video/" : "audio/") + (f.container || "mp4"),
-        container: f.container || "mp4", label, lang, isDefault });
-    };
-    await push(v, "video", cmVq(v) + " " + FRIENDLY(v.vcodec), "", false);
-    const skipped = [];
-    for (let i = 0; i < as.length; i++) {
-      const f = as[i];
-      try { await push(f, "audio", cmAq(f) + (f.track ? " · " + f.track : ""), (f.trackId || "").split(".")[0] || "", i === 0); }
-      catch (e) { if (i === 0) throw e; skipped.push(f.track || ("#" + f.itag)); }
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local" || !ch.ytafSettings) return;
+    setEnabled((ch.ytafSettings.newValue || {}).enabled !== false);
+  });
+  chrome.storage.local.get("ytafSettings").then(o => setEnabled((o.ytafSettings || {}).enabled !== false)).catch(() => {});
+
+  const _cmRenderList = renderList;
+  renderList = function (...a) {
+    cmSync();
+    if (!enabled) return;
+    let ghost = null;
+    if (cmEligible()) {
+      const base = cmVideos()[0];
+      ghost = Object.assign({}, base, { kind: "muxed", itag: 900001, trackId: "",
+        acodec: base.acodec || "mp4a.40.2", container: "mp4" });
+      data.formats.push(ghost);
     }
-    const name = sanitize(data.title) + " [" + cmVq(v) + "+" + br(a0.averageBitrate || a0.bitrate) + (as.length > 1 ? " ×" + as.length : "") + " merge].mp4";
-    const r = await sendCmd("add-merge", { item: { key, vid: data.videoId, name, mime: "video/mp4",
-      durationS: data.durationS || 0, parts, subs } });
-    if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
-    pulseBadge();
-    pendEnd(skipped.length ? "Ditambahkan ✔ (audio dilewati: " + skipped.join(", ") + ")" : "Ditambahkan ✔ semua bagian diunduh → merge .mp4 otomatis");
-    setView("dl");
-  } catch (e) { pendEnd(String(e && e.message || e), true); }
-  finally { cmBusy = false; cmUpdate(); }
-}
+    let r;
+    try { r = _cmRenderList.apply(this, a); }
+    finally {
+      if (ghost) { const i = data.formats.indexOf(ghost); if (i >= 0) data.formats.splice(i, 1); }
+    }
+    cmEnsure();
+    setTimeout(cmTotal, 0);
+    return r;
+  };
+  const _cmOpenDD = openDD;
+  openDD = function (...a) { cmClose(false); return _cmOpenDD.apply(this, a); };
+  const _cmCloseDD = closeDD;
+  closeDD = function (...a) { cmClose(false); return _cmCloseDD.apply(this, a); };
+  const _cmSetTheme = setTheme;
+  setTheme = function (...a) {
+    const r = _cmSetTheme.apply(this, a);
+    chrome.storage.local.get("ytafSettings").then(o => {
+      const s = o.ytafSettings || {};
+      if (s.theme !== themeName) chrome.storage.local.set({ ytafSettings: Object.assign({}, s, { theme: themeName }) });
+    }).catch(() => {});
+    return r;
+  };
 
-// ---------- pasang baris ke grup "Video + Audio" ----------
-const CM_KEY = "900001|";
-function cmEligible() {
-  return !!(data && !q.trim() && (kindFilter === "all" || kindFilter === "muxed") &&
-    cmVideos().length && cmAudios().length);
-}
-function cmDrop() {
-  if (cmRow && cmRow.parentElement) cmRow.remove();
-}
-function cmMount(parent, ref) {
-  if (cmRow.parentElement === parent) return;
-  parent.insertBefore(cmRow, ref || null);
-  if (!RM) { cmRow.classList.remove("ytaf-anim"); void cmRow.offsetWidth; cmRow.classList.add("ytaf-anim"); }
-  cmUpdate();
-  if (CM.open) { if (!CM.btn || !CM.btn.isConnected) cmClose(false); else cmPlace(); }
-}
-function cmTotal() {
-  if (!tbl) return;
-  const n = tbl.querySelectorAll("section.ytaf-sec .ytaf-row:not(.ytaf-cm-ghost)").length;
-  const b = tog && tog.querySelector("b");
-  if (b) b.textContent = n;
-}
-function cmEnsure() {
-  if (!root || !tbl || !data) return;
-  cmBuild();
-  if (cmDDel.parentElement !== root) root.appendChild(cmDDel);
-  const sec = tbl.querySelector('section.ytaf-sec[data-label="Video + Audio"]');
-  if (!cmEligible() || !sec) { cmClose(false); cmDrop(); cmTotal(); return; }
-  const gb = sec.querySelector('.ytaf-row [data-key="' + CM_KEY + '"]');
-  const ghost = gb && gb.closest(".ytaf-row");
-  if (ghost) ghost.classList.add("ytaf-cm-ghost");
-  const h3 = sec.querySelector("h3");
-  cmMount(sec, h3 ? h3.nextSibling : sec.firstChild);
-  updateCur();
-  cmTotal();
-}
-
-// ---------- kaitkan ke pipeline panel ----------
-let enabled = true;
-function setEnabled(on) {
-  on = !!on;
-  if (on === enabled) return;
-  enabled = on;
-  if (!root) return;
-  root.classList.toggle("ytaf-off", !on);
-  if (!on) {
-    closeDD(false);
-    if (popOpen) closePop();
-    if (isOpen) closePanel();
-    if (toast) toast.classList.remove("show");
-  } else {
-    if (data) render();
-    renderDL();
-    if (dockInited) place(false);
-  }
-}
-chrome.storage.onChanged.addListener((ch, area) => {
-  if (area !== "local" || !ch.ytafSettings) return;
-  setEnabled((ch.ytafSettings.newValue || {}).enabled !== false);
-});
-chrome.storage.local.get("ytafSettings").then(o => setEnabled((o.ytafSettings || {}).enabled !== false)).catch(() => {});
-
-const _cmRenderList = renderList;
-renderList = function (...a) {
-  cmSync();
-  if (!enabled) return;
-  let ghost = null;
-  if (cmEligible()) {
-    const base = cmVideos()[0];
-    ghost = Object.assign({}, base, { kind: "muxed", itag: 900001, trackId: "",
-      acodec: base.acodec || "mp4a.40.2", container: "mp4" });
-    data.formats.push(ghost);
-  }
-  let r;
-  try { r = _cmRenderList.apply(this, a); }
-  finally {
-    if (ghost) { const i = data.formats.indexOf(ghost); if (i >= 0) data.formats.splice(i, 1); }
-  }
-  cmEnsure();
-  setTimeout(cmTotal, 0);
-  return r;
-};
-const _cmOpenDD = openDD;
-openDD = function (...a) { cmClose(false); return _cmOpenDD.apply(this, a); };
-const _cmCloseDD = closeDD;
-closeDD = function (...a) { cmClose(false); return _cmCloseDD.apply(this, a); };
-const _cmSetTheme = setTheme;
-setTheme = function (...a) {
-  const r = _cmSetTheme.apply(this, a);
-  chrome.storage.local.get("ytafSettings").then(o => {
-    const s = o.ytafSettings || {};
-    if (s.theme !== themeName) chrome.storage.local.set({ ytafSettings: Object.assign({}, s, { theme: themeName }) });
-  }).catch(() => {});
-  return r;
-};
+  // ---------- picker bersama: Tema / Bahasa / Pengaturan ----------
+  const _pkRenderPop = renderPop;
+  renderPop = function (...a) {
+    if (!pop || !window.YTAF_PICKER) return _pkRenderPop.apply(this, a);
+    pop.innerHTML = YTAF_PICKER.render(popKind, {
+      theme: themeName, themes: THEMES, order: ORDER,
+      maxConn, maxPar, check: I_CHECK, close: I_CLOSE,
+      i18n: window.YTAF_I18N || null
+    });
+    if (popOpen) placePop();
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("#ytaf-root button[data-lang]");
+    if (!b || !window.YTAF_I18N) return;
+    YTAF_I18N.set(b.dataset.lang);
+    closePop();
+  });
 
   // ---------- bridge ----------
   window.addEventListener("message", ev => {
