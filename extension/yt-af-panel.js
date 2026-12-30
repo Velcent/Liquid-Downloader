@@ -1893,8 +1893,6 @@ void main(){
     }, true);
     document.addEventListener("scroll", mmScroll, true);
     window.addEventListener("resize", () => { if (MM.open) mmClose(false); });
-    document.addEventListener("scroll", mmCurScroll, true);
-    window.addEventListener("resize", mmCurScroll);
   }
   const mmBtn = (row, kind) => mmRows[row] && mmRows[row].querySelector('[data-mm="' + row + ':' + kind + '"]');
   const mmMeta = row => mmRows[row] && mmRows[row].querySelector(".ytaf-mm-sels + .ytaf-meta");
@@ -1912,48 +1910,15 @@ void main(){
   }
 
   // ---------- header sticky ----------
-  let mmCurEl = null, mmCurBox = null, mmCurRaf = 0;
-  function mmCurRefs() {
-    if (!root || !tbl) return null;
-    if (!mmCurEl || !mmCurEl.isConnected) mmCurEl = root.querySelector("#ytaf-cur");
-    if (!mmCurBox || !mmCurBox.isConnected) {
-      mmCurBox = tbl;
-      for (let p = tbl.parentElement; p && p !== root; p = p.parentElement) {
-        const oy = getComputedStyle(p).overflowY;
-        if (oy === "auto" || oy === "scroll") { mmCurBox = p; break; }
-      }
-    }
-    return mmCurEl;
-  }
   function mmUpdateCur() {
-    const cur = mmCurRefs();
-    if (!cur) return;
-    if (!data || (panel && panel.dataset.view !== "list")) {
-      cur.hidden = true;
-      if (cur.textContent) cur.textContent = "";
-      return;
-    }
-    const line = (mmCurBox || tbl).getBoundingClientRect().top + 2;
-    let act = null, first = null;
-    for (const sec of tbl.querySelectorAll("section.ytaf-sec:not([hidden])")) {
-      const r = sec.getBoundingClientRect();
-      if (r.bottom <= line) continue;
-      if (!first) first = sec;
-      if (r.top <= line) { act = sec; continue; }
-      break;
-    }
-    act = act || first;
-    if (!act) { cur.hidden = true; cur.textContent = ""; return; }
-    const label = act.dataset.label || act.querySelector("h3")?.getAttribute("data-label") || "";
-    const b = act.querySelector("h3 b");
-    const txt = label + (b ? " · " + b.textContent : "");
-    const pinned = act.getBoundingClientRect().top < line - 1;
-    cur.hidden = !label || !pinned;
-    if (cur.textContent !== txt) cur.textContent = txt;
-  }
-  function mmCurScroll() {
-    if (mmCurRaf) return;
-    mmCurRaf = requestAnimationFrame(() => { mmCurRaf = 0; mmUpdateCur(); });
+    const cur = root && root.querySelector("#ytaf-cur");
+    if (!cur || !tbl) return;
+    const top = tbl.getBoundingClientRect().top;
+    let h3 = null;
+    for (const s of tbl.querySelectorAll("section.ytaf-sec:not([hidden]) h3"))
+      if (s.getBoundingClientRect().bottom <= top) h3 = s;
+    cur.hidden = !h3;
+    if (h3 && cur.innerHTML !== h3.innerHTML) cur.innerHTML = h3.innerHTML;
   }
   updateCur = mmUpdateCur;
 
