@@ -1902,12 +1902,8 @@ void main(){
 
   // ---------- penomoran header ----------
   function mmGroupCount(label) {
-    if (!data) return 0;
-    if (label === "Video + Audio") return (mmRows.merge && !mmRows.merge.hidden ? 1 : 0) + mmMuxedChoices().filter(mmQvid).length;
-    if (label === "Video") return mmVideoChoices().filter(mmQvid).length;
-    if (label === "Audio") return mmAudioChoices().filter(mmQaud).length;
-    const se = subEntries();
-    return se.orig.filter(mmQsub).length + se.tl.filter(mmQsub).length;
+    const sec = mmSecs[label]; if (!sec) return 0;
+    return sec.querySelectorAll(".ytaf-row.ytaf-mm:not([hidden])").length;
   }
   function mmSetCount(label, n) {
     const sec = mmSecs[label]; if (!sec) return;
