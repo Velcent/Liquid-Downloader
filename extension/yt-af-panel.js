@@ -1960,7 +1960,7 @@ void main(){
     else mmLbl(qBtn, f ? mmVq(f) + " · " + FRIENDLY(f.vcodec) : "Kualitas");
     const hasVar = !!(f && (f.variants || []).length);
     srcWrap.hidden = !hasVar;
-    if (hasVar) { const v = variantOf(f), mk = mmVarMark(v); mmLbl(srcBtn, "Sumber · " + mmClient(f) + (mk ? " " + mk : "")); }
+    if (hasVar) { const v = variantOf(f), mk = mmVarMark(v); mmLbl(srcBtn, mmClient(f) + (mk ? " " + mk : "")); }
     mmMeta(row).textContent = !f ? "Pilih " + (row === "audio" ? "audio" : "kualitas") + " dulu"
       : data.isLive ? "Live stream tidak bisa diunduh"
       : codecText(f) + " · ≈ " + size(f.clen) + " · #" + f.itag + (row === "muxed" ? " · video+audio siap putar" : row === "video" ? " · video-only" : "");
