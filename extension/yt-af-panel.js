@@ -293,9 +293,9 @@
 #ytaf-root,#ytaf-root *{-webkit-user-select:none;user-select:none}
 #ytaf-root input,#ytaf-root textarea,#ytaf-root [contenteditable]{-webkit-user-select:text;user-select:text}
 #ytaf-root.ytaf-off>*:not(style){display:none!important}
-#ytaf-root,#ytaf-root *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+:where(#ytaf-root,#ytaf-root *){box-sizing:border-box;margin:0;padding:0;font-family:system-ui,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 #ytaf-root{position:fixed;inset:0;z-index:2147483647;pointer-events:none;color:var(--txt);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
-#ytaf-root button{appearance:none;-webkit-appearance:none;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+:where(#ytaf-root) button{appearance:none;-webkit-appearance:none;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
 #ytaf-root svg{display:block;pointer-events:none;flex:none}
 #ytaf-root [hidden]{display:none!important}
 #ytaf-root :focus-visible{outline:1.5px solid var(--acc);outline-offset:2px}
