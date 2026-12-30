@@ -9,7 +9,7 @@
 - Support Multi Thread & Parallel Download
 - Support Multi Audio & Subtitle in 1 Video
 - All Codec & Format Available for Youtube
-- No YT-DLP API Used
+- No yt-dlp API Used
 
 <br>
 
