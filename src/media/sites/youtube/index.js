@@ -164,6 +164,11 @@ function installNavigationWatcher() {
   window.addEventListener("popstate", () => boot());
 }
 
+const domReady = () => new Promise(resolve => {
+  if (document.readyState !== "loading") resolve();
+  else document.addEventListener("DOMContentLoaded", resolve, { once: true });
+});
+
 /* ---------- kontrak adapter (registry.js Bagian 3) ---------- */
 export const youtubeAdapter = {
   id: "youtube",
@@ -180,6 +185,7 @@ export const youtubeAdapter = {
     ctxRef = ctx;
     installHooks();
     installNavigationWatcher();
+    if (!options.force) await domReady();
     await boot(options);
   },
 

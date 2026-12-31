@@ -43,10 +43,12 @@ export const PROTOCOL = {
 
   /** background ↔ offscreen (MessageChannel) */
   offscreen: {
-    BLOB_CREATE: "blob:create",     // dulu "make-url"
-    BLOB_REVOKE: "blob:revoke",     // dulu "revoke"
-    MUX_RUN: "mux:run",             // dulu "merge"
-    MUX_PROGRESS: "mux:progress",   // dulu "merge-progress"
-    PARSE_MPD: "parse:mpd"          // engine SW tidak punya DOMParser
+    BLOB_CREATE: "blob:create",         // dulu "make-url"
+    BLOB_REVOKE: "blob:revoke",         // dulu "revoke"
+    MUX_RUN: "mux:run",                 // dulu "merge"
+    MUX_PROGRESS: "mux:progress",       // dulu "merge-progress"
+    PARSE_MPD: "parse:mpd",             // engine SW tidak punya DOMParser
+    IDLE: "offscreen:idle",             // event: offscreen → SW (minta ditutup)
+    IDLE_CHECK: "offscreen:idle-check"  // request: SW → offscreen (konfirmasi sebelum tutup)
   }
 };

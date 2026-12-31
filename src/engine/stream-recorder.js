@@ -13,6 +13,10 @@ import { saveTask } from "./save-file.js";
 const STREAM_CONCURRENCY = 3;
 
 const streamReceived = task => task.segments.reduce((sum, seg) => sum + (seg.done ? seg.bytes || 0 : seg.partial || 0), 0);
+const segKey = seg => seg.url + (seg.byteRange ? `@${seg.byteRange.offset}+${seg.byteRange.length}` : "");
+const initKeyOf = period => period.initUrl
+  ? period.initUrl + (period.initByteRange ? `@${period.initByteRange.offset}+${period.initByteRange.length}` : "")
+  : null;
 
 function pushSegment(task, { url, byteRange = null, sequence = null, durationS = 0, kind = "media" }) {
   task.segments.push({
@@ -54,7 +58,7 @@ function planHls(task, parsed) {
   }
   if (parsed.segments.some(seg => seg.discontinuity) && parsed.init) task.remux = true;
   const maxSequence = task.segments.reduce((max, seg) => Math.max(max, seg.sequence ?? -1), -1);
-  const seenUrls = new Set(task.segments.map(seg => seg.url));
+  const seenUrls = new Set(task.segments.map(segKey));
   for (const seg of parsed.segments) {
     if (task.stream.isLive) {
       if (seg.sequence <= maxSequence) {
@@ -62,8 +66,9 @@ function planHls(task, parsed) {
         if (existing) existing.url = seg.url; // URL bertanda tangan diperbarui
         continue;
       }
-    } else if (seenUrls.has(seg.url)) continue;
+    } else if (seenUrls.has(segKey(seg))) continue;
     pushSegment(task, { url: seg.url, byteRange: seg.byteRange, sequence: seg.sequence, durationS: seg.durationS });
+    seenUrls.add(segKey(seg));
   }
 }
 
@@ -81,18 +86,19 @@ function planDash(task, mpd) {
   if (!variant) throw new Error("Representasi DASH tidak ditemukan");
   if (variant.drm) throw new Error("Stream terenkripsi DRM — tidak bisa diunduh");
   task.streamEnded = !mpd.isLive;
-  const seenUrls = new Set(task.segments.map(seg => seg.url));
+  const seenUrls = new Set(task.segments.map(segKey));
   variant.periods.forEach((period, periodIndex) => {
-    if (period.initUrl && !seenUrls.has(period.initUrl)) {
-      pushSegment(task, { url: period.initUrl, kind: "init" });
-      seenUrls.add(period.initUrl);
+    const initKey = initKeyOf(period);
+    if (initKey && !seenUrls.has(initKey)) {
+      pushSegment(task, { url: period.initUrl, byteRange: period.initByteRange || null, kind: "init" });
+      seenUrls.add(initKey);
       task.streamInit = true;
       if (periodIndex > 0) task.remux = true;
     }
     for (const seg of period.segments) {
-      if (seenUrls.has(seg.url)) continue;
+      if (seenUrls.has(segKey(seg))) continue;
       pushSegment(task, { url: seg.url, byteRange: seg.byteRange || null, durationS: seg.durationS || 0 });
-      seenUrls.add(seg.url);
+      seenUrls.add(segKey(seg));
     }
   });
   // live $Number$ tanpa timeline: hasilkan nomor segmen dari jam dinding
@@ -247,8 +253,13 @@ export async function startStreamRecord(task) {
       } else if (task.stream.periods?.length && !task.stream.isLive) {
         const seen = new Set();
         task.stream.periods.forEach(period => {
-          if (period.initUrl && !seen.has(period.initUrl)) { pushSegment(task, { url: period.initUrl, kind: "init" }); seen.add(period.initUrl); task.streamInit = true; }
-          for (const seg of period.segments) if (!seen.has(seg.url)) { pushSegment(task, { url: seg.url, byteRange: seg.byteRange || null, durationS: seg.durationS || 0 }); seen.add(seg.url); }
+          const initKey = initKeyOf(period);
+          if (initKey && !seen.has(initKey)) {
+            pushSegment(task, { url: period.initUrl, byteRange: period.initByteRange || null, kind: "init" });
+            seen.add(initKey);
+            task.streamInit = true;
+          }
+          for (const seg of period.segments) { const k = segKey(seg); if (!seen.has(k)) { pushSegment(task, { url: seg.url, byteRange: seg.byteRange || null, durationS: seg.durationS || 0 }); seen.add(k); } }
         });
         task.streamEnded = true;
       } else {

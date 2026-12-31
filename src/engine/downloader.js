@@ -3,10 +3,8 @@ import { getSettings } from "../core/settings.js";
 import { kvGet, kvPut } from "../core/kv-store.js";
 import { sleep } from "../core/utils/async.js";
 import { stripQueryParams } from "../core/utils/url.js";
-import {
-  chunkKey, touch, liveReceived, doneReceived, failTask, waitTask
-} from "./task-store.js";
-import { pump, completeTask, restartTask } from "./queue.js";
+import { chunkKey, touch, liveReceived, doneReceived, failTask, waitTask } from "./task-store.js";
+import { completeTask, restartTask } from "./queue.js";
 import { refreshTaskUrl } from "./url-refresher.js";
 
 const PARTIAL_FLUSH_BYTES = 1024 * 1024;

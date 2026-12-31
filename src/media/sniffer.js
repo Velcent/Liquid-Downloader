@@ -38,6 +38,7 @@ export function startSniffer({ onChange, ignore = [] } = {}) {
   const entries = new Map();          // key → MediaEntry
   const manifestDirs = new Set();     // prefix folder manifest → segmen di bawahnya diabaikan
   const processedManifests = new Map(); // url → isLive (live boleh di-ingest ulang)
+  const pendingTs = new Map(); // url → timer
   const embeds = [];
   let mseDetected = false, drmDetected = false, pageDurationS = null;
   let emitTimer = 0, scanTimer = 0;
@@ -164,8 +165,14 @@ export function startSniffer({ onChange, ignore = [] } = {}) {
       const kind = classify(absUrl, contentType);
       if (!kind) return;
       if (kind === "segment") {
-        const underManifest = [...manifestDirs].some(dir => absUrl.startsWith(dir));
-        if (!underManifest && /\.ts$/i.test(pathOf(absUrl))) noteDirect(absUrl, "video/mp2t");
+        const underManifest = () => [...manifestDirs].some(dir => absUrl.startsWith(dir));
+        if (!underManifest() && /\.ts$/i.test(pathOf(absUrl)) && !pendingTs.has(absUrl)) {
+          const href = location.href;
+          pendingTs.set(absUrl, setTimeout(() => {
+            pendingTs.delete(absUrl);
+            if (location.href === href && !underManifest()) noteDirect(absUrl, "video/mp2t");
+          }, 4000));
+        }
         return;
       }
       if (kind === "direct") { noteDirect(absUrl, contentType); return; }
@@ -249,7 +256,7 @@ export function startSniffer({ onChange, ignore = [] } = {}) {
   }
 
   const observer = new MutationObserver(scheduleScan);
-  observer.observe(document.documentElement, {
+  observer.observe(document, {
     childList: true, subtree: true, attributes: true, attributeFilter: ["src", "poster"]
   });
   document.addEventListener("loadedmetadata", scheduleScan, true);
@@ -275,6 +282,8 @@ export function startSniffer({ onChange, ignore = [] } = {}) {
     entries.clear(); manifestDirs.clear(); processedManifests.clear();
     embeds.length = 0; pageDurationS = null;
     scheduleScan(); scheduleEmit();
+    for (const timer of pendingTs.values()) clearTimeout(timer);
+    pendingTs.clear();
   };
   for (const method of ["pushState", "replaceState"]) {
     const original = history[method];
@@ -289,6 +298,11 @@ export function startSniffer({ onChange, ignore = [] } = {}) {
     getEntry: key => entries.get(key) || null,
     getEntries: () => [...entries.values()],
     rescan: scanDom,
-    stop() { observer.disconnect(); clearTimeout(emitTimer); clearTimeout(scanTimer); }
+    stop() {
+      observer.disconnect();
+      clearTimeout(emitTimer); clearTimeout(scanTimer);
+      for (const timer of pendingTs.values()) clearTimeout(timer);
+      pendingTs.clear();
+    }
   };
 }

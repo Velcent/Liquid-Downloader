@@ -1,10 +1,9 @@
 import { LIMITS } from "../core/config.js";
 import { PROTOCOL } from "../core/protocol.js";
 import { callOffscreen, onEvent } from "../core/bus.js";
-import { childrenOf, findTask, allTasks, touch, failTask, detachTask, deleteTaskData } from "./task-store.js";
+import { childrenOf, findTask, touch, failTask, detachTask, deleteTaskData } from "./task-store.js";
 import { saveBlob } from "./save-file.js";
 import { fetchBundleSubtitles } from "./subtitle-fetcher.js";
-import { pump, removeTask } from "./queue.js";
 import { scheduleBroadcast } from "./state-broadcast.js";
 
 export function bundleMeta(bundle) {

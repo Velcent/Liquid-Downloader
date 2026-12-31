@@ -38,7 +38,7 @@ function buildSegments(rep, aset, repBase, periodDurS, repId, bandwidth, isLive)
   const segList = kids(rep, "SegmentList")[0] || kids(aset, "SegmentList")[0];
   const segBase = kids(rep, "SegmentBase")[0] || kids(aset, "SegmentBase")[0];
   const vars = { RepresentationID: repId, Bandwidth: bandwidth || 0 };
-  let initUrl = null, segments = [], live = null, singleFile = false;
+  let initUrl = null, initByteRange = null, segments = [], live = null, singleFile = false;
 
   if (template) {
     const timescale = Number(template.getAttribute("timescale")) || 1;
@@ -79,18 +79,19 @@ function buildSegments(rep, aset, repBase, periodDurS, repId, bandwidth, isLive)
   } else if (segList) {
     const initEl = kids(segList, "Initialization")[0];
     initUrl = initEl ? resolveUrl(initEl.getAttribute("sourceURL") || repBase, repBase) : null;
+    initByteRange = initEl?.getAttribute("range") ? parseRange(initEl.getAttribute("range")) : null;
     segments = kids(segList, "SegmentURL").map(seg => ({
       url: seg.getAttribute("media") ? resolveUrl(seg.getAttribute("media"), repBase) : repBase,
       byteRange: seg.getAttribute("mediaRange") ? parseRange(seg.getAttribute("mediaRange")) : null
     }));
   } else {
-    // SegmentBase / BaseURL polos → satu file utuh, engineunduh HTTP biasa (bisa multi-koneksi)
     singleFile = true;
     const initEl = segBase ? kids(segBase, "Initialization")[0] : null;
     initUrl = initEl?.getAttribute("sourceURL") ? resolveUrl(initEl.getAttribute("sourceURL"), repBase) : null;
+    initByteRange = initEl?.getAttribute("range") ? parseRange(initEl.getAttribute("range")) : null;
     segments = [{ url: repBase }];
   }
-  return { initUrl, segments, live, singleFile };
+  return { initUrl, initByteRange, segments, live, singleFile };
 }
 
 /** parseMpd(text, manifestUrl) → { type, isLive, durationS, variants[] } */
@@ -143,7 +144,7 @@ export function parseMpd(xmlText, manifestUrl) {
           };
           variants.push(variant);
         }
-        variant.periods.push({ initUrl: built.initUrl, segments: built.segments });
+        variant.periods.push({ initUrl: built.initUrl, initByteRange: built.initByteRange || null, segments: built.segments });
         if (built.live) variant.live = built.live;
       }
     }

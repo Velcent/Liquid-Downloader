@@ -1,17 +1,17 @@
 import { PROTOCOL } from "./protocol.js";
 import { createId } from "./utils/id.js";
-import { withTimeout } from "./utils/async.js";
+import { withTimeout, sleep } from "./utils/async.js";
 
 /* ================= Kanal halaman: page-hook ↔ content (satu frame) ================= */
 
 export function postToPage(type, payload = null) {
-  window.postMessage({ channel: PROTOCOL.channel.page, type, payload }, location.origin);
+  window.postMessage({ channel: PROTOCOL.channel.page, type, payload }, "*");
 }
 
 /** Mengembalikan fungsi unsubscribe. */
 export function onPageMessage(type, handler) {
   const listener = event => {
-    if (event.source !== window || event.origin !== location.origin) return;
+    if (event.source !== window) return;
     const msg = event.data;
     if (!msg || msg.channel !== PROTOCOL.channel.page || msg.type !== type) return;
     handler(msg.payload, event);
@@ -105,7 +105,11 @@ export async function ensureOffscreen() {
 export async function callOffscreen(type, payload = {}, timeoutMs = 60000) {
   await ensureOffscreen();
   const url = chrome.runtime.getURL("offscreen.html");
-  const client = (await clients.matchAll({ includeUncontrolled: true })).find(c => c.url === url);
+  let client = null;
+  for (let i = 0; i < 30 && !client; i++) {
+    client = (await clients.matchAll({ includeUncontrolled: true })).find(c => c.url === url);
+    if (!client) await sleep(100);
+  }
   if (!client) throw new Error("offscreen belum siap");
   const channel = new MessageChannel();
   const reply = new Promise(resolve => { channel.port1.onmessage = e => resolve(e.data); });

@@ -1,10 +1,11 @@
+import { LIMITS } from "../core/config.js";
 import { kvGet } from "../core/kv-store.js";
 import { chunkKey } from "../engine/task-store.js";
 import { vttToSrt } from "../core/utils/subtitle.js";
 import { toIso639_2 } from "../core/utils/lang-code.js";
 import { sendEvent } from "../core/bus.js";
 import { PROTOCOL } from "../core/protocol.js";
-import { loadFFmpeg } from "./ffmpeg-loader.js";
+import { loadFFmpeg, resetFFmpeg } from "./ffmpeg-loader.js";
 
 async function assemblePart(part) {
   const chunks = [];
@@ -16,22 +17,32 @@ async function assemblePart(part) {
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
-export async function muxBundle({ id, parts, subs, title }) {
+let queue = Promise.resolve();
+/** Satu instance ffmpeg + nama file FS bersama → jalankan mux satu per satu. */
+export function muxBundle(payload) {
+  const run = queue.then(() => muxOnce(payload));
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function muxOnce({ id, parts, subs, title }) {
   const ffmpeg = await loadFFmpeg();
   const videoPart = parts.find(p => p.role === "video");
   const audioParts = parts.filter(p => p.role === "audio");
   const thumbPart = parts.find(p => p.role === "thumb");
   if (!videoPart) throw new Error("Bagian video tidak ada");
 
-  ffmpeg.setProgress(({ ratio }) => {
-    const pct = Math.round(Math.max(0, Math.min(1, ratio || 0)) * 100);
+  const onProgress = ({ progress }) => {
+    const pct = Math.round(Math.max(0, Math.min(1, progress || 0)) * 100);
     sendEvent(PROTOCOL.offscreen.MUX_PROGRESS, { id, message: "Menggabungkan… " + pct + "%" });
-  });
+  };
+  ffmpeg.on("progress", onProgress);
 
   const written = [];
-  const write = async (name, data) => { ffmpeg.FS("writeFile", name, data); written.push(name); };
+  const write = async (name, data) => { await ffmpeg.writeFile(name, data); written.push(name); };
+  const remove = async name => { try { await ffmpeg.deleteFile(name); } catch {} };
   const args = [];
-  let index = 0;
+  let index = 0, failed = false;
 
   try {
     const videoName = "video." + (videoPart.container || "mp4");
@@ -61,7 +72,6 @@ export async function muxBundle({ id, parts, subs, title }) {
     if (thumbIndex != null) args.push("-map", thumbIndex + ":v");
     args.push("-c:v", "copy", "-c:a", "copy");
     if (subInputs.length) args.push("-c:s", "mov_text");
-
     audioInputs.forEach(({ part }, i) => {
       const lang = toIso639_2(part.lang);
       if (lang) args.push("-metadata:s:a:" + i, "language=" + lang);
@@ -78,25 +88,31 @@ export async function muxBundle({ id, parts, subs, title }) {
     args.push("-movflags", "+faststart", "output.mp4");
 
     let ext = "mp4", warn = "";
-    try {
-      await ffmpeg.run(...args);
-    } catch {
-      const mkvArgs = [];
+    let code = await ffmpeg.exec(args, LIMITS.mergeTimeoutMs);
+    if (code !== 0) {
+      await remove("output.mp4");
       const base = args.slice(0, args.indexOf("-movflags"));
+      const mkvArgs = [];
       for (let i = 0; i < base.length; i++) {
         if (base[i] === "-c:s") { mkvArgs.push("-c:s", "srt"); i++; continue; }
         if (base[i] === "-c:v:1" && base[i + 1] === "mjpeg") { i++; continue; }
         if (base[i] === "-disposition:v:1" && base[i + 1] === "attached_pic") { i++; continue; }
         mkvArgs.push(base[i]);
       }
-      await ffmpeg.run(...mkvArgs, "output.mkv");
+      code = await ffmpeg.exec([...mkvArgs, "output.mkv"], LIMITS.mergeTimeoutMs);
+      if (code !== 0) throw new Error("ffmpeg keluar dengan kode " + code);
       ext = "mkv"; warn = "MP4 tidak kompatibel → MKV";
     }
-    const data = ffmpeg.FS("readFile", "output." + ext);
-    const blob = new Blob([data.buffer], { type: ext === "mp4" ? "video/mp4" : "video/x-matroska" });
+
+    const data = await ffmpeg.readFile("output." + ext);
+    const blob = new Blob([data], { type: ext === "mp4" ? "video/mp4" : "video/x-matroska" });
     return { ok: true, blob, ext, warn };
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
-    ffmpeg.setProgress(() => {});
-    for (const name of [...written, "output.mp4", "output.mkv"]) { try { ffmpeg.FS("unlink", name); } catch {} }
+    ffmpeg.off("progress", onProgress);
+    for (const name of [...written, "output.mp4", "output.mkv"]) await remove(name);
+    if (failed) await resetFFmpeg();
   }
 }

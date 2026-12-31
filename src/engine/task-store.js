@@ -32,23 +32,24 @@ export function createTask(partial = {}) {
     urlUpdatedAt: partial.urlUpdatedAt || 0,
     total: partial.total ?? null,
     contentLength: partial.contentLength ?? null,
-    validator: null,
-    single: false,
+    validator: partial.validator || null,
+    single: !!partial.single,
     segments: [],
     stream: partial.stream || null,
-    streamInit: false,
-    streamEnded: false,
-    remux: false,
+    streamInit: !!partial.streamInit,
+    streamEnded: !!partial.streamEnded,
+    remux: !!partial.remux,
+    streamEncryption: partial.streamEncryption || null,
     state: "queued",
     received: 0,
-    error: "",
+    error: partial.error || "",
     addedAt: partial.addedAt || Date.now(),
-    downloadId: null,
+    downloadId: partial.downloadId ?? null,
     bundleId: partial.bundleId || null,
     partRole: partial.partRole || "",
     partInfo: partial.partInfo || null,
-    phase: "",
-    mergeMessage: "",
+    phase: partial.phase || "",
+    mergeMessage: partial.mergeMessage || "",
     meta: partial.meta || "",
     durationS: partial.durationS || 0,
     subtitles: partial.subtitles || null,
@@ -67,7 +68,8 @@ export function plain(task) {
       start: seg.start, end: seg.end, done: seg.done,
       partial: seg.done ? 0 : (seg.partial || 0),
       url: seg.url, byteRange: seg.byteRange, sequence: seg.sequence,
-      durationS: seg.durationS, kind: seg.kind, bytes: seg.bytes || 0
+      durationS: seg.durationS, kind: seg.kind, bytes: seg.bytes || 0,
+      liveNumber: seg.liveNumber ?? null,
     }))
   };
 }
@@ -139,6 +141,7 @@ function rehydrate(record) {
     start: seg.start, end: seg.end, done: !!seg.done, partial: seg.done ? 0 : (seg.partial || 0),
     url: seg.url, byteRange: seg.byteRange || null, sequence: seg.sequence ?? null,
     durationS: seg.durationS || 0, kind: seg.kind || "media", bytes: seg.bytes || 0,
+    liveNumber: seg.liveNumber ?? null,
     fails: 0, error: ""
   }));
   task.received = task.kind === "stream"

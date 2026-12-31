@@ -8,9 +8,9 @@ const asPromise = request => new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error);
 });
 
-function openNamed(name) {
+function openNamed(name, version = DB.version) {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(name, DB.version);
+    const request = version == null ? indexedDB.open(name) : indexedDB.open(name, version);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(DB.store)) request.result.createObjectStore(DB.store);
     };
@@ -68,7 +68,8 @@ async function legacyDbExists() {
 export function migrateLegacyKv() {
   migrationPromise ||= (async () => {
     if (!(await legacyDbExists())) return false;
-    const legacy = await openNamed(DB.legacyName);
+    const legacy = await openNamed(DB.legacyName, null);
+    if (!legacy.objectStoreNames.contains(DB.store)) { legacy.close(); return false; }
     const store = () => legacy.transaction(DB.store, "readonly").objectStore(DB.store);
     const keys = await asPromise(store().getAllKeys());
     for (const key of keys) {

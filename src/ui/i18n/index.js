@@ -55,14 +55,17 @@ function readLegacyCache() {
   } catch { return null; }
 }
 
-function applyDir(root = document.documentElement) {
+let dirRoot = null;
+function applyDir() {
+  const root = dirRoot || document.documentElement;
   root.setAttribute("dir", LOCALES[lang].dir);
   root.setAttribute("lang", lang);
 }
 
 const emit = () => { for (const listener of listeners) listener(lang); };
 
-export function initI18n() {
+export function initI18n(root = null) {
+  dirRoot = root;
   ready ||= (async () => {
     const settings = await initSettings();
     lang = LOCALES[settings.lang] ? settings.lang : (readLegacyCache() || detectLang());

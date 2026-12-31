@@ -3,7 +3,7 @@ import { sendCommand } from "../../core/bus.js";
 import { formatBytes } from "../../core/utils/format.js";
 import { sanitizeFileName } from "../../core/utils/text.js";
 import { setQueryParam } from "../../core/utils/url.js";
-import { friendlyCodec, codecLabel, qualityLabel, fileNameFor } from "../../media/normalize.js";
+import { codecLabel, qualityLabel, fileNameFor } from "../../media/normalize.js";
 import { buildCaptionUrl } from "../../media/sites/youtube/captions.js";
 import { t } from "../i18n/index.js";
 import { toast } from "../components/toast.js";
@@ -163,17 +163,24 @@ export async function mergeGo() {
   const key = "merge:" + video.key + ":" + audios.map(a => a.key).join(",") + ":" + [...sel.mergeSubs].join(",") + ":" + (thumb?.key || "");
   if (duplicate(key)) return;
 
-  const partOf = (entry, role, isDefault = false) => ({
-    role, entryKey: entry.key,
-    sourceId: entry.sources.find(s => s.url)?.id || "",
-    formatId: entry.extra.itag ?? null, trackId: entry.track.id || "",
-    url: entry.sources.find(s => s.url)?.url || entry.url,
-    contentLength: entry.bytes, mime: entry.mime, container: entry.container,
-    label: qualityLabel({ kind: entry.kind, ...entry.quality }) + (entry.track.label ? " · " + entry.track.label : ""),
-    lang: entry.track.lang || "", isDefault, stream: entry.stream || null
-  });
-  const parts = [partOf(video, "video"), ...audios.map((audio, i) => partOf(audio, "audio", i === 0))];
-  if (thumb) parts.push(partOf(thumb, "thumb"));
+  const partOf = async (entry, role, isDefault = false) => {
+    const sourceId = entry.sources.find(s => s.url)?.id || entry.sources[0]?.id || "";
+    const url = entry.sources.find(s => s.url)?.url || entry.url || await resolveViaPage(entry, sourceId);
+    return {
+      role, entryKey: entry.key, sourceId,
+      formatId: entry.extra.itag ?? null, trackId: entry.track.id || "",
+      url, contentLength: entry.bytes, mime: entry.mime, container: entry.container,
+      label: qualityLabel({ kind: entry.kind, ...entry.quality }) + (entry.track.label ? " · " + entry.track.label : ""),
+      lang: entry.track.lang || "", isDefault, stream: entry.stream || null
+    };
+  };
+  const parts = await Promise.all([
+    partOf(video, "video"),
+    ...audios.map((audio, i) => partOf(audio, "audio", i === 0)),
+    ...(thumb ? [partOf(thumb, "thumb")] : [])
+  ]);
+  // stream (HLS/DASH) tidak butuh url — engine pakai stream.manifestUrl
+  if (parts.some(part => !part.url && !part.stream)) return toast(t("toast.urlLocked"), { error: true });
 
   const first = audios[0];
   const kbps = Math.round((first.quality.averageBitrate || first.quality.bitrate || 0) / 1000);

@@ -7,7 +7,7 @@ import { logoSvg } from "../brand.js";
 import { icon } from "../icons.js";
 import { DownloadList } from "../components/download-list.js";
 import { openPicker, closePicker } from "../components/picker.js";
-import { closeDropdown } from "../components/dropdown.js";
+import { closeDropdown, openDropdown } from "../components/dropdown.js";
 import { toast } from "../components/toast.js";
 import { syncSelection } from "./selection.js";
 import { initRows, updateRows } from "./rows.js";
@@ -19,12 +19,11 @@ const PRESETS = { tl: { left: 16, top: 16 }, tr: { right: 16, top: 16 }, bl: { l
 export async function mountPanel() {
   if (window.top !== window || document.getElementById("liquid-root")) return;
   await initSettings();
-  await initI18n();
-
   const root = document.createElement("div");
   root.id = "liquid-root";
   root.className = "ld-scope";
   document.body.appendChild(root);
+  await initI18n(root);
   applyTheme(getSettings().theme, root);
 
   const dock = document.createElement("button");
@@ -99,7 +98,7 @@ export async function mountPanel() {
       dock.style.left = Math.min(Math.max(8, pos.x), innerWidth - 64) + "px";
       dock.style.top = Math.min(Math.max(8, pos.y), innerHeight - 64) + "px";
     } else {
-      Object.assign(dock.style, PRESETS[pos] || PRESETS.br);
+      Object.assign(dock.style, PRESETS[pos] || PRESETS.tr);
       if (pos === "c") dock.style.transform = "translate(-50%,-50%)";
     }
     placePanel();
@@ -155,14 +154,14 @@ export async function mountPanel() {
   });
   panel.querySelector(".ld-sortbtn").addEventListener("click", event => {
     const modes = ["quality", "size", "bitrate", ...(media?.site === "youtube" ? ["itag"] : [])];
-    import("../components/dropdown.js").then(({ openDropdown }) => openDropdown(event.currentTarget, {
+    openDropdown(event.currentTarget, {
       options: modes.map(mode => ({ key: mode, label: t("sort." + mode), selected: mode === ui.sort })),
       onPick: opt => {
         ui.sort = opt.key;
         panel.querySelector(".ld-sortbtn span").textContent = t("toolbar.sort") + ": " + t("sort." + opt.key);
         renderList();
       }
-    }));
+    });
   });
   panel.querySelector(".ld-phead").addEventListener("click", event => {
     const button = event.target.closest("[data-top]");

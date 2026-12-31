@@ -2,18 +2,19 @@ import { PROTOCOL } from "../core/protocol.js";
 import { onCommand } from "../core/bus.js";
 import { getSettings, saveSettings } from "../core/settings.js";
 import { createId } from "../core/utils/id.js";
-import { allTasks, findTask, addTask, createTask, touch, childrenOf } from "./task-store.js";
+import { allTasks, findTask, addTask, createTask, touch } from "./task-store.js";
 import { pump, pauseTaskDeep, resumeTask, removeTask, clearFinished } from "./queue.js";
 import { snapshotAll, scheduleBroadcast } from "./state-broadcast.js";
 import { resolvePendingUrl } from "./url-refresher.js";
 import { prepareSubtitleTask, fetchBundleSubtitles } from "./subtitle-fetcher.js";
-import { bundleMeta, checkBundle } from "./merge-job.js";
+import { bundleMeta } from "./merge-job.js";
 
 const isActiveDuplicate = (key, kind = null) => allTasks().find(task =>
   task.key === key && task.state !== "done" && task.state !== "error" && (kind == null || task.kind === kind));
 
-export function initRouter() {
+export function initRouter(ready = Promise.resolve()) {
   onCommand(async (cmd, message) => {
+    await ready;
     const { parallelItems, connectionsPerItem } = getSettings();
 
     if (cmd === PROTOCOL.cmd.LIST) {
