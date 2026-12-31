@@ -51,7 +51,7 @@ function mmRowEl(row) {
     if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
     ev.preventDefault();
     const [ddEl, ddBtn] = dropdownElements();
-    if (dropdownOpen() && ddBtn === b) { ddEl?.focus({ preventScroll: true }); return; }
+    if (dropdownOpen() && ddBtn === b) return;
     const [r, kind] = b.dataset.mm.split(":");
     openSelect(r, kind, b);
   });

@@ -1,8 +1,8 @@
 import { escapeHtml } from "../../core/utils/text.js";
 import { I_CHECK, I_MINUS } from "../icons.js";
 
-/** Dropdown tunggal gaya v3: #ytaf-dd (toolbar/src) & #ytaf-mmdd (baris merge). */
-const DD = { open: false, btn: null, el: null, root: null, multi: false, opts: [], act: -1, onPick: null, refresh: null, raf: 0 };
+/** Dropdown tunggal gaya v3: #ytaf-dd (toolbar) & #ytaf-mmdd (baris merge). */
+const DD = { open: false, btn: null, el: null, root: null, multi: false, opts: [], act: -1, onPick: null, refresh: null };
 
 const idPrefix = () => (DD.el && DD.el.id === "ytaf-mmdd") ? "ytaf-mmopt-" : "ytaf-opt-";
 
@@ -15,7 +15,10 @@ function elementFor(anchor) {
     el = document.createElement("div");
     el.id = id; el.setAttribute("role", "listbox"); el.tabIndex = -1;
     root.appendChild(el);
-    /* hover memindah fokus (v3) — tanpa rebuild DOM, tanpa scroll */
+  }
+  /* pasang hover sekali saja — termasuk untuk #ytaf-dd yang sudah ada di HTML awal */
+  if (!el.__ytafHover) {
+    el.__ytafHover = true;
     el.addEventListener("pointermove", ev => {
       if (!DD.open || DD.el !== el) return;
       const opt = ev.target.closest?.(".ytaf-opt");
@@ -46,6 +49,15 @@ function placeDD() {
   DD.el.style.top = (top - vr.top) + "px";
 }
 
+/* reposisi berbasis event (bukan polling tiap frame) — di-coalesce lewat satu rAF */
+let repoRaf = 0;
+function queuePlace() {
+  if (!DD.open || repoRaf) return;
+  repoRaf = requestAnimationFrame(() => { repoRaf = 0; if (DD.open) placeDD(); });
+}
+window.addEventListener("resize", queuePlace);
+window.addEventListener("scroll", queuePlace, true);
+
 function renderOptions() {
   const p = idPrefix();
   DD.el.innerHTML = DD.opts.map((it, i) =>
@@ -53,20 +65,27 @@ function renderOptions() {
     (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${it.group && it.part ? I_MINUS : I_CHECK}</span>`) +
     `<span class="ytaf-optlbl">${escapeHtml(it.label)}</span>` +
     ((it.mark || it.badge) ? `<span class="ytaf-mark">${escapeHtml(it.mark || it.badge)}</span>` : "") + `</button>`).join("");
-  DD.el.setAttribute("aria-activedescendant", p + DD.act);
+  syncActive();
 }
 
-/** Pindah fokus TANPA rebuild innerHTML — inti perbaikan. */
+/** Tandai item aktif TANPA rebuild DOM & TANPA memindah fokus. */
 function markAct(scroll = true) {
   const kids = DD.el.children;
   for (let i = 0; i < kids.length; i++) kids[i].classList.toggle("act", i === DD.act);
-  DD.el.setAttribute("aria-activedescendant", idPrefix() + DD.act);
+  syncActive();
   if (!scroll) return;
   const el = kids[DD.act];
   if (!el) return;
   const top = el.offsetTop, bottom = top + el.offsetHeight;
   if (top < DD.el.scrollTop) DD.el.scrollTop = Math.max(0, top - 4);
   else if (bottom > DD.el.scrollTop + DD.el.clientHeight) DD.el.scrollTop = bottom - DD.el.clientHeight + 4;
+}
+
+/* aria-activedescendant dipasang di tombol (fokus tetap di tombol) & di listbox */
+function syncActive() {
+  const id = idPrefix() + DD.act;
+  DD.el.setAttribute("aria-activedescendant", id);
+  if (DD.btn) DD.btn.setAttribute("aria-activedescendant", id);
 }
 
 function step(d, times = 1) {
@@ -88,14 +107,7 @@ function edge(last) {
   }
 }
 
-function focusList() {
-  DD.el.focus({ preventScroll: true });
-  if (document.activeElement !== DD.el) {
-    requestAnimationFrame(() => { if (DD.open) DD.el.focus({ preventScroll: true }); });
-  }
-}
-
-/** Multi-pick: rebuild daftar, tapi posisi fokus & scroll dipertahankan. */
+/** Multi-pick: rebuild daftar, posisi scroll & item aktif dipertahankan. */
 function applyRefresh() {
   const prevKey = DD.opts[DD.act]?.key;
   const st = DD.el.scrollTop;
@@ -106,7 +118,6 @@ function applyRefresh() {
   markAct(false);
   DD.el.scrollTop = st;
   placeDD();
-  focusList();
 }
 
 function pick(i) {
@@ -122,10 +133,8 @@ function pick(i) {
   cb?.(it);
 }
 
-function loop() { if (!DD.open) return; placeDD(); DD.raf = requestAnimationFrame(loop); }
-
 export function openDropdown(btn, { options, multi = false, onPick, refresh = null }) {
-  if (DD.open && DD.btn === btn) return closeDropdown();   // toggle: klik tombol sama → tutup (v3)
+  if (DD.open && DD.btn === btn) return closeDropdown();   // toggle: klik tombol sama → tutup
   if (!options.length) return;
   closeDropdown(false);
   const found = elementFor(btn);
@@ -139,23 +148,27 @@ export function openDropdown(btn, { options, multi = false, onPick, refresh = nu
   const wrap = btn.closest(".ytaf-selwrap"); if (wrap) wrap.classList.add("dd-open");
   placeDD();
   DD.el.classList.add("open");
-  void DD.el.offsetWidth;                                  // paksa recalc visibility sebelum focus
-  focusList();
-  markAct();                                               // scroll ke item terpilih, tanpa menggeser halaman
-  DD.raf = requestAnimationFrame(loop);
+  /* KUNCI PERBAIKAN: fokus TETAP di tombol, jangan pindah ke overlay listbox.
+     Ini menghindari rebutan fokus dengan halaman host yang bikin UI freeze. */
+  if (document.activeElement !== btn) btn.focus({ preventScroll: true });
+  markAct();
 }
 
 export function closeDropdown(refocus = true) {
   if (!DD.open) return;
   DD.open = false;
   DD.el.classList.remove("open");
-  if (DD.btn) {
-    DD.btn.setAttribute("aria-expanded", "false");
-    const w = DD.btn.closest(".ytaf-selwrap"); if (w) w.classList.remove("dd-open");
-    if (refocus && DD.btn.isConnected) DD.btn.focus({ preventScroll: true });
+  const btn = DD.btn;
+  if (btn) {
+    btn.setAttribute("aria-expanded", "false");
+    btn.removeAttribute("aria-activedescendant");
+    const w = btn.closest(".ytaf-selwrap"); if (w) w.classList.remove("dd-open");
+    /* refocus hanya kalau fokus masih di area dropdown — jangan rebut dari halaman */
+    const ae = document.activeElement;
+    if (refocus && btn.isConnected && (ae === btn || DD.el.contains(ae))) btn.focus({ preventScroll: true });
   }
   DD.btn = null; DD.opts = [];
-  if (DD.raf) { cancelAnimationFrame(DD.raf); DD.raf = 0; }
+  if (repoRaf) { cancelAnimationFrame(repoRaf); repoRaf = 0; }
 }
 
 export const dropdownOpen = () => DD.open;
@@ -171,6 +184,11 @@ document.addEventListener("click", event => {
 
 document.addEventListener("keydown", event => {
   if (!DD.open) return;
+  /* hanya proses kalau fokus benar-benar di tombol/listbox dropdown.
+     Kalau fokus sudah di luar (mis. direbut halaman), biarkan halaman menangani → tidak freeze. */
+  const ae = document.activeElement;
+  const inDD = ae === DD.btn || ae === DD.el || DD.el.contains(ae) || DD.btn?.contains(ae);
+  if (!inDD) return;
   const tag = event.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || event.target?.isContentEditable) return;
   const stop = () => { event.preventDefault(); event.stopPropagation(); };
