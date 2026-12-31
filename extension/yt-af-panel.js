@@ -20,12 +20,13 @@
   const sanitize = s => (s || "video").replace(/[/:*?"<>|]/g, "_").replace(/\s+/g, " ").trim().slice(0, 140);
   const codecText = f => [f.vcodec && FRIENDLY(f.vcodec), f.acodec && FRIENDLY(f.acodec)].filter(Boolean).join(" + ") || "?";
   const extOf = f => f.container === "mp4" && f.kind === "audio" ? "m4a" : (f.container || "mp4");
+  const urlTag = () => " [" + (data.videoId || "") + "]";
   const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
   const rgba = (h, a) => { const c = hex(h); return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`; };
   function fileName(f) {
     const qy = f.kind === "audio" ? br(f.averageBitrate || f.bitrate) : (f.height ? f.height + "p" + (f.fps > 30 ? f.fps : "") : (f.quality || ""));
     const lang = f.trackId ? " " + f.trackId.split(".")[0] : "";
-    return sanitize(data.title) + ` [${f.itag} ${qy} ${codecText(f).replace(/ \+ /g, "+")}${lang}].` + extOf(f);
+    return sanitize(data.title) + ` [${f.itag} ${qy} ${codecText(f).replace(/ \+ /g, "+")}${lang}]` + urlTag() + "." + extOf(f);
   }
   function variantOf(f) {
     const c = sel[fkey(f)];
@@ -274,7 +275,7 @@
       if (fmt === "srt") txt = vttToSrt(txt);
       else if (fmt === "txt") txt = vttToTxt(txt);
       const bytes = new TextEncoder().encode(txt);
-      const name = sanitize(data.title) + " [" + lang + (e.tl ? " auto" : "") + " " + fmt + "]." + fmt;
+      const name = sanitize(data.title) + " [" + lang + (e.tl ? " auto" : "") + " " + fmt + "]" + urlTag() + "." + fmt;
       const wasEmpty = !DL.items.length;
       await sendCmd("add", { item: {
         key: dkey, vid: data.videoId, itag: 0, trackId: "", client: "subtitle",
@@ -2151,7 +2152,7 @@ void main(){
       const out = subFmt === "srt" ? mmVttToSrt(raw) : subFmt === "txt" ? mmVttToTxt(raw) : raw;
       const bytes = new TextEncoder().encode(out);
       const url = "data:" + MM_MIME[subFmt] + ";base64," + mmB64(bytes);
-      const name = sanitize(data.title) + " [" + (lang || "sub") + " " + subFmt + "]." + subFmt;
+      const name = sanitize(data.title) + " [" + (lang || "sub") + " " + subFmt + "]" + urlTag() + "." + subFmt;
       const r = await sendCmd("add", { item: { key, vid: data.videoId, name, mime: MM_MIME[subFmt],
         itag: 0, trackId: lang || "", client: "timedtext", url, clen: bytes.length, total: bytes.length,
         durationS: data.durationS || 0, kind: "sub", meta: (e.l ? "Terjemahan otomatis" : "Subtitle") + " · " + subFmt.toUpperCase() } });
@@ -2193,7 +2194,7 @@ void main(){
         try { await push(f, "audio", mmAq(f) + (f.track ? " · " + f.track : ""), (f.trackId || "").split(".")[0] || "", i === 0); }
         catch (e) { if (i === 0) throw e; skipped.push(f.track || ("#" + f.itag)); }
       }
-      const name = sanitize(data.title) + " [" + mmVq(v) + "+" + br(a0.averageBitrate || a0.bitrate) + (as.length > 1 ? " ×" + as.length : "") + " merge].mp4";
+      const name = sanitize(data.title) + " [" + mmVq(v) + "+" + br(a0.averageBitrate || a0.bitrate) + (as.length > 1 ? " ×" + as.length : "") + "]" + urlTag() + ".mp4";
       const r = await sendCmd("add-merge", { item: { key, vid: data.videoId, name, mime: "video/mp4", durationS: data.durationS || 0, parts, subs } });
       if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
       pulseBadge();
