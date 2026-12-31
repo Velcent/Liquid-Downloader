@@ -7,13 +7,12 @@ import { openDropdown, dropdownOpen, dropdownElements } from "../components/drop
 import { sel, lists, sortFor } from "./selection.js";
 import { runAction, mergeGo } from "./actions.js";
 
-const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SUB_FORMATS = [["srt", "SRT"], ["vtt", "VTT"], ["txt", "TXT"], ["xml", "XML"]];
 const MM_SECS = [["sec.muxed", ["merge", "muxed"]], ["sec.video", ["video"]], ["sec.audio", ["audio"]], ["sec.subtitle", ["sub"]], ["sec.image", ["thumb"]]];
 
 let tbl = null, cur = null, getMedia = () => null, getUi = () => ({});
 const mmRows = {}, mmSecs = {};
-let lastMedia = null, emptyEl = null;
+let emptyEl = null;
 
 const labelOf = e => e ? qualityLabel({ kind: e.kind, ...e.quality }) : "";
 const sourceMark = s => !s?.url ? "🔒" : s.flags?.throttled ? "🐌" : "";
@@ -50,7 +49,7 @@ function mmRowEl(row) {
     const b = ev.target.closest?.(".ytaf-ddbtn"); if (!b) return;
     if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
     ev.preventDefault();
-    const [ddEl, ddBtn] = dropdownElements();
+    const [, ddBtn] = dropdownElements();
     if (dropdownOpen() && ddBtn === b) return;
     const [r, kind] = b.dataset.mm.split(":");
     openSelect(r, kind, b);
@@ -73,18 +72,9 @@ export function initRows(container, { media, ui, cur: curEl }) {
   emptyEl.className = "ytaf-empty";
   emptyEl.textContent = t("panel.empty");
   tbl.addEventListener("scroll", updateCur, { passive: true });
-  tbl.addEventListener("click", ev => {
-    const b = ev.target.closest("[data-fmt]"); if (!b || !tbl.contains(b)) return;
-    const { fmt, key, act } = b.dataset;
-    if (act === "src" || act === "sfmt") return openFormatSelect(b);
-    if (fmt === "sub") sel.sub = key;
-    else if (fmt === "thumb") sel.thumb = key;
-    else sel[fmt] = key;
-    runAction(fmt, act);
-  });
 }
 
-/* ---------- dropdown selektor mm (gaya v3 mmOpen) ---------- */
+/* ---------- dropdown selektor mm ---------- */
 function openSelect(row, kind, anchor) {
   const media = getMedia(); if (!media) return;
   const ui = getUi(); const L = lists(media);
@@ -149,87 +139,11 @@ function openSelect(row, kind, anchor) {
   openDropdown(anchor, { options, multi, onPick, refresh: build });
 }
 
-/* ---------- baris per-format (gaya v3 rowHtml/subRowHtml) ---------- */
-const animAttr = (i, anim) => anim ? ` ytaf-anim" style="animation-delay:${Math.min(i * 22, 360)}ms` : "";
-
-function formatRow(e, kind, i, anim) {
-  const el = document.createElement("div");
-  el.className = "ytaf-row" + (anim ? " ytaf-anim" : "");
-  if (anim) el.style.animationDelay = Math.min(i * 22, 360) + "ms";
-  const track = e.track?.label ? `<span class="ytaf-badge">${esc(e.track.label)}${e.track.isDefault ? " ★" : ""}</span>` : "";
-  const meta = [codecLabel(e), e.container || "?", e.extra.itag ? "#" + e.extra.itag : "", formatBytes(e.bytes)].filter(Boolean).join(" · ");
-  const src = (e.sources || []).find(s => s.id === sel.source[kind]) || (e.sources || [])[0];
-  const lbl = src ? esc(src.label) + (sourceMark(src) ? " " + sourceMark(src) : "") : "?";
-  el.innerHTML =
-    `<div class="ytaf-info"><div class="ytaf-q"><span class="ytaf-num">${esc(labelOf(e))}</span>${track}</div><div class="ytaf-meta">${esc(meta)}</div></div>` +
-    `<span class="ytaf-selwrap ytaf-srcwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-fmt="${kind}" data-key="${esc(e.key)}" data-act="src" title="${esc(t("row.source"))}" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">${lbl}</span></button></span>` +
-    `<div class="ytaf-act"><button class="ytaf-ib" data-fmt="${kind}" data-key="${esc(e.key)}" data-act="dl" title="${esc(t("action.download"))}">${I_DL}</button>` +
-    `<button class="ytaf-ib" data-fmt="${kind}" data-key="${esc(e.key)}" data-act="copy" title="${esc(t("action.copyUrl"))}">${I_COPY}</button>` +
-    `<button class="ytaf-ib" data-fmt="${kind}" data-key="${esc(e.key)}" data-act="open" title="${esc(t("action.openInTab"))}">${I_OPEN}</button></div>`;
-  return el;
-}
-
-function subRow(o, i, anim) {
-  const el = document.createElement("div");
-  el.className = "ytaf-row" + (anim ? " ytaf-anim" : "");
-  if (anim) el.style.animationDelay = Math.min(i * 22, 360) + "ms";
-  const badge = o.tl ? esc(o.lang) + " · auto" : esc(o.lang || "") + (o.kind === "asr" ? " · auto" : "");
-  const meta = o.tl ? [t("sub.auto"), o.src?.name || ""].filter(Boolean).join(" · ")
-    : [t("sec.subtitle"), o.kind === "asr" ? t("sub.asr") : t("sub.original")].join(" · ");
-  const fmtLbl = (SUB_FORMATS.find(([v]) => v === sel.subFmt) || SUB_FORMATS[0])[1];
-  el.innerHTML =
-    `<div class="ytaf-info"><div class="ytaf-q"><span class="ytaf-num">${esc(o.name)}</span><span class="ytaf-badge">${badge}</span></div><div class="ytaf-meta">${esc(meta)}</div></div>` +
-    `<span class="ytaf-selwrap ytaf-srcwrap"><button type="button" class="ytaf-sel ytaf-src ytaf-ddbtn" data-fmt="sub" data-key="${esc(o.key)}" data-act="sfmt" title="${esc(t("row.subFormat"))}" aria-haspopup="listbox" aria-expanded="false"><span class="ytaf-ddlbl">${esc(fmtLbl)}</span></button></span>` +
-    `<div class="ytaf-act"><button class="ytaf-ib" data-fmt="sub" data-key="${esc(o.key)}" data-act="dl" title="${esc(t("action.download"))}">${I_DL}</button>` +
-    `<button class="ytaf-ib" data-fmt="sub" data-key="${esc(o.key)}" data-act="copy" title="${esc(t("action.copyUrl"))}">${I_COPY}</button>` +
-    `<button class="ytaf-ib" data-fmt="sub" data-key="${esc(o.key)}" data-act="open" title="${esc(t("action.openInTab"))}">${I_OPEN}</button></div>`;
-  return el;
-}
-
-function thumbRow(e, i, anim) {
-  const el = document.createElement("div");
-  el.className = "ytaf-row" + (anim ? " ytaf-anim" : "");
-  if (anim) el.style.animationDelay = Math.min(i * 22, 360) + "ms";
-  const meta = [e.container?.toUpperCase(), formatBytes(e.bytes), e.extra.available === false ? "404" : ""].filter(Boolean).join(" · ");
-  el.innerHTML =
-    `<div class="ytaf-info"><div class="ytaf-q"><span class="ytaf-num">${esc(e.quality.label)}</span></div><div class="ytaf-meta">${esc(meta)}</div></div>` +
-    `<div class="ytaf-act"><button class="ytaf-ib" data-fmt="thumb" data-key="${esc(e.key)}" data-act="dl"${e.extra.available === false ? " disabled" : ""} title="${esc(t("action.download"))}">${I_DL}</button>` +
-    `<button class="ytaf-ib" data-fmt="thumb" data-key="${esc(e.key)}" data-act="copy" title="${esc(t("action.copyUrl"))}">${I_COPY}</button>` +
-    `<button class="ytaf-ib" data-fmt="thumb" data-key="${esc(e.key)}" data-act="open" title="${esc(t("action.openInTab"))}">${I_OPEN}</button></div>`;
-  return el;
-}
-
-function openFormatSelect(b) {
-  const media = getMedia(); if (!media) return;
-  const L = lists(media);
-  const { fmt, key, act } = b.dataset;
-  if (act === "sfmt") {
-    const build = () => SUB_FORMATS.map(([value, label]) => ({ key: value, label, selected: value === sel.subFmt }));
-    openDropdown(b, { options: build(), onPick: opt => { sel.sub = key; sel.subFmt = opt.key; updateRows(); }, refresh: build });
-    return;
-  }
-  const entry = L[fmt].find(e => e.key === key);
-  const build = () => (entry?.sources || []).map(s => ({ key: s.id, label: s.label + " " + sourceMark(s), selected: s.id === sel.source[fmt], disabled: !s.url && s.flags?.cipher }));
-  const options = build();
-  if (!options.length) return;
-  openDropdown(b, { options, onPick: opt => { sel[fmt] = key; sel.source[fmt] = opt.key; updateRows(); }, refresh: build });
-}
-
-function section(label, count) {
-  const sec = document.createElement("section");
-  sec.className = "ytaf-sec";
-  sec.dataset.label = label; sec.dataset.count = count;
-  sec.innerHTML = `<h3>${esc(label)} <span>${count}</span></h3>`;
-  return sec;
-}
-
-/* ---------- render utama ---------- */
+/* ---------- render utama (hanya selektor mm — daftar per-format lama dihapus) ---------- */
 export function updateRows() {
   const media = getMedia();
   const ui = getUi();
   const L = lists(media);
-  const anim = !RM && media && media !== lastMedia;
-  lastMedia = media;
   tbl.innerHTML = "";
   if (!media || !media.entries.length) { tbl.appendChild(emptyEl); updateCur(); return; }
 
@@ -298,37 +212,11 @@ export function updateRows() {
   setMeta("thumb", !thumb ? t("pick.thumb") : thumb.extra.available === false ? t("thumb.missing") : thumb.quality.label + " · " + thumb.container.toUpperCase());
   for (const b of mmRows.thumb.querySelectorAll("[data-mm]")) if (!b.dataset.mm.endsWith(":q")) b.disabled = !thumb || thumb.extra.available === false;
 
-  /* daftar per-format di bawah selektor (v3 renderList) */
-  let idx = 0;
-  for (const [kind, labelKey] of [["muxed", "sec.muxed"], ["video", "sec.video"], ["audio", "sec.audio"]]) {
-    if (ui.filter !== "all" && ui.filter !== kind) continue;
-    const rows = sortFor(ui.sort, L[kind]).filter(e => match(labelOf(e) + " " + codecLabel(e) + " " + (e.track.label || "")));
-    if (!rows.length) continue;
-    const sec = section(t(labelKey), rows.length);
-    for (const e of rows) sec.appendChild(formatRow(e, kind, idx++, anim));
-    tbl.appendChild(sec); any = true;
-  }
-  if (ui.filter === "all" || ui.filter === "subtitle") {
-    const rows = L.subOptions.filter(o => match(o.name));
-    if (rows.length) {
-      const sec = section(t("sec.subtitle"), rows.length);
-      for (const o of rows) sec.appendChild(subRow(o, idx++, anim));
-      tbl.appendChild(sec); any = true;
-    }
-  }
-  if (ui.filter === "all" || ui.filter === "image") {
-    const rows = L.thumbs.filter(e => match(e.quality.label));
-    if (rows.length) {
-      const sec = section(t("sec.image"), rows.length);
-      for (const e of rows) sec.appendChild(thumbRow(e, idx++, anim));
-      tbl.appendChild(sec); any = true;
-    }
-  }
   if (!any) tbl.appendChild(emptyEl);
   updateCur();
 }
 
-/* ---------- header seksi berjalan (v3 updateCur) ---------- */
+/* ---------- header seksi berjalan ---------- */
 export function updateCur() {
   if (!tbl || !cur) return;
   const secs = tbl.querySelectorAll(".ytaf-sec:not([hidden])");

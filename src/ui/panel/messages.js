@@ -17,7 +17,6 @@ registerMessages({
   "row.quality":  ["Kualitas","Quality","质量","画質","Качество","الجودة"],
   "row.language": ["Bahasa","Language","语言","言語","Язык","اللغة"],
   "row.source":   ["Sumber","Source","来源","ソース","Источник","المصدر"],
-  "row.subFormat":["Format subtitle","Subtitle format","字幕格式","字幕フォーマット","Формат субтитров","صيغة الترجمة"],
   "row.thumbnail":["Thumbnail","Thumbnail","缩略图","サムネイル","Обложка","صورة مصغّرة"],
   "merge.go":     ["Unduh & Gabung (.mp4)","Download & Merge (.mp4)","下载并合并 (.mp4)","ダウンロードして結合 (.mp4)","Скачать и объединить (.mp4)","تنزيل ودمج (.mp4)"],
   "merge.note":   ["Di gabungkan dengan ffmpeg.wasm","Merged with ffmpeg.wasm","使用 ffmpeg.wasm 合并","ffmpeg.wasm で結合","Объединяется с помощью ffmpeg.wasm","يُدمج باستخدام ffmpeg.wasm"],
