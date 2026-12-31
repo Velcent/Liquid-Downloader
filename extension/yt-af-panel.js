@@ -131,7 +131,7 @@
   };
 
   // ---------- opsi dropdown ----------
-  const KIND_OPTS = [["all", "Semua"], ["video", "Video"], ["audio", "Audio"], ["muxed", "Video + Audio"], ["subtitle", "Subtitles"]];
+  const KIND_OPTS = [["all", "Semua"], ["muxed", "Video + Audio"], ["video", "Video"], ["audio", "Audio"], ["subtitle", "Subtitles"]];
   const SORT_OPTS = [["quality", "Kualitas"], ["size", "Ukuran"], ["bitrate", "Bitrate"], ["itag", "Itag"]];
   const KIND_ICO = { all: I_K_ALL, video: I_K_VID, audio: I_K_AUD, muxed: I_K_MUX, subtitle: I_K_SUB };
   const SORT_ICO = { quality: I_S_QUA, size: I_S_SIZ, bitrate: I_S_BIT, itag: I_S_TAG };
@@ -1983,7 +1983,7 @@ void main(){
     }
     mmMeta(row).textContent = !f ? "Pilih " + (row === "audio" ? "audio" : "kualitas") + " dulu"
       : data.isLive ? "Live stream tidak bisa diunduh"
-      : codecText(f) + " · ≈ " + size(f.clen) + " · #" + f.itag + (row === "muxed" ? " · video+audio" : row === "video" ? " · hanya video" : "");
+      : codecText(f) + " · ≈ " + size(f.clen) + " · #" + f.itag + (row === "muxed" ? " · video + audio" : row === "video" ? " · hanya video" : "");
     mmMeta(row).title = !f ? (row === "audio" ? "Pilih audio dulu" : "Pilih kualitas dulu")
       : data.isLive ? "Live stream tidak bisa diunduh"
       : kindTip + qDetail + (hasVar ? "\nSumber: " + mmClient(f) : "");
