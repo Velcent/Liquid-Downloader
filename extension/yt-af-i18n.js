@@ -244,6 +244,7 @@
     ["Cover MP4 harus JPG — versi WEBP ada di baris Thumbnails", "MP4 cover must be JPG — WEBP versions are in the Thumbnails row", "MP4 封面必须是 JPG — WEBP 版本在缩略图行", "MP4 カバーは JPG 必須 — WEBP 版はサムネイル行にあります", "Обложка MP4 должна быть JPG — версии WEBP есть в строке «Обложки»", "غلاف MP4 يجب أن يكون JPG — نسخ WEBP في صف الصور المصغّرة"],
     ["Diunduh versi .webp asli dari i.ytimg.com", "Downloads the original .webp from i.ytimg.com", "从 i.ytimg.com 下载原始 .webp", "i.ytimg.com から元の .webp をダウンロード", "Скачивается оригинальный .webp с i.ytimg.com", "يُنزَّل ملف .webp الأصلي من i.ytimg.com"],
     ["Thumbnail video (.", "Video thumbnail (.", "视频缩略图 (.", "動画のサムネイル (.", "Миниатюра видео (.", "الصورة المصغّرة للفيديو (."],
+    ["Menyiapkan link — buka YouTube untuk lanjut", "Preparing link — open YouTube to continue", "正在准备链接 — 打开 YouTube 以继续", "リンクを準備中 — YouTube を開くと続行します", "Подготовка ссылки — откройте YouTube, чтобы продолжить", "جارٍ تجهيز الرابط — افتح YouTube للمتابعة"],
   ].sort((a, b) => b[0].length - a[0].length);
 
   function translate(src) {

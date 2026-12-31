@@ -112,7 +112,7 @@ async function probe(it) {
     const res = await fetch(stripParam(it.url, ["range"]), {
       headers: { Range: "bytes=0-0" }, credentials: "omit", signal: ctrl.signal
     });
-    if (res.status === 403 || res.status === 410) { await tryRefresh(it); throw new Error("HTTP " + res.status); }
+    if (res.status === 403 || res.status === 410) { const ok = await tryRefresh(it); if (ok) return probe(it); throw new Error("HTTP " + res.status); }
     if (!res.ok && res.status !== 206) throw new Error("HTTP " + res.status);
     const cr = res.headers.get("content-range");
     let total = cr && cr.indexOf("/") >= 0 ? parseInt(cr.split("/")[1], 10) || null : null;
@@ -247,6 +247,10 @@ async function startItem(it) {
   it.err = "";
   it.lastT = 0; it.lastGot = it.got;
   try {
+    if (!it.url) {
+      const ok = await tryRefresh(it);
+      if (!ok) return waitItem(it, "Menyiapkan link — buka YouTube untuk lanjut");
+    }
     if (!it.segs || !it.segs.length) await probe(it);
     if (it.state !== "downloading") return;
     spawnWorkers(it);
@@ -290,6 +294,12 @@ function resumeItem(it) {
   }
   if (it.state !== "paused" && it.state !== "error" && it.state !== "waiting") return;
   it.segs.forEach(s => { s.fails = 0; s.err = ""; }); it.state = "queued"; saveItem(it); pump(); broadcast();
+}
+async function restartItem(it) {
+  for (let i = 0; i < it.segs.length; i++) await kvDel("chunk:" + it.id + ":" + i);
+  it.segs = []; it.got = 0; it.single = false; it.validator = null;
+  await saveItem(it); broadcast();
+  if (it.state === "downloading") startItem(it);
 }
 function waitItem(it, msg) { it.state = "waiting"; it.err = msg; it.speed = 0; saveItem(it); broadcast(); }
 function failItem(it, msg) { if (it.state === "done" || it.state === "removed") return; it.state = "error"; it.err = msg; it.speed = 0;
@@ -473,15 +483,51 @@ async function cleanupMerge(it) {
   }
   it.phase = ""; it.mergeMsg = "";
 }
+const b64u8 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
+async function fetchSubText(baseUrl, fmt) {
+  const u = setParam(baseUrl, "fmt", fmt === "xml" ? "srv3" : "vtt");
+  let txt = null;
+  for (let a = 0; a < 3 && !txt; a++) {
+    try { const res = await fetch(u, { credentials: "include" });
+      if (res.ok) { const t = await res.text(); if (t && t.trim()) txt = t; } } catch (e) {}
+    if (!txt) await sleep(400 * (a + 1));
+  }
+  return txt;
+}
+function vttToSrt(vtt) {
+  const fix = t => {
+    const m = t.trim().match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2}).(\d{1,3})$/);
+    if (!m) return null;
+    return (m[1] || "0").padStart(2, "0") + ":" + m[2].padStart(2, "0") + ":" + m[3] + "," + (m[4] + "00").slice(0, 3);
+  };
+  const out = []; let n = 1;
+  for (let b of String(vtt || "").replace(/\r/g, "").split(/\n{2,}/)) {
+    b = b.trim();
+    if (!b || /^(WEBVTT|NOTE|STYLE|REGION)/.test(b)) continue;
+    const lines = b.split("\n");
+    const ti = lines.findIndex(l => l.includes("-->"));
+    if (ti < 0) continue;
+    const sides = lines[ti].split("-->");
+    const s = fix(sides[0]), e = fix((sides[1] || "").trim().split(/\s+/)[0]);
+    if (!s || !e) continue;
+    const text = lines.slice(ti + 1).join("\n").replace(/<[^>]*>/g, "")
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").trim();
+    if (!text) continue;
+    out.push(n++ + "\n" + s + " --> " + e + "\n" + text);
+  }
+  return out.join("\n\n") + "\n";
+}
+function vttToTxt(vtt) {
+  return String(vtt || "").replace(/\r/g, "").split(/\n{2,}/).map(b => {
+    const lines = b.trim().split("\n"); const ti = lines.findIndex(l => l.includes("-->"));
+    if (ti < 0) return "";
+    return lines.slice(ti + 1).join("\n").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").trim();
+  }).filter(Boolean).join("\n\n") + "\n";
+}
 async function fetchSubs(it) {
   const out = [];
   for (const s of it.subReq || []) {
-    let txt = null;
-    for (let a = 0; a < 3 && !txt; a++) {
-      try { const res = await fetch(setParam(s.url, "fmt", "vtt"), { credentials: "include" });
-        if (res.ok) { const t = await res.text(); if (t && t.trim()) txt = t; } } catch (e) {}
-      if (!txt) await sleep(400 * (a + 1));
-    }
+    const txt = await fetchSubText(s.url, "vtt");
     if (txt) out.push({ lang: s.lang || "", name: s.name || s.lang || "Subtitle", kind: s.kind || "", vtt: txt });
   }
   it.subs = out; delete it.subReq;
@@ -685,6 +731,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const m = msg.item;
       const dup = items.find(x => x.key === m.key && x.state !== "done" && x.state !== "error");
       if (dup) { sendResponse({ ok: true, id: dup.id, dup: true }); return; }
+      if (m.subFetch) {
+        const sf = m.subFetch; delete m.subFetch;
+        const raw = await fetchSubText(sf.url, sf.fmt);
+        if (!raw) { sendResponse({ ok: false, error: "subtitle kosong — coba Refresh" }); return; }
+        const out = sf.fmt === "srt" ? vttToSrt(raw) : sf.fmt === "txt" ? vttToTxt(raw) : raw;
+        const bytes = new TextEncoder().encode(out);
+        m.url = "data:application/octet-stream;base64," + b64u8(bytes);
+        m.urlT = Date.now(); m.clen = m.total = bytes.length;
+      }
       const it = Object.assign({ workers: 0, busy: new Set(), ctrls: new Set(), lastRefresh: 0, speed: 0, lastGot: 0, lastT: 0,
         state: "queued", got: 0, err: "", addedT: Date.now(), downloadId: null, segs: [] }, m);
       if (!it.id) it.id = "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

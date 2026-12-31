@@ -20,13 +20,13 @@
   const sanitize = s => (s || "video").replace(/[/:*?"<>|]/g, "_").replace(/\s+/g, " ").trim().slice(0, 140);
   const codecText = f => [f.vcodec && FRIENDLY(f.vcodec), f.acodec && FRIENDLY(f.acodec)].filter(Boolean).join(" + ") || "?";
   const extOf = f => f.container === "mp4" && f.kind === "audio" ? "m4a" : (f.container || "mp4");
-  const urlTag = () => " [" + (data.videoId || "") + "]";
+  const urlTag = (d = data) => " [" + ((d && d.videoId) || "") + "]";
   const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
   const rgba = (h, a) => { const c = hex(h); return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`; };
-  function fileName(f) {
+  function fileName(f, d = data) {
     const qy = f.kind === "audio" ? br(f.averageBitrate || f.bitrate) : (f.height ? f.height + "p" + (f.fps > 30 ? f.fps : "") : (f.quality || ""));
     const lang = f.trackId ? " " + f.trackId.split(".")[0] : "";
-    return sanitize(data.title) + ` [${f.itag} ${qy} ${codecText(f).replace(/ \+ /g, "+")}${lang}]` + urlTag() + "." + extOf(f);
+    return sanitize(d && d.title) + ` [${f.itag} ${qy} ${codecText(f).replace(/ \+ /g, "+")}${lang}]` + urlTag(d) + "." + extOf(f);
   }
   function variantOf(f) {
     const c = sel[fkey(f)];
@@ -49,7 +49,11 @@
     return (r && r.url) || v.url;
   }
   const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-
+  function cachedUrl(f) {
+    const v = variantOf(f);
+    const p = (v && v.url && !v.cipher && v) || (f.variants || []).find(x => x.url && !x.cipher) || null;
+    return { url: (p && p.url) || "", client: (p && p.client) || (v && v.client) || "?" };
+  }
   // ---------- tema ----------
   const THEMES = {
     dark:   { name: "Dark",   light: false, tint: "#0b0e13", acc: "#e9c87e", acc2: "#f6e3b4", txt: "#f5f2ea", sub: "#a7a294", onAcc: "#141210", spark: ["#f6e3b4", "#e9c87e", "#ffffff"] },
@@ -268,23 +272,18 @@ const I_K_THUMB = ico('<rect x="3.5" y="5" width="17" height="14" rx="3"/><circl
     if (dup) { setView("dl"); flashRow(dup.id); toastMsg("Sudah ada di daftar unduhan"); return; }
     const ik = "dl:" + dkey;
     if (inflight.has(ik)) return;
+    const d = { videoId: data.videoId, title: data.title };
+    const name = sanitize(d.title) + " [" + lang + (e.tl ? " auto" : "") + " " + fmt + "]" + urlTag(d) + "." + fmt;
     inflight.add(ik); b.classList.add("ytaf-busy"); pendStart();
     try {
-      const res = await fetch(url, { credentials: "include" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      let txt = await res.text();
-      if (!txt.trim()) throw new Error("subtitle kosong — coba Refresh");
-      if (fmt === "srt") txt = vttToSrt(txt);
-      else if (fmt === "txt") txt = vttToTxt(txt);
-      const bytes = new TextEncoder().encode(txt);
-      const name = sanitize(data.title) + " [" + lang + (e.tl ? " auto" : "") + " " + fmt + "]" + urlTag() + "." + fmt;
       const wasEmpty = !DL.items.length;
-      await sendCmd("add", { item: {
-        key: dkey, vid: data.videoId, itag: 0, trackId: "", client: "subtitle",
+      const r = await sendCmd("add", { item: {
+        key: dkey, vid: d.videoId, itag: 0, trackId: "", client: "subtitle",
         name, mime: SUB_MIME[fmt] || "text/plain",
-        url: "data:application/octet-stream;base64," + b64u8(bytes),
-        urlT: Date.now(), clen: bytes.length, total: bytes.length
+        subFetch: { url: base, fmt },
+        url: "", urlT: 0, clen: null, total: null
       }});
+      if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
       if (wasEmpty) setView("dl");
       pulseBadge(); pendEnd("Subtitle ditambahkan ✔");
     } catch (err) { pendEnd("Gagal: " + (err && err.message || err), true); }
@@ -299,15 +298,14 @@ const I_K_THUMB = ico('<rect x="3.5" y="5" width="17" height="14" rx="3"/><circl
     ["mqdefault", 320, 180],
     ["default", 120, 90]
   ];
-  const THUMB_EXTS = ["jpg", "webp"]; // jpg dulu → default pilihan tetap JPG
+  const THUMB_EXTS = ["jpg", "webp"];
   let thumbVid = "", thumbList = [], thumbAuto = true;
   const thumbQ = t => (t.h || 0) + "p";
   const thumbFmt = t => t.ext.toUpperCase();
   const thumbUrl = (id, name, ext) => ext === "webp"
     ? "https://i.ytimg.com/vi_webp/" + id + "/" + name + ".webp"
     : "https://i.ytimg.com/vi/" + id + "/" + name + ".jpg";
-  // aturan nama output sama seperti yang lain: Judul [id kualitas FORMAT] [videoId].ext
-  const thumbName = t => sanitize(data.title) + " [" + t.name + " " + thumbQ(t) + " " + thumbFmt(t) + "]" + urlTag() + "." + t.ext;
+  const thumbName = (t, d = data) => sanitize(d && d.title) + " [" + t.name + " " + thumbQ(t) + " " + thumbFmt(t) + "]" + urlTag(d) + "." + t.ext;
   function thumbEntries() {
     if (!data || !data.videoId) return [];
     if (thumbVid !== data.videoId) {
@@ -1321,17 +1319,18 @@ void main(){
       if (inflight.has(key)) return;
       const dup = DL.items.find(x => x.key === fkey(f) && x.state !== "done" && x.state !== "error");
       if (dup) { setView("dl"); flashRow(dup.id); toastMsg("Sudah ada di daftar unduhan"); return; }
+      const d = { videoId: data.videoId, title: data.title };
+      const name = fileName(f, d), cu = cachedUrl(f);
       inflight.add(key); b.classList.add("ytaf-busy"); pendStart();
       try {
-        const u = await freshUrl(f);
-        if (!u) return pendEnd("URL tidak tersedia 🔒", true);
         const wasEmpty = !DL.items.length;
-        await sendCmd("add", { item: {
-          key: fkey(f), vid: data.videoId, itag: f.itag, trackId: f.trackId || "",
-          client: (variantOf(f) || {}).client || "?", name: fileName(f),
+        const r = await sendCmd("add", { item: {
+          key: fkey(f), vid: d.videoId, itag: f.itag, trackId: f.trackId || "",
+          client: cu.client, name,
           mime: (f.kind === "audio" ? "audio/" : "video/") + (f.container || "mp4"),
-          url: u, urlT: Date.now(), clen: f.clen || null, total: f.clen || null
+          url: cu.url, urlT: cu.url ? Date.now() : 0, clen: f.clen || null, total: f.clen || null
         }});
+        if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
         if (wasEmpty) setView("dl");
         pulseBadge(); pendEnd("Ditambahkan ke unduhan ✔");
       } catch (e) { pendEnd("Gagal menyiapkan unduhan", true); }
@@ -1341,6 +1340,7 @@ void main(){
     if (act === "copy" || act === "open") {
       const key = act + ":" + fkey(f);
       if (inflight.has(key)) return;
+      const d = { videoId: data.videoId, title: data.title };
       inflight.add(key);
       b.classList.add("ytaf-busy");
       pendStart();
@@ -1351,7 +1351,7 @@ void main(){
           try { await navigator.clipboard.writeText(u); pendEnd("URL disalin ✔"); }
           catch (e) { pendEnd("Gagal menyalin", true); }
         } else {
-          window.open(appendTitle(u, fileName(f)), "_blank");
+          window.open(appendTitle(u, fileName(f, d)), "_blank");
           pendEnd("Link dibuka di tab baru ✔");
         }
       } catch (e) { pendEnd("Gagal memproses link", true); }
@@ -2210,61 +2210,61 @@ void main(){
     const f = mmFind(row);
     if (!f) return toastMsg("Pilih " + (row === "audio" ? "audio" : "kualitas") + " dulu", true);
     if (kind === "dl") return mmDlMedia(f);
+    const d = { videoId: data.videoId, title: data.title };
     const u = await freshUrl(f);
     if (!u) return toastMsg("URL tidak tersedia 🔒", true);
     if (kind === "copy") { try { await navigator.clipboard.writeText(u); toastMsg("URL disalin ✔"); } catch (err) { toastMsg("Gagal menyalin", true); } return; }
-    if (kind === "open") window.open(appendTitle(u, fileName(f)), "_blank");
+    if (kind === "open") window.open(appendTitle(u, fileName(f, d)), "_blank");
   }
   async function mmDlMedia(f) {
     if (data.isLive) return toastMsg("Live stream tidak bisa diunduh", true);
-    const client = mmClient(f);
-    const key = "f:" + data.videoId + ":" + fkey(f) + ":" + client;
+    const d = { videoId: data.videoId, title: data.title, durationS: data.durationS || 0 };
+    const cu = cachedUrl(f);
+    const key = "f:" + d.videoId + ":" + fkey(f) + ":" + cu.client;
     const dup = DL.items.find(x => x.key === key && x.state !== "done" && x.state !== "error");
     if (dup) { setView("dl"); flashRow(dup.id); return toastMsg("Sudah ada di daftar unduhan"); }
+    const name = fileName(f, d), mime = mmFmt(f), meta = codecText(f) + " · " + size(f.clen);
     pendStart();
     try {
-      const u = await freshUrl(f);
-      if (!u) throw new Error("URL tidak tersedia 🔒");
-      const r = await sendCmd("add", { item: { key, vid: data.videoId, name: fileName(f), mime: mmFmt(f),
-        itag: f.itag, trackId: f.trackId || "", client, url: u, clen: f.clen || null, durationS: data.durationS || 0,
-        kind: "", meta: codecText(f) + " · " + size(f.clen) } });
+      const r = await sendCmd("add", { item: { key, vid: d.videoId, name, mime,
+        itag: f.itag, trackId: f.trackId || "", client: cu.client, url: cu.url, urlT: cu.url ? Date.now() : 0,
+        clen: f.clen || null, durationS: d.durationS, kind: "", meta } });
       if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
       pulseBadge(); pendEnd("Ditambahkan ✔"); setView("dl");
     } catch (e) { pendEnd(String(e && e.message || e), true); }
   }
   async function mmDlSub(e) {
-    const lang = e.l ? e.l.lang : e.c.lang;
-    const key = "sub:" + data.videoId + ":" + e.key + ":" + subFmt;
+    const d = { videoId: data.videoId, title: data.title, durationS: data.durationS || 0 };
+    const lang = e.l ? e.l.lang : e.c.lang, fmt = subFmt;
+    const key = "sub:" + d.videoId + ":" + e.key + ":" + fmt;
     const dup = DL.items.find(x => x.key === key && x.state !== "done" && x.state !== "error");
     if (dup) { setView("dl"); flashRow(dup.id); return toastMsg("Sudah ada di daftar unduhan"); }
+    const base = e.l ? setQParam(e.src.baseUrl, "tlang", e.l.lang) : e.c.baseUrl;
+    const name = sanitize(d.title) + " [" + (lang || "sub") + " " + fmt + "]" + urlTag(d) + "." + fmt;
+    const meta = (e.l ? "Terjemahan otomatis" : "Subtitle") + " · " + fmt.toUpperCase();
     pendStart();
     try {
-      const res = await fetch(mmSubUrl(e, subFmt), { credentials: "include" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const raw = await res.text();
-      if (!raw.trim()) throw new Error("Subtitle kosong");
-      const out = subFmt === "srt" ? mmVttToSrt(raw) : subFmt === "txt" ? mmVttToTxt(raw) : raw;
-      const bytes = new TextEncoder().encode(out);
-      const url = "data:" + MM_MIME[subFmt] + ";base64," + mmB64(bytes);
-      const name = sanitize(data.title) + " [" + (lang || "sub") + " " + subFmt + "]" + urlTag() + "." + subFmt;
-      const r = await sendCmd("add", { item: { key, vid: data.videoId, name, mime: MM_MIME[subFmt],
-        itag: 0, trackId: lang || "", client: "timedtext", url, clen: bytes.length, total: bytes.length,
-        durationS: data.durationS || 0, kind: "sub", meta: (e.l ? "Terjemahan otomatis" : "Subtitle") + " · " + subFmt.toUpperCase() } });
+      const r = await sendCmd("add", { item: { key, vid: d.videoId, name, mime: MM_MIME[fmt],
+        itag: 0, trackId: lang || "", client: "timedtext", subFetch: { url: base, fmt },
+        url: "", urlT: 0, clen: null, total: null, durationS: d.durationS, kind: "sub", meta } });
       if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
       pulseBadge(); pendEnd("Ditambahkan ✔"); setView("dl");
     } catch (err) { pendEnd(String(err && err.message || err), true); }
   }
   async function mmDlThumb(t) {
-    if (t.ok === null) await probeThumb(t);
     if (t.ok === false) return toastMsg("Thumbnail tidak tersedia (404)", true);
-    const key = "thumb:" + data.videoId + ":" + t.name + ":" + t.ext;
+    const d = { videoId: data.videoId, title: data.title };
+    const name = thumbName(t, d);
+    const key = "thumb:" + d.videoId + ":" + t.name + ":" + t.ext;
     const dup = DL.items.find(x => x.key === key && x.state !== "done" && x.state !== "error");
     if (dup) { setView("dl"); flashRow(dup.id); return toastMsg("Sudah ada di daftar unduhan"); }
+    const mime = t.ext === "webp" ? "image/webp" : "image/jpeg";
+    const meta = thumbFmt(t) + " · " + t.w + "×" + t.h + " · " + t.name;
     pendStart();
     try {
-      const r = await sendCmd("add", { item: { key, vid: data.videoId, name: thumbName(t), mime: t.ext === "webp" ? "image/webp" : "image/jpeg",
+      const r = await sendCmd("add", { item: { key, vid: d.videoId, name, mime,
         itag: 0, trackId: "", client: "ytimg", url: t.url, urlT: Date.now(), clen: t.clen || null, total: t.clen || null,
-        durationS: 0, kind: "thumb", meta: thumbFmt(t) + " · " + t.w + "×" + t.h + " · " + t.name } });
+        durationS: 0, kind: "thumb", meta } });
       if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
       pulseBadge(); pendEnd("Ditambahkan ✔"); setView("dl");
     } catch (e) { pendEnd(String(e && e.message || e), true); }
@@ -2274,6 +2274,7 @@ void main(){
   async function mmGo() {
     if (mmBusy || !data) return;
     if (data.isLive) return toastMsg("Live stream tidak bisa diunduh", true);
+    const d = { videoId: data.videoId, title: data.title, durationS: data.durationS || 0 };
     const v = mmVideos().find(f => fkey(f) === mmV);
     const as = mmSelAudios();
     if (!v || !as.length) return toastMsg("Pilih video dan audio dulu", true);
@@ -2283,37 +2284,31 @@ void main(){
       if (k.indexOf("tl|") === 0) { const e = se.tl.find(x => x.key === k); if (e) subs.push({ url: setQParam(e.src.baseUrl, "tlang", e.l.lang), lang: e.l.lang, name: e.l.name, kind: "" }); }
       else { const e = se.orig.find(x => x.key === k); if (e) subs.push({ url: e.c.baseUrl, lang: e.c.lang, name: e.c.name, kind: e.c.kind }); }
     }
-    const key = "merge:" + data.videoId + ":" + v.itag + ":" + as.map(f => fkey(f)).join(",") + ":" + [...mmS].join(",") + ":" + mmThumb;
+    const th = mmThumb ? thumbEntries().find(t => t.key === mmThumb && t.ext === "jpg" && t.ok !== false) : null;
+    const key = "merge:" + d.videoId + ":" + v.itag + ":" + as.map(f => fkey(f)).join(",") + ":" + [...mmS].join(",") + ":" + (th ? th.key : "");
     const dup = DL.items.find(x => x.key === key && x.state !== "done" && x.state !== "error");
     if (dup) { setView("dl"); flashRow(dup.id); return toastMsg("Sudah ada di daftar unduhan"); }
+    const parts = [];
+    const pv = cachedUrl(v);
+    parts.push({ role: "video", itag: v.itag, trackId: v.trackId || "", client: pv.client,
+      url: pv.url, clen: v.clen || null, mime: "video/" + (v.container || "mp4"),
+      container: v.container || "mp4", label: mmVq(v) + " " + FRIENDLY(v.vcodec), lang: "", isDefault: false });
+    as.forEach((f, i) => {
+      const pa = cachedUrl(f);
+      parts.push({ role: "audio", itag: f.itag, trackId: f.trackId || "", client: pa.client,
+        url: pa.url, clen: f.clen || null, mime: "audio/" + (f.container || "mp4"),
+        container: f.container || "mp4", label: mmAq(f) + (f.track ? " · " + f.track : ""),
+        lang: (f.trackId || "").split(".")[0] || "", isDefault: i === 0 });
+    });
+    if (th) parts.push({ role: "thumb", itag: 0, trackId: "", client: "ytimg",
+      url: th.url, clen: th.clen || null, mime: "image/jpeg", container: "jpg",
+      label: thumbQ(th) + " JPG", lang: "", isDefault: false });
+    const name = sanitize(d.title) + " [" + mmVq(v) + "+" + br(a0.averageBitrate || a0.bitrate) + (as.length > 1 ? " ×" + as.length : "") + "]" + urlTag(d) + ".mp4";
     mmBusy = true; mmUpdateMerge(); pendStart();
     try {
-      const parts = [];
-      const push = async (f, role, label, lang, isDefault) => {
-        const u = await freshUrl(f);
-        if (!u) throw new Error("URL " + role + " tidak tersedia 🔒");
-        parts.push({ role, itag: f.itag, trackId: f.trackId || "", client: mmClient(f),
-          url: u, clen: f.clen || null, mime: (role === "video" ? "video/" : "audio/") + (f.container || "mp4"),
-          container: f.container || "mp4", label, lang, isDefault });
-      };
-      await push(v, "video", mmVq(v) + " " + FRIENDLY(v.vcodec), "", false);
-      const skipped = [];
-      for (let i = 0; i < as.length; i++) {
-        const f = as[i];
-        try { await push(f, "audio", mmAq(f) + (f.track ? " · " + f.track : ""), (f.trackId || "").split(".")[0] || "", i === 0); }
-        catch (e) { if (i === 0) throw e; skipped.push(f.track || ("#" + f.itag)); }
-      }
-      let th = mmThumb ? thumbEntries().find(t => t.key === mmThumb && t.ext === "jpg") : null;
-      if (th && th.ok === null) await probeThumb(th);
-      if (th && th.ok === false) { skipped.push("thumbnail " + th.name); th = null; }
-      if (th) parts.push({ role: "thumb", itag: 0, trackId: "", client: "ytimg",
-        url: th.url, clen: th.clen || null, mime: "image/jpeg", container: "jpg",
-        label: thumbQ(th) + " JPG", lang: "", isDefault: false });
-      const name = sanitize(data.title) + " [" + mmVq(v) + "+" + br(a0.averageBitrate || a0.bitrate) + (as.length > 1 ? " ×" + as.length : "") + "]" + urlTag() + ".mp4";
-      const r = await sendCmd("add-merge", { item: { key, vid: data.videoId, name, mime: "video/mp4", durationS: data.durationS || 0, parts, subs } });
+      const r = await sendCmd("add-merge", { item: { key, vid: d.videoId, name, mime: "video/mp4", durationS: d.durationS, parts, subs } });
       if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menambah unduhan");
-      pulseBadge();
-      pendEnd(skipped.length ? "Ditambahkan ✔ (dilewati: " + skipped.join(", ") + ")" : "Ditambahkan ✔ semua bagian diunduh → merge .mp4 otomatis");
+      pulseBadge(); pendEnd("Ditambahkan ✔ semua bagian diunduh → merge .mp4 otomatis");
       setView("dl");
     } catch (e) { pendEnd(String(e && e.message || e), true); }
     finally { mmBusy = false; mmUpdateMerge(); }
