@@ -4,6 +4,8 @@ import { I_CHECK, I_MINUS } from "../icons.js";
 /** Dropdown tunggal gaya v3: #ytaf-dd (toolbar/src) & #ytaf-mmdd (baris merge). */
 const DD = { open: false, btn: null, el: null, root: null, multi: false, opts: [], act: -1, onPick: null, refresh: null, raf: 0 };
 
+const idPrefix = () => (DD.el && DD.el.id === "ytaf-mmdd") ? "ytaf-mmopt-" : "ytaf-opt-";
+
 function elementFor(anchor) {
   const root = anchor.closest("#ytaf-root");
   if (!root) return null;
@@ -13,6 +15,14 @@ function elementFor(anchor) {
     el = document.createElement("div");
     el.id = id; el.setAttribute("role", "listbox"); el.tabIndex = -1;
     root.appendChild(el);
+    /* hover memindah fokus (v3) — tanpa rebuild DOM, tanpa scroll */
+    el.addEventListener("pointermove", ev => {
+      if (!DD.open || DD.el !== el) return;
+      const opt = ev.target.closest?.(".ytaf-opt");
+      if (!opt || opt.disabled) return;
+      const i = +opt.dataset.i;
+      if (i !== DD.act) { DD.act = i; markAct(false); }
+    });
   }
   return { root, el };
 }
@@ -37,33 +47,101 @@ function placeDD() {
 }
 
 function renderOptions() {
-  const prefix = DD.el.id === "ytaf-mmdd" ? "ytaf-mmopt-" : "ytaf-opt-";
+  const p = idPrefix();
   DD.el.innerHTML = DD.opts.map((it, i) =>
-    `<button type="button" role="option" id="${prefix}${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.selected ? " sel" : ""}${it.group ? " mm-grp" : ""}${it.group && it.part ? " part" : ""}" data-i="${i}" aria-selected="${it.selected ? "true" : "false"}"${it.disabled ? " disabled" : ""}${it.tip ? ` title="${escapeHtml(it.tip)}"` : ""}>` +
+    `<button type="button" role="option" id="${p}${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.selected ? " sel" : ""}${it.group ? " mm-grp" : ""}${it.group && it.part ? " part" : ""}" data-i="${i}" aria-selected="${it.selected ? "true" : "false"}"${it.disabled ? " disabled" : ""}${it.tip ? ` title="${escapeHtml(it.tip)}"` : ""}>` +
     (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${it.group && it.part ? I_MINUS : I_CHECK}</span>`) +
     `<span class="ytaf-optlbl">${escapeHtml(it.label)}</span>` +
-    (it.mark ? `<span class="ytaf-mark">${escapeHtml(it.mark)}</span>` : "") + `</button>`).join("");
-  DD.el.setAttribute("aria-activedescendant", prefix + DD.act);
+    ((it.mark || it.badge) ? `<span class="ytaf-mark">${escapeHtml(it.mark || it.badge)}</span>` : "") + `</button>`).join("");
+  DD.el.setAttribute("aria-activedescendant", p + DD.act);
+}
+
+/** Pindah fokus TANPA rebuild innerHTML — inti perbaikan. */
+function markAct(scroll = true) {
+  const kids = DD.el.children;
+  for (let i = 0; i < kids.length; i++) kids[i].classList.toggle("act", i === DD.act);
+  DD.el.setAttribute("aria-activedescendant", idPrefix() + DD.act);
+  if (!scroll) return;
+  const el = kids[DD.act];
+  if (!el) return;
+  const top = el.offsetTop, bottom = top + el.offsetHeight;
+  if (top < DD.el.scrollTop) DD.el.scrollTop = Math.max(0, top - 4);
+  else if (bottom > DD.el.scrollTop + DD.el.clientHeight) DD.el.scrollTop = bottom - DD.el.clientHeight + 4;
+}
+
+function step(d, times = 1) {
+  const n = DD.opts.length;
+  if (!n) return;
+  let i = DD.act;
+  for (let s = 0; s < times; s++) {
+    for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!DD.opts[i].disabled) break; }
+  }
+  DD.act = i;
+  markAct();
+}
+
+function edge(last) {
+  const n = DD.opts.length;
+  for (let k = 0; k < n; k++) {
+    const i = last ? n - 1 - k : k;
+    if (!DD.opts[i].disabled) { DD.act = i; markAct(); return; }
+  }
+}
+
+function focusList() {
+  DD.el.focus({ preventScroll: true });
+  if (document.activeElement !== DD.el) {
+    requestAnimationFrame(() => { if (DD.open) DD.el.focus({ preventScroll: true }); });
+  }
+}
+
+/** Multi-pick: rebuild daftar, tapi posisi fokus & scroll dipertahankan. */
+function applyRefresh() {
+  const prevKey = DD.opts[DD.act]?.key;
+  const st = DD.el.scrollTop;
+  DD.opts = DD.refresh();
+  renderOptions();
+  const idx = DD.opts.findIndex(o => o.key === prevKey && !o.group);
+  DD.act = idx >= 0 ? idx : Math.max(0, Math.min(DD.act, DD.opts.length - 1));
+  markAct(false);
+  DD.el.scrollTop = st;
+  placeDD();
+  focusList();
+}
+
+function pick(i) {
+  const it = DD.opts[i];
+  if (!it || it.disabled) return;
+  if (DD.multi || it.group) {
+    DD.onPick?.(it);
+    if (DD.refresh) applyRefresh();
+    return;
+  }
+  const cb = DD.onPick;
+  closeDropdown(true);
+  cb?.(it);
 }
 
 function loop() { if (!DD.open) return; placeDD(); DD.raf = requestAnimationFrame(loop); }
 
 export function openDropdown(btn, { options, multi = false, onPick, refresh = null }) {
+  if (DD.open && DD.btn === btn) return closeDropdown();   // toggle: klik tombol sama → tutup (v3)
   if (!options.length) return;
   closeDropdown(false);
   const found = elementFor(btn);
   if (!found) return;
   DD.open = true; DD.btn = btn; DD.root = found.root; DD.el = found.el;
   DD.multi = multi; DD.opts = options; DD.onPick = onPick; DD.refresh = refresh;
-  DD.act = Math.max(0, options.findIndex(i => i.selected && !i.disabled));
+  DD.act = Math.max(0, options.findIndex(o => o.selected && !o.disabled));
   DD.el.setAttribute("aria-multiselectable", multi ? "true" : "false");
   renderOptions();
   btn.setAttribute("aria-expanded", "true");
   const wrap = btn.closest(".ytaf-selwrap"); if (wrap) wrap.classList.add("dd-open");
   placeDD();
   DD.el.classList.add("open");
-  DD.el.focus({ preventScroll: true });
-  const act = DD.el.children[DD.act]; if (act) act.scrollIntoView({ block: "nearest" });
+  void DD.el.offsetWidth;                                  // paksa recalc visibility sebelum focus
+  focusList();
+  markAct();                                               // scroll ke item terpilih, tanpa menggeser halaman
   DD.raf = requestAnimationFrame(loop);
 }
 
@@ -83,19 +161,6 @@ export function closeDropdown(refocus = true) {
 export const dropdownOpen = () => DD.open;
 export const dropdownElements = () => [DD.el, DD.btn];
 
-function pick(i) {
-  const it = DD.opts[i];
-  if (!it || it.disabled) return;
-  if (DD.multi || it.group) {
-    DD.onPick?.(it);
-    if (DD.refresh) { DD.opts = DD.refresh(); renderOptions(); placeDD(); }
-    return;
-  }
-  const cb = DD.onPick;
-  closeDropdown(false);
-  cb?.(it);
-}
-
 document.addEventListener("click", event => {
   if (!DD.open) return;
   const opt = event.target.closest?.(".ytaf-opt");
@@ -106,18 +171,19 @@ document.addEventListener("click", event => {
 
 document.addEventListener("keydown", event => {
   if (!DD.open) return;
-  const n = DD.opts.length;
-  const move = d => {
-    let i = DD.act;
-    for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!DD.opts[i].disabled) break; }
-    DD.act = i; renderOptions();
-    DD.el.children[i]?.scrollIntoView({ block: "nearest" });
-    event.preventDefault();
-  };
-  if (event.key === "ArrowDown") move(1);
-  else if (event.key === "ArrowUp") move(-1);
-  else if (event.key === "Home") { DD.act = 0; renderOptions(); event.preventDefault(); }
-  else if (event.key === "End") { DD.act = n - 1; renderOptions(); event.preventDefault(); }
-  else if (event.key === "Enter" || event.key === " ") { pick(DD.act); event.preventDefault(); }
-  else if (event.key === "Escape" || event.key === "Tab") closeDropdown();
+  const tag = event.target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || event.target?.isContentEditable) return;
+  const stop = () => { event.preventDefault(); event.stopPropagation(); };
+  switch (event.key) {
+    case "ArrowDown": stop(); step(1); break;
+    case "ArrowUp":   stop(); step(-1); break;
+    case "Home":      stop(); edge(false); break;
+    case "End":       stop(); edge(true); break;
+    case "PageDown":  stop(); step(1, Math.max(1, Math.floor(DD.el.clientHeight / 34) - 1)); break;
+    case "PageUp":    stop(); step(-1, Math.max(1, Math.floor(DD.el.clientHeight / 34) - 1)); break;
+    case "Enter":
+    case " ":         stop(); pick(DD.act); break;
+    case "Escape":    stop(); closeDropdown(); break;
+    case "Tab":       closeDropdown(false); break;
+  }
 }, true);

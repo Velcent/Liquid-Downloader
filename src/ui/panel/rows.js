@@ -3,7 +3,7 @@ import { formatBytes } from "../../core/utils/format.js";
 import { friendlyCodec, codecLabel, qualityLabel } from "../../media/normalize.js";
 import { I_DL, I_COPY, I_OPEN } from "../icons.js";
 import { t } from "../i18n/index.js";
-import { openDropdown } from "../components/dropdown.js";
+import { openDropdown, dropdownOpen, dropdownElements } from "../components/dropdown.js";
 import { sel, lists, sortFor } from "./selection.js";
 import { runAction, mergeGo } from "./actions.js";
 
@@ -48,7 +48,12 @@ function mmRowEl(row) {
   });
   el.addEventListener("keydown", ev => {
     const b = ev.target.closest?.(".ytaf-ddbtn"); if (!b) return;
-    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); const [r, kind] = b.dataset.mm.split(":"); openSelect(r, kind, b); }
+    if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+    ev.preventDefault();
+    const [ddEl, ddBtn] = dropdownElements();
+    if (dropdownOpen() && ddBtn === b) { ddEl?.focus({ preventScroll: true }); return; }
+    const [r, kind] = b.dataset.mm.split(":");
+    openSelect(r, kind, b);
   });
   return el;
 }
