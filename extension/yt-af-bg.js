@@ -411,7 +411,8 @@ function mergeMeta(it) {
   const ch = childrenOf(it);
   const v = ch.find(c => c.partRole === "video");
   const na = ch.filter(c => c.partRole === "audio").length, ns = (it.subs || []).length;
-  return [(v && v.partInfo && v.partInfo.label) || "Video", na + " audio", ns ? ns + " subtitle" : "", "→ MP4 (codec asli)"].filter(Boolean).join(" · ");
+  const nt = ch.filter(c => c.partRole === "thumb").length;
+  return [(v && v.partInfo && v.partInfo.label) || "Video", na + " audio", ns ? ns + " subtitle" : "", nt ? "cover JPG" : "", "→ MP4 (codec asli)"].filter(Boolean).join(" · ");
 }
 function syncMerge(it) {
   if (it.state === "removed" || it.state === "done") return;

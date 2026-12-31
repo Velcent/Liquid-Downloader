@@ -4,7 +4,7 @@
   "version": "3.0",
   "minimum_chrome_version": "120",
   "permissions": ["downloads", "downloads.open", "storage", "alarms", "offscreen", "unlimitedStorage", "activeTab"],
-  "host_permissions": ["*://*.youtube.com/*", "*://*.googlevideo.com/*"],
+  "host_permissions": ["*://*.youtube.com/*", "*://*.googlevideo.com/*", "*://*.ytimg.com/*"],
   "action": { "default_title": "Liquid Downloader", "default_popup": "yt-af-popup.html" },
   "background": { "service_worker": "yt-af-bg.js" },
   "content_scripts": [

@@ -74,21 +74,28 @@
     parts.forEach((p, i) => a.push("-i", "in" + i + "." + (p.container || "mp4")));
     subs.forEach((s, i) => a.push("-i", "sub" + i + ".srt"));
     a.push("-map", "0:v:0");
-    for (let i = 1; i < parts.length; i++) a.push("-map", i + ":a:0");
+    const auds = [], thumbs = [];
+    for (let i = 1; i < parts.length; i++) (parts[i].role === "thumb" ? thumbs : auds).push(i);
+    for (const i of auds) a.push("-map", i + ":a:0");
     for (let i = 0; i < subs.length; i++) a.push("-map", (parts.length + i) + ":s:0");
-    a.push("-c:v", "copy", "-c:a", "copy");                    // ← codec asli, tanpa re-encode
+    for (const i of thumbs) a.push("-map", i + ":v:0");        // JPG cover → stream video tambahan
+    a.push("-c:v", "copy", "-c:a", "copy");                    // ← codec asli, tanpa re-encode (JPG tetap mjpeg)
     if (subs.length) a.push("-c:s", mp4 ? "mov_text" : "srt");
-    for (let i = 0; i < parts.length - 1; i++) {
-      const p = parts[i + 1], L = iso(p.lang);
-      if (L) a.push("-metadata:s:a:" + i, "language=" + L);
-      if (p.label) a.push("-metadata:s:a:" + i, "title=" + p.label);
-      a.push("-disposition:a:" + i, i === 0 ? "default" : "0"); // audio utama = default
-    }
+    auds.forEach((pi, k) => {
+      const p = parts[pi], L = iso(p.lang);
+      if (L) a.push("-metadata:s:a:" + k, "language=" + L);
+      if (p.label) a.push("-metadata:s:a:" + k, "title=" + p.label);
+      a.push("-disposition:a:" + k, k === 0 ? "default" : "0"); // audio utama = default
+    });
     subs.forEach((s, i) => {
       const L = iso(s.lang);
       if (L) a.push("-metadata:s:s:" + i, "language=" + L);
       a.push("-metadata:s:s:" + i, "title=" + (s.name || s.lang || "Subtitle") + (s.kind === "asr" ? " (auto)" : ""));
       a.push("-disposition:s:" + i, "0");
+    });
+    thumbs.forEach((pi, k) => {
+      a.push("-metadata:s:v:" + (k + 1), "title=Cover");
+      a.push("-disposition:v:" + (k + 1), "attached_pic");      // MP4 → atom covr, MKV → track cover
     });
     if (title) a.push("-metadata", "title=" + title);
     if (mp4) a.push("-strict", "-2", "-movflags", "+faststart"); // -strict -2: Opus boleh masuk MP4
@@ -129,11 +136,23 @@
       }
       for (let i = 0; i < subs.length; i++) { const name = "sub" + i + ".srt"; await f.writeFile(name, new TextEncoder().encode(subs[i].srt)); written.push(name); }
       prog(d.id, "Menggabungkan (tanpa re-encode)…");
-      let ext = "mp4", warn = "";
+      const hasThumb = parts.some(p => p.role === "thumb");
+      const bare = parts.filter(p => p.role !== "thumb");
+      let ext = "mp4"; const warns = [];
       let ok = await tryExec(f, buildArgs(parts, subs, d.title, "out.mp4"));
-      if (!ok && subs.length) { warn = "subtitle dilewati (gagal dimux)"; ok = await tryExec(f, buildArgs(parts, [], d.title, "out.mp4")); }
-      if (!ok) { ext = "mkv"; warn = "kombinasi codec tidak muat di MP4 → hasil .mkv (codec tetap asli)"; ok = await tryExec(f, buildArgs(parts, subs, d.title, "out.mkv")); }
+      if (!ok && hasThumb) { warns.push("thumbnail dilewati (gagal dimux)"); ok = await tryExec(f, buildArgs(bare, subs, d.title, "out.mp4")); }
+      if (!ok && subs.length) { warns.push("subtitle dilewati (gagal dimux)"); ok = await tryExec(f, buildArgs(bare, [], d.title, "out.mp4")); }
+      if (!ok) {
+        ext = "mkv";
+        ok = await tryExec(f, buildArgs(parts, subs, d.title, "out.mkv"));
+        if (ok) warns.push("kombinasi codec tidak muat di MP4 → hasil .mkv (codec tetap asli)");
+        else if (hasThumb) {
+          ok = await tryExec(f, buildArgs(bare, subs, d.title, "out.mkv"));
+          if (ok) warns.push("kombinasi codec tidak muat di MP4 → hasil .mkv (codec tetap asli)", "thumbnail dilewati (gagal dimux)");
+        }
+      }
       if (!ok) throw new Error("ffmpeg gagal: " + (LOGS.slice(-4).join(" | ") || "tidak diketahui"));
+      const warn = warns.join(" · ");
       written.push("out." + ext);
       const out = await f.readFile("out." + ext);
       return { ok: true, ext, warn, blob: new Blob([out.buffer], { type: ext === "mp4" ? "video/mp4" : "video/x-matroska" }) };

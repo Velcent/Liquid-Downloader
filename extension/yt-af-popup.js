@@ -66,7 +66,7 @@ function applyTheme(name){
 
 function cmd(c, extra){ return chrome.runtime.sendMessage(Object.assign({[TAG]:"cmd",cmd:c}, extra||{})).catch(()=>null); }
 
-function meta(it){ if(it.kind==="merge") return it.meta||"Video + Audio → MP4"; return [it.client||"?", "#"+it.itag, it.segCount?it.segDone+"/"+it.segCount+" bagian":""].filter(Boolean).join(" · "); }
+function meta(it){ if(it.kind==="merge") return it.meta||"Video + Audio → MP4"; if(it.kind==="thumb") return it.meta||"Thumbnail JPG"; return [it.client||"?", "#"+it.itag, it.segCount?it.segDone+"/"+it.segCount+" bagian":""].filter(Boolean).join(" · "); }
 function stat(it){
   if(it.state==="downloading"){ const t=it.total?" / "+size(it.total):""; const e=it.total&&it.speed>1024?" · "+eta((it.total-it.got)/it.speed):"";
     return size(it.got)+t+" · "+sp(it.speed)+e; }

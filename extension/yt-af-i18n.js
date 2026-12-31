@@ -49,7 +49,8 @@
     "Audio":          ["Audio", "音频", "音声", "Аудио", "صوت"],
     "Subtitle":       ["Subtitle", "字幕", "字幕", "Субтитры", "الترجمات"],
     "Subtitles":      ["Subtitles", "字幕", "字幕", "Субтитры", "الترجمات"],
-    "Auto-translate": ["Auto-translate", "自动翻译", "自動翻訳", "Автоперевод", "ترجمة آلية"]
+    "Auto-translate": ["Auto-translate", "自动翻译", "自動翻訳", "Автоперевод", "ترجمة آلية"],
+    "Thumbnails":     ["Thumbnails", "缩略图", "サムネイル", "Обложки", "الصور المصغّرة"],
   };
   // pasangan [ID, EN, ZH, JA, RU, AR] — diganti sebagai substring, terpanjang dulu
   const DICT = [
@@ -222,6 +223,27 @@
     ["Refresh", "Refresh", "刷新", "更新", "Обновить", "تحديث"],
     [" (default ★)", " (default ★)", "（默认 ★）", "（デフォルト ★）", " (по умолчанию ★)", " (افتراضي ★)"],
     [" — pilih 1", " — pick 1", " — 选 1 个", " — 1 つ選択", " — выберите 1", " — اختر واحدًا"],
+    ["Hanya thumbnail (gambar .jpg & .webp)", "Thumbnails only (.jpg & .webp images)", "仅缩略图（.jpg 和 .webp 图片）", "サムネイルのみ（.jpg / .webp 画像）", "Только обложки (изображения .jpg и .webp)", "الصور المصغّرة فقط (صور .jpg و .webp)"],
+    ["Thumbnail — pilih 1 (ikut merge sebagai cover)", "Thumbnail — pick 1 (merged as cover)", "缩略图 — 选 1 个（合并为封面）", "サムネイル — 1 つ選択（カバーとして結合）", "Обложка — выберите 1 (вшивается как cover)", "صورة مصغّرة — اختر واحدة (تُدمج كغلاف)"],
+    ["Pilih kualitas thumbnail dulu", "Pick a thumbnail quality first", "请先选择缩略图画质", "先にサムネイルの画質を選択してください", "Сначала выберите качество обложки", "اختر جودة الصورة المصغّرة أولًا"],
+    ["Pilih kualitas thumbnail", "Pick a thumbnail quality", "选择缩略图画质", "サムネイルの画質を選択", "Выберите качество обложки", "اختر جودة الصورة المصغّرة"],
+    ["Pilih thumbnail (cover)", "Pick a thumbnail (cover)", "选择缩略图（封面）", "サムネイル（カバー）を選択", "Выберите обложку (cover)", "اختر صورة مصغّرة (غلاف)"],
+    ["Tanpa thumbnail", "No thumbnail", "不使用缩略图", "サムネイルなし", "Без обложки", "بدون صورة مصغّرة"],
+    ["Thumbnail tidak ikut digabung ke file hasil", "The thumbnail won't be merged into the output file", "缩略图不会合并进输出文件", "サムネイルは出力ファイルに結合されません", "Обложка не будет вшита в итоговый файл", "لن تُدمج الصورة المصغّرة في ملف الناتج"],
+    ["Ikut digabung ke file sebagai cover (attached_pic)", "Merged into the file as cover (attached_pic)", "作为封面合并进文件 (attached_pic)", "カバーとしてファイルに結合 (attached_pic)", "Вшивается в файл как обложка (attached_pic)", "تُدمج في الملف كغلاف (attached_pic)"],
+    ["Diunduh versi .jpg asli dari i.ytimg.com", "Downloads the original .jpg from i.ytimg.com", "从 i.ytimg.com 下载原始 .jpg", "i.ytimg.com から元の .jpg をダウンロード", "Скачивается оригинальный .jpg с i.ytimg.com", "يُنزَّل ملف .jpg الأصلي من i.ytimg.com"],
+    ["Tidak tersedia untuk video ini (404)", "Not available for this video (404)", "此视频不可用 (404)", "この動画では利用できません (404)", "Недоступно для этого видео (404)", "غير متاح لهذا الفيديو (404)"],
+    ["Thumbnail tidak tersedia (404)", "Thumbnail not available (404)", "缩略图不可用 (404)", "サムネイルは利用できません (404)", "Обложка недоступна (404)", "الصورة المصغّرة غير متاحة (404)"],
+    ["thumbnail dilewati (gagal dimux)", "thumbnail skipped (mux failed)", "缩略图已跳过（封装失败）", "サムネイルをスキップ（多重化失敗）", "обложка пропущена (ошибка мультиплексирования)", "تم تخطي الصورة المصغّرة (فشل الدمج)"],
+    ["Gambar sampul video (.jpg)", "Video cover image (.jpg)", "视频封面图 (.jpg)", "動画のカバー画像 (.jpg)", "Обложка видео (.jpg)", "صورة غلاف الفيديو (.jpg)"],
+    ["Ditambahkan ✔ (dilewati: ", "Added ✔ (skipped: ", "已添加 ✔（已跳过：", "追加しました ✔（スキップ：", "Добавлено ✔ (пропущено: ", "تمت الإضافة ✔ (تم تخطي: "],
+    ["cover JPG", "JPG cover", "JPG 封面", "JPG カバー", "обложка JPG", "غلاف JPG"],
+    ["Thumbnails", "Thumbnails", "缩略图", "サムネイル", "Обложки", "الصور المصغّرة"],
+    ["Thumbnail", "Thumbnail", "缩略图", "サムネイル", "Обложка", "صورة مصغّرة"],
+    ["Thumbnail — pilih 1 (.jpg / .webp)", "Thumbnail — pick 1 (.jpg / .webp)", "缩略图 — 选 1 个 (.jpg / .webp)", "サムネイル — 1 つ選択 (.jpg / .webp)", "Обложка — выберите 1 (.jpg / .webp)", "صورة مصغّرة — اختر واحدة (.jpg / .webp)"],
+    ["Cover MP4 harus JPG — versi WEBP ada di baris Thumbnails", "MP4 cover must be JPG — WEBP versions are in the Thumbnails row", "MP4 封面必须是 JPG — WEBP 版本在缩略图行", "MP4 カバーは JPG 必須 — WEBP 版はサムネイル行にあります", "Обложка MP4 должна быть JPG — версии WEBP есть в строке «Обложки»", "غلاف MP4 يجب أن يكون JPG — نسخ WEBP في صف الصور المصغّرة"],
+    ["Diunduh versi .webp asli dari i.ytimg.com", "Downloads the original .webp from i.ytimg.com", "从 i.ytimg.com 下载原始 .webp", "i.ytimg.com から元の .webp をダウンロード", "Скачивается оригинальный .webp с i.ytimg.com", "يُنزَّل ملف .webp الأصلي من i.ytimg.com"],
+    ["Thumbnail video (.", "Video thumbnail (.", "视频缩略图 (.", "動画のサムネイル (.", "Миниатюра видео (.", "الصورة المصغّرة للفيديو (."],
   ].sort((a, b) => b[0].length - a[0].length);
 
   function translate(src) {
