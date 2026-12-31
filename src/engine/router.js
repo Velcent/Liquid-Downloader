@@ -81,10 +81,10 @@ export function initRouter(ready = Promise.resolve()) {
           partInfo: { container: part.container, lang: part.lang, label: part.label, isDefault: !!part.isDefault }
         }));
       }
-      await fetchBundleSubtitles(bundle);
       bundle.meta = bundleMeta(bundle);
       touch(bundle);
       pump(); scheduleBroadcast();
+      fetchBundleSubtitles(bundle).catch(() => {});
       return { ok: true, id: bundleId };
     }
 

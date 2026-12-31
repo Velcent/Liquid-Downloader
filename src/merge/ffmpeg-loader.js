@@ -10,8 +10,7 @@ async function load() {
   const base = chrome.runtime.getURL("lib/ffmpeg/");
   await ffmpeg.load({
     coreURL: base + "ffmpeg-core.js",
-    wasmURL: base + "ffmpeg-core.wasm",
-    classWorkerURL: base + "43.ffmpeg.js" // eksplisit — jangan andalkan auto-deteksi path webpack di halaman ekstensi
+    wasmURL: base + "ffmpeg-core.wasm"
   });
   instance = ffmpeg;
   return ffmpeg;

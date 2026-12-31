@@ -152,7 +152,12 @@ export async function mountPanel() {
     setView: v => setView(v === "downloads" ? "dl" : v),
     flash: id => { setView("dl"); downloadList.update(tasks); downloadList.flash(id); }
   });
-  function renderList() { syncSelection(media); updateRows(); }
+  function updateTogCount() {
+    const n = tbl.querySelectorAll(".ytaf-sec:not([hidden]) .ytaf-row.ytaf-mm:not([hidden])").length;
+    togCount.textContent = n;
+    togCount.hidden = !n;
+  }
+  function renderList() { syncSelection(media); updateRows(); updateTogCount(); }
 
   /* ----- dock & drag + liquid glass (v3) ----- */
   const isFs = () => fsOn;
@@ -229,7 +234,6 @@ export async function mountPanel() {
     media = e.detail;
     ttl.textContent = media?.title || "";
     const n = media?.entries?.length || 0;
-    togCount.textContent = n; togCount.hidden = !n;
     tog.style.visibility = n ? "visible" : "hidden";
     if (!n && isOpen) closePanel();
     renderList();

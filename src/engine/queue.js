@@ -8,7 +8,7 @@ import { startHttpDownload, spawnHttpWorkers } from "./downloader.js";
 import { startStreamRecord, finalizeLive } from "./stream-recorder.js";
 import { syncBundle, checkBundle, remuxAndSave } from "./merge-job.js";
 import { saveTask, revokeTaskBlob } from "./save-file.js";
-import { scheduleBroadcast } from "./state-broadcast.js";
+import { scheduleBroadcast, manageTimers } from "./state-broadcast.js";
 
 export function startTask(task) {
   if (task.kind === "bundle") {
@@ -28,6 +28,10 @@ export function pump() {
   const active = roots.filter(task => task.state === "downloading" || task.state === "saving").length;
   let slots = Math.max(0, parallelItems - active);
   for (const task of roots) {
+    if (task.kind === "bundle" && task.state === "downloading") {
+      for (const child of childrenOf(task)) if (child.state === "queued") startTask(child);
+      continue;
+    }
     if (task.state !== "queued") continue;
     if (task.kind === "bundle") {
       if (!childrenOf(task).length) continue;
@@ -37,6 +41,7 @@ export function pump() {
     if (slots <= 0) continue;
     startTask(task); slots--;
   }
+  manageTimers();
   scheduleBroadcast();
 }
 
@@ -85,19 +90,19 @@ export async function restartTask(task) {
 }
 
 export async function removeTask(task) {
-  if (task.kind === "bundle") {
-    for (const child of childrenOf(task)) await removeTask(child);
+  const family = task.kind === "bundle" ? [task, ...childrenOf(task)] : [task];
+  const wasDone = new Set(family.filter(t => t.state === "done").map(t => t.id));
+  for (const t of family) { t.state = "removed"; t.speed = 0; abortControllers(t); }
+  for (const t of family) detachTask(t);
+  scheduleBroadcast();
+  for (const t of family) {
+    if (!wasDone.has(t.id) && t.downloadId != null) {
+      try { await chrome.downloads.cancel(t.downloadId); } catch {}
+      try { await chrome.downloads.erase({ id: t.downloadId }); } catch {}
+    }
+    await revokeTaskBlob(t);
+    await deleteTaskData(t);
   }
-  const wasDone = task.state === "done";
-  task.state = "removed"; task.speed = 0;
-  abortControllers(task);
-  detachTask(task);
-  if (!wasDone && task.downloadId != null) {
-    try { await chrome.downloads.cancel(task.downloadId); } catch {}
-    try { await chrome.downloads.erase({ id: task.downloadId }); } catch {}
-  }
-  await revokeTaskBlob(task);
-  await deleteTaskData(task);
   scheduleBroadcast();
   pump();
 }

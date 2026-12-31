@@ -1,6 +1,6 @@
 import { THEMES, THEME_ORDER } from "../theme.js";
 import { getLocales, getLang, setLang, t } from "../i18n/index.js";
-import { getSettings, saveSettings } from "../../core/settings.js";
+import { getSettings, saveSettings, watchSettings } from "../../core/settings.js";
 import { icon } from "../icons.js";
 import { escapeHtml } from "../../core/utils/text.js";
 
@@ -8,6 +8,7 @@ let open = null;
 
 export function closePicker() {
   if (!open) return;
+  open.unwatch?.();
   open.pop.classList.remove("open");
   open.scrim.classList.remove("open");
   document.removeEventListener("keydown", open.keys, true);
@@ -75,6 +76,7 @@ export function openPicker(kind, { root, panel = false, onClose } = {}) {
   const keys = event => { if (event.key === "Escape") closePicker(); };
   open = { kind, pop, scrim, keys, onClose, root: scope, panelMode: panel };
   render();
+  open.unwatch = watchSettings(() => { if (open) { render(); placePicker(); } });
   scrim.onclick = closePicker;
   pop.onclick = async event => {
     const button = event.target.closest("button");

@@ -35,7 +35,12 @@ export function syncBundle(bundle) {
   if (kids.every(child => child.state === "done")) return;
   if (kids.every(child => child.state === "paused")) { bundle.state = "paused"; return; }
   if (kids.every(child => child.state === "waiting" || child.state === "paused")) { bundle.state = "waiting"; bundle.error = "Menunggu link baru…"; return; }
-  if (bundle.state !== "paused") bundle.state = "downloading";
+  const anyActive = kids.some(child => child.state === "downloading" || child.state === "saving");
+  if (bundle.state === "queued") {
+    if (anyActive) bundle.state = "downloading";
+  } else if (bundle.state !== "paused") {
+    bundle.state = "downloading";
+  }
 }
 
 export function checkBundle(bundle) {

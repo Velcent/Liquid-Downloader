@@ -4,12 +4,11 @@ import { getSettings } from "../core/settings.js";
 
 const FRAME_MS = 150;
 let timer = 0;
-let active = false;
 
 function frame() {
   const settings = getSettings();
   const palette = iconPalette(settings.theme, settings.enabled !== false);
-  const time = active ? Date.now() / 1000 : 0;
+  const time = Date.now() / 1000;
   const imageData = {};
   for (const px of [16, 24, 32, 48]) imageData[px] = drawBrandIcon(px, palette, time);
   chrome.action.setIcon({ imageData }).catch(() => {});
@@ -18,14 +17,10 @@ function frame() {
 function restart() {
   if (timer) { clearInterval(timer); timer = 0; }
   frame();
-  if (active) timer = setInterval(frame, FRAME_MS);
+  timer = setInterval(frame, FRAME_MS);
 }
 
-export function setActive(on) {
-  if (on === active) return;
-  active = on;
-  restart();
-}
+export function setActive() {}
 
 export function updateToolbarIcon() {
   const settings = getSettings();
