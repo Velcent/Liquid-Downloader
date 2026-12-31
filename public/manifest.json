@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Liquid Downloader",
+  "version": "4.0.0",
+  "minimum_chrome_version": "120",
+  "description": "Unduh video, audio, subtitle & thumbnail dari YouTube dan situs video mana pun (MP4, DASH/MPD, HLS/M3U8, embed).",
+  "permissions": ["downloads", "downloads.open", "storage", "alarms", "offscreen", "unlimitedStorage", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Liquid Downloader",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "assets/icons/icon16.png", "32": "assets/icons/icon32.png" }
+  },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["page-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true,
+      "match_about_blank": true
+    },
+    {
+      "matches": ["<all_urls>"],
+      "css": ["styles/panel.css"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "web_accessible_resources": [
+    { "resources": ["open.html", "open-file.js", "assets/*"], "matches": ["<all_urls>"] }
+  ]
+}
