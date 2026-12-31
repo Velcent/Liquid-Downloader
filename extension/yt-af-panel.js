@@ -290,7 +290,7 @@ const I_K_THUMB = ico('<rect x="3.5" y="5" width="17" height="14" rx="3"/><circl
     finally { inflight.delete(ik); b.classList.remove("ytaf-busy"); }
   }
 
-  // ---------- thumbnails (gambar sampul video: .jpg + .webp dari i.ytimg.com) ----------
+  // ---------- thumbnails ----------
   const THUMB_SPECS = [
     ["maxresdefault", 1280, 720],
     ["sddefault", 640, 480],
@@ -1793,8 +1793,8 @@ void main(){
     if (row === "merge" && kind === "v") { label = "Pilih video"; items = mmSorted(mmVideos()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === mmV, tip: "Hanya video (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
     else if (row === "merge" && kind === "a") { multi = true; label = "Pilih audio (multi)"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: mmA.has(fkey(f)), tip: "Hanya audio\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) })); }
     else if (row === "merge" && kind === "s") { multi = true; label = "Pilih subtitle (multi)"; items = mmSubItems(mmS, false); if (subEntries().tl.length) mmDDel.style.maxHeight = "min(420px,calc(100vh - 24px))"; }
-    else if (row === "merge" && kind === "t") { label = "Pilih thumbnail (cover)"; items = [{ value: "", label: "Tanpa thumbnail", sel: !mmThumb, tip: "Thumbnail tidak ikut digabung ke file hasil" }].concat(thumbEntries().filter(t => t.ext === "jpg").filter(mmQthumb).map(t => ({ value: t.key, label: thumbQ(t) + " · " + t.w + "×" + t.h + " · " + t.name, mark: t.ok === false ? "404" : "JPG", sel: t.key === mmThumb, disabled: t.ok === false, tip: "Gambar sampul video (.jpg)\n" + t.name + ".jpg · " + t.w + "×" + t.h + (t.ok === false ? "\nTidak tersedia untuk video ini (404)" : "\nIkut digabung ke file sebagai cover (attached_pic)") + "\nCover MP4 harus JPG — versi WEBP ada di baris Thumbnails" }))); }
-    else if (row === "thumb" && kind === "q") { label = "Pilih kualitas thumbnail"; items = thumbEntries().filter(mmQthumb).map(t => ({ value: t.key, label: thumbQ(t) + " · " + t.w + "×" + t.h + " · " + t.name + " · " + thumbFmt(t), mark: t.ok === false ? "404" : "", sel: t.key === rowThumb, disabled: t.ok === false, tip: "Thumbnail video (." + t.ext + ")\n" + t.name + "." + t.ext + " · " + t.w + "×" + t.h + (t.ok === false ? "\nTidak tersedia untuk video ini (404)" : "\nDiunduh versi ." + t.ext + " asli dari i.ytimg.com") })); }
+    else if (row === "merge" && kind === "t") { label = "Pilih thumbnail (cover)"; items = [{ value: "", label: "Tanpa thumbnail", sel: !mmThumb, tip: "Tidak ada thumbnail" }].concat(thumbEntries().filter(t => t.ext === "jpg").filter(mmQthumb).map(t => ({ value: t.key, label: thumbQ(t) + " · " + t.w + "×" + t.h + " · " + t.name, mark: t.ok === false ? "404" : "JPG", sel: t.key === mmThumb, disabled: t.ok === false, tip: "Gambar sampul video (.jpg)\n" + t.name + ".jpg · " + t.w + "×" + t.h + (t.ok === false ? "\nTidak tersedia (404)" : "") }))); }
+    else if (row === "thumb" && kind === "q") { label = "Pilih kualitas thumbnail"; items = thumbEntries().filter(mmQthumb).map(t => ({ value: t.key, label: thumbQ(t) + " · " + t.w + "×" + t.h + " · " + t.name + " · " + thumbFmt(t), mark: t.ok === false ? "404" : "", sel: t.key === rowThumb, disabled: t.ok === false, tip: "Thumbnail video (." + t.ext + ")\n" + t.name + "." + t.ext + " · " + t.w + "×" + t.h + (t.ok === false ? "\nTidak tersedia (404)" : "") })); }
     else if (row === "muxed" && kind === "q") { label = "Pilih video+audio"; items = mmSorted(mmMuxedChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + codecText(f) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowMux, tip: "Video+Audio bawaan\n" + mmVq(f) + " · " + codecText(f) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
     else if (row === "video" && kind === "q") { label = "Pilih kualitas video"; items = mmSorted(mmVideoChoices()).filter(mmQvid).map(f => ({ value: fkey(f), label: mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · #" + f.itag, mark: size(f.clen), sel: fkey(f) === rowV, tip: "Hanya video (tanpa audio)\n" + mmVq(f) + " · " + FRIENDLY(f.vcodec) + " · itag " + f.itag + "\nUkuran ≈ " + size(f.clen) })); }
     else if (row === "audio" && kind === "q") { label = "Pilih audio"; items = mmSorted(mmAudioChoices()).filter(mmQaud).map(f => ({ value: fkey(f), label: mmAq(f) + " · #" + f.itag + (f.track ? " · " + f.track + (f.isDefault ? " ★" : "") : ""), mark: size(f.clen), sel: fkey(f) === rowA, tip: "Hanya audio\n" + mmAq(f) + " · itag " + f.itag + (f.track ? "\nBahasa: " + f.track + (f.isDefault ? " (default ★)" : "") : "") + "\nUkuran ≈ " + size(f.clen) })); }
@@ -2007,7 +2007,7 @@ void main(){
     mmBtn("merge", "v").title = "Video — pilih 1" + (v ? " · " + FRIENDLY(v.vcodec) + " · " + size(v.clen) : "");
     mmBtn("merge", "a").title = "Audio — 1 kualitas per bahasa" + (as.length ? "\n" + as.map(f => mmAq(f) + (f.track ? " · " + f.track : "")).join("\n") : "");
     mmBtn("merge", "s").title = "Subtitle — pilih banyak";
-    mmBtn("merge", "t").title = "Thumbnail — pilih 1 (ikut merge sebagai cover)" + (th ? "\n" + th.name + ".jpg · " + thumbQ(th) + " · " + th.w + "×" + th.h + (th.ok === false ? "\nTidak tersedia untuk video ini (404)" : "") : "\nTanpa thumbnail — tidak ikut digabung");
+    mmBtn("merge", "t").title = "Thumbnail — pilih 1" + (th ? "\n" + th.name + ".jpg · " + thumbQ(th) + " · " + th.w + "×" + th.h + (th.ok === false ? "\nTidak tersedia (404)" : "") : "\nTanpa thumbnail");
     const tot = (v && v.clen || 0) + as.reduce((t, f) => t + (f.clen || 0), 0);
     const cov = th && th.ok !== false ? " · cover JPG" : "";
     mmMeta("merge").textContent = data.isLive ? "Live stream tidak bisa diunduh"
@@ -2086,12 +2086,12 @@ void main(){
     const t = thumbEntries().find(x => x.key === rowThumb);
     const qBtn = mmBtn("thumb", "q");
     mmLbl(qBtn, t ? thumbQ(t) + " · " + t.w + "×" + t.h + " · " + thumbFmt(t) + (t.ok === false ? " (404)" : "") : "Kualitas");
-    qBtn.title = "Thumbnail — pilih 1 (.jpg / .webp)" + (t ? "\n" + t.name + "." + t.ext + " · " + t.w + "×" + t.h + (t.ok === false ? "\nTidak tersedia untuk video ini (404)" : "") : "");
+    qBtn.title = "Thumbnail — pilih 1" + (t ? "\n" + t.name + "." + t.ext + " · " + t.w + "×" + t.h + (t.ok === false ? "\nTidak tersedia (404)" : "") : "");
     mmMeta("thumb").textContent = !t ? "Pilih kualitas dulu"
-      : t.ok === false ? "Tidak tersedia untuk video ini (404)"
+      : t.ok === false ? "Tidak tersedia (404)"
       : thumbFmt(t) + " · " + t.w + "×" + t.h + " · " + t.name + "." + t.ext;
     mmMeta("thumb").title = !t ? "Pilih kualitas thumbnail dulu"
-      : "Thumbnail video (." + t.ext + ")\n" + t.name + "." + t.ext + " · " + t.w + "×" + t.h + (t.ok === false ? "\nTidak tersedia untuk video ini (404)" : "\nDiunduh versi ." + t.ext + " asli dari i.ytimg.com");
+      : "Thumbnail video (." + t.ext + ")\n" + t.name + "." + t.ext + " · " + t.w + "×" + t.h + (t.ok === false ? "\nTidak tersedia (404)" : "");
     const ok = !!(t && t.ok !== false);
     for (const k of ["copy", "open", "dl"]) { const b = mmBtn("thumb", k); b.disabled = !ok; b.classList.toggle("ytaf-busy", k === "dl" && !ok); }
   }
@@ -2252,7 +2252,7 @@ void main(){
     } catch (err) { pendEnd(String(err && err.message || err), true); }
   }
   async function mmDlThumb(t) {
-    if (t.ok === false) return toastMsg("Thumbnail tidak tersedia (404)", true);
+    if (t.ok === false) return toastMsg("Tidak tersedia (404)", true);
     const d = { videoId: data.videoId, title: data.title };
     const name = thumbName(t, d);
     const key = "thumb:" + d.videoId + ":" + t.name + ":" + t.ext;
