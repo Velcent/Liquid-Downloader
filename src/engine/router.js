@@ -98,9 +98,7 @@ export function initRouter(ready = Promise.resolve()) {
     if (cmd === PROTOCOL.cmd.OPEN) {
       if (!task || task.downloadId == null) return { ok: false, error: "File belum tersimpan" };
       try { await chrome.downloads.open(task.downloadId); }
-      catch {
-        await chrome.tabs.create({ url: chrome.runtime.getURL("open.html") + "?id=" + task.downloadId });
-      }
+      catch { try { chrome.downloads.show(task.downloadId); } catch {} }
       return { ok: true };
     }
 

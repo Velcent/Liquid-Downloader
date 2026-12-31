@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <title>Liquid Downloader</title>
 <style>
-:root{--acc:#e9c87e;--acc2:#f6e3b4;--txt:#f5f2ea;--sub:#a7a294;--popTint:#0b0e13;--hair2:rgba(255,255,255,.07)}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--popTint);color:var(--txt);font-family:system-ui,'Segoe UI',Roboto,sans-serif}
-#b{appearance:none;border:0;cursor:pointer;padding:14px 28px;border-radius:999px;font:600 14px/1 inherit;letter-spacing:.04em;color:#141210;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 30px rgba(0,0,0,.4)}
-#b:hover{filter:brightness(1.08)}
+:root{--acc:#e9c87e;--acc2:#f6e3b4;--hair2:rgba(255,255,255,.07);--chip:rgba(255,255,255,.06)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent}
+body{display:flex;align-items:center;justify-content:center}
+#b{appearance:none;width:32px;height:32px;padding:0;border-radius:999px;cursor:pointer;border:1px solid var(--hair2);background:transparent;color:var(--acc);display:flex;align-items:center;justify-content:center;transition:border-color .25s,color .25s,background .25s}
+#b svg{width:15px;height:15px;display:block;pointer-events:none}
+#b:hover{color:var(--acc2);border-color:var(--acc);background:var(--chip)}
 </style>
 </head>
-<body><button id="b">Buka file</button><script src="open-file.js"></script></body>
+<body><button id="b"></button><script src="open-file.js"></script></body>
 </html>

@@ -32,7 +32,16 @@ async function main() {
   const list = new DownloadList($("#list"), {
     summaryEl: $("#sum"),
     variant: "popup",
-    onAction: (action, id) => sendCommand(action, { id })
+    onAction: (action, id) => {
+      if (action === "open") {
+        const task = list.tasks.find(t => t.id === id);
+        if (task?.downloadId != null) {
+          chrome.downloads.open(task.downloadId).catch(() => sendCommand(action, { id }));
+          return;
+        }
+      }
+      sendCommand(action, { id });
+    }
   });
 
   function syncPower() {

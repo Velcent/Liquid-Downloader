@@ -2,6 +2,8 @@ import { escapeHtml } from "../../core/utils/text.js";
 import { formatBytes, formatSpeed, formatEta, percent } from "../../core/utils/format.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n/index.js";
+import { getSettings } from "../../core/settings.js";
+import { getTheme } from "../theme.js";
 
 export const ACTIVE_STATES = new Set(["downloading", "queued", "saving"]);
 
@@ -39,12 +41,27 @@ export function rowStatus(task) {
   }
 }
 
+function openFrame(task) {
+  const th = getTheme(getSettings().theme);
+  const q = new URLSearchParams({
+    id: task.downloadId,
+    acc: th.acc, acc2: th.acc2,
+    hair2: th.light ? "rgba(70,52,28,.16)" : "rgba(255,255,255,.07)",
+    chip:  th.light ? "rgba(70,52,28,.08)" : "rgba(255,255,255,.06)",
+    light: th.light ? "1" : "0"
+  });
+  return `<iframe class="ytaf-openframe" title="${escapeHtml(t("action.openFile"))}" src="${chrome.runtime.getURL("open.html") + "?" + q}"></iframe>`;
+}
+
 export function rowActions(task, variant = "popup") {
   const c = rowClasses(variant);
   const button = (action, iconName, title, danger = false) =>
     `<button class="${c.ib}${danger ? " " + c.danger : ""}" data-action="${action}" data-id="${task.id}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${icon(iconName)}</button>`;
   if (task.state === "done") {
-    return button("open", "openExternal", t("action.openFile"))
+    const open = variant === "panel" && task.downloadId != null
+      ? openFrame(task)
+      : button("open", "openExternal", t("action.openFile"));
+    return open
       + button("show", "folder", t("action.showInFolder"))
       + button("remove", "trash", t("action.remove"));
   }

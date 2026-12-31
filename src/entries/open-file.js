@@ -1,10 +1,16 @@
-const query = new URLSearchParams(location.search);
-const id = Number(query.get("id"));
-const style = document.documentElement.style;
-for (const key of ["acc", "acc2", "txt", "sub", "popTint", "hair2"]) {
-  if (query.get(key)) style.setProperty("--" + key, query.get(key));
+import { icon } from "../ui/icons.js";
+
+const q = new URLSearchParams(location.search);
+const id = Number(q.get("id"));
+const s = document.documentElement.style;
+for (const key of ["acc", "acc2", "hair2", "chip"]) {
+  if (q.get(key)) s.setProperty("--" + key, q.get(key));
 }
-style.colorScheme = query.get("light") === "1" ? "light" : "dark";
-document.getElementById("b").addEventListener("click", () => {
-  chrome.downloads.open(id).catch(() => window.close());
+s.setProperty("color-scheme", q.get("light") === "1" ? "light" : "dark");
+
+const b = document.getElementById("b");
+b.innerHTML = icon("openExternal");
+b.title = "Buka file";
+b.addEventListener("click", () => {
+  chrome.downloads.open(id).catch(() => chrome.downloads.show(id));
 });

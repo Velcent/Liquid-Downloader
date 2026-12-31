@@ -261,6 +261,7 @@ export async function mountPanel() {
     const th = applyTheme(s.theme, root);
     root.classList.toggle("ytaf-light", !!th.light);
     root.classList.toggle("ytaf-off", s.enabled === false);
+    downloadList.signature = ""; downloadList.update(tasks);
   });
   root.classList.toggle("ytaf-off", getSettings().enabled === false);
   onChange(() => {
