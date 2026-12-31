@@ -538,7 +538,12 @@ function snap(it) { return { id: it.id, key: it.key, name: it.name, state: it.st
   err: it.err || "", mime: it.mime, vid: it.vid, itag: it.itag, client: it.client, addedT: it.addedT,
   downloadId: it.downloadId || null, segDone: it.segs.filter(s => s.done).length, segCount: it.segs.length,
   kind: it.kind || "", phase: it.phase || "", meta: it.meta || "", mergeMsg: it.mergeMsg || "" }; }
-function snapshot() { for (const it of items) if (it.kind === "merge") syncMerge(it); return items.filter(x => !x.mergeId).map(snap); }
+function snapshot() {
+  for (const it of items) if (it.kind === "merge") syncMerge(it);
+  return items.filter(x => !x.mergeId)
+    .sort((a, b) => (b.addedT || 0) - (a.addedT || 0))
+    .map(snap);
+}
 function broadcast() { if (bcTimer) return; bcTimer = setTimeout(() => { bcTimer = 0; doBroadcast(); }, BROADCAST_MS); }
 async function doBroadcast() {
   const data = { [TAG]: "state", items: snapshot(), settings: { maxConn, maxPar } };
