@@ -1,17 +1,15 @@
 <div align="center">
-  <img src="icon.svg" width="150" align="absmiddle">
-  <h3>Liquid Downloader</h3>
+  <h1><img src="icon.svg" width="50" align="absmiddle"> Liquid Downloader</h1>
 </div>
-<br>
 
-### ✨ Features
+<details open>
+  <summary><h3>✨ Features</h3></summary>
 
-- Support Multi Thread & Parallel Download
-- Support Multi Audio & Subtitle in 1 Video
-- All Codec & Format Available for Youtube
-- No `yt-dlp` API Used
-
-<br>
+  - Support Multi Thread & Parallel Download
+  - Support Multi Audio & Subtitle in 1 Video
+  - All Codec & Format Available for Youtube
+  - No `yt-dlp` API Used
+</details>
 
 <details>
   <summary><h3>📥 Installation</h3></summary>
@@ -21,7 +19,6 @@
   1. Open `chrome://extensions` (adjust accordingly: `edge://extensions`, `brave://extensions`, etc.)
   2. Enable **Developer mode**
   3. Click **Load unpacked** → select the extracted folder
-
 </details>
 
 <details>
@@ -31,7 +28,10 @@
   > <a href="#"><img src="https://github.com/user-attachments/assets/0334ae7e-9a18-4f30-a816-9f8e73d08d01" width="800"></a>
 </details>
 
-### 📄 License
+<details open>
+  <summary><h3>📄 License</h3></summary>
+  <br/>
 
-[MIT](LICENSE) © 2026 Velcent ·
-[ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) (MIT © Jerome Wu)
+  [MIT](LICENSE) © 2026 Velcent ·
+  [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) (MIT © Jerome Wu)
+</details>
