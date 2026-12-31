@@ -8,74 +8,87 @@ let open = null;
 
 export function closePicker() {
   if (!open) return;
-  open.scrim.remove(); open.pop.remove();
+  open.pop.classList.remove("open");
+  open.scrim.classList.remove("open");
   document.removeEventListener("keydown", open.keys, true);
   open.onClose?.();
   open = null;
 }
+export const pickerOpen = () => !!open;
+export const pickerKind = () => open?.kind || "";
+
+/** placePop() v3 — pop di tengah panel. */
+export function placePicker() {
+  if (!open || !open.panelMode) return;
+  const panel = open.root.querySelector("#ytaf-panel");
+  if (!panel) return;
+  const r = panel.getBoundingClientRect();
+  open.pop.style.width = Math.min(300, Math.max(230, r.width - 24)) + "px";
+  open.pop.style.maxHeight = Math.max(180, r.height - 20) + "px";
+  open.pop.style.left = (r.left + r.width / 2) + "px";
+  open.pop.style.top = (r.top + r.height / 2) + "px";
+}
+
+const head = title =>
+  `<div class="popttl">${escapeHtml(title)}<button type="button" class="pk-x" data-act="closepop" title="${escapeHtml(t("action.close"))}" aria-label="${escapeHtml(t("action.close"))}">${icon("close")}</button></div>`;
+
+function render() {
+  const { kind, pop } = open;
+  const s = getSettings();
+  if (kind === "settings") {
+    const chips = (attr, cur) => { let h = ""; for (let n = 1; n <= 8; n++) h += `<button type="button" class="chip${n === cur ? " sel" : ""}" data-${attr}="${n}" title="${n}">${n}</button>`; return h; };
+    pop.innerHTML = `<div class="pk-set">${head(t("action.settings"))}
+      <div class="setsec"><div class="setlbl">${escapeHtml(t("settings.connections"))}<span>${escapeHtml(t("settings.max"))}</span></div><div class="chips">${chips("conn", s.connectionsPerItem)}</div></div>
+      <div class="setsec"><div class="setlbl">${escapeHtml(t("settings.parallel"))}<span>${escapeHtml(t("settings.max"))}</span></div><div class="chips">${chips("par", s.parallelItems)}</div></div>
+      <div class="setnote">${escapeHtml(t("settings.note"))}</div></div>`;
+    return;
+  }
+  if (kind === "lang") {
+    const cur = getLang();
+    pop.innerHTML = `<div class="pk-grid">${head(t("action.language"))}` + getLocales().map(l => {
+      const fl = String(l.flag || "").replace("<svg ", '<svg preserveAspectRatio="xMidYMid slice" ');
+      return `<button type="button" class="sw${l.code === cur ? " sel" : ""}" data-lang="${l.code}" title="${escapeHtml(l.tip || l.label)}">
+        <span class="dotwrap"><span class="dot pk-flag">${fl}</span><span class="ck">${icon("check")}</span></span><span>${escapeHtml(l.label)}</span></button>`;
+    }).join("") + "</div>";
+    return;
+  }
+  pop.innerHTML = `<div class="pk-grid">${head(t("action.theme"))}` + THEME_ORDER.map(k => {
+    const th = THEMES[k];
+    return `<button type="button" class="sw${k === s.theme ? " sel" : ""}" data-theme="${k}" title="${escapeHtml(th.name)}">
+      <span class="dotwrap"><span class="dot" style="background:linear-gradient(135deg,${th.acc},${th.tint},${th.acc2})"></span><span class="ck">${icon("check")}</span></span><span>${escapeHtml(th.name)}</span></button>`;
+  }).join("") + "</div>";
+}
 
 export function openPicker(kind, { root, panel = false, onClose } = {}) {
+  if (open && open.kind === kind) return closePicker();
   closePicker();
   const scope = root || document.documentElement;
-  const scrim = document.createElement("div");
-  scrim.className = "ld-scrim open";
-  const pop = document.createElement("div");
-  pop.className = "ld-pop ld-scope";
-  pop.style.cssText = scope.style.cssText;
-  pop.classList.toggle("light", scope.classList.contains("light"));
-  pop.setAttribute("role", "dialog");
-  document.body.append(scrim, pop);
-
-  const head = title =>
-    `<div class="ld-popttl">${escapeHtml(title)}<button type="button" class="ld-ib ld-pk-x" data-pick="close" title="${escapeHtml(t("action.close"))}">${icon("close")}</button></div>`;
-  const chips = (attr, current) => {
-    let html = "";
-    for (let n = 1; n <= 8; n++) html += `<button type="button" class="ld-chip${n === current ? " sel" : ""}" data-${attr}="${n}">${n}</button>`;
-    return html;
-  };
-
-  function render() {
-    const settings = getSettings();
-    if (kind === "theme") {
-      pop.innerHTML = `<div class="ld-pk-grid">${head(t("action.theme"))}` + THEME_ORDER.map(name => {
-        const theme = THEMES[name];
-        return `<button type="button" class="ld-sw${name === settings.theme ? " sel" : ""}" data-theme="${name}" title="${escapeHtml(theme.name)}">
-          <span class="ld-dotwrap"><span class="ld-dot" style="background:linear-gradient(135deg,${theme.acc},${theme.tint},${theme.acc2})"></span><span class="ld-ck">${icon("check")}</span></span>
-          <span>${escapeHtml(theme.name)}</span></button>`;
-      }).join("") + "</div>";
-    } else if (kind === "lang") {
-      pop.innerHTML = `<div class="ld-pk-grid">${head(t("action.language"))}` + getLocales().map(locale =>
-        `<button type="button" class="ld-sw${locale.code === getLang() ? " sel" : ""}" data-lang="${locale.code}" title="${escapeHtml(locale.tip)}">
-          <span class="ld-dotwrap"><span class="ld-dot ld-flag">${locale.flag}</span><span class="ld-ck">${icon("check")}</span></span>
-          <span>${escapeHtml(locale.label)}</span></button>`).join("") + "</div>";
-    } else {
-      kind = "settings";
-      pop.innerHTML = `<div class="ld-pk-set">${head(t("action.settings"))}
-        <div class="ld-setsec"><div class="ld-setlbl">${escapeHtml(t("settings.connections"))}<span>${escapeHtml(t("settings.max"))}</span></div><div class="ld-chips">${chips("conn", settings.connectionsPerItem)}</div></div>
-        <div class="ld-setsec"><div class="ld-setlbl">${escapeHtml(t("settings.parallel"))}<span>${escapeHtml(t("settings.max"))}</span></div><div class="ld-chips">${chips("par", settings.parallelItems)}</div></div>
-        ${panel ? `
-        <div class="ld-setsec"><div class="ld-setlbl">${escapeHtml(t("panel.size"))}</div><div class="ld-chips ld-chips3">${["s", "m", "l"].map(s => `<button type="button" class="ld-chip${settings.panelSize === s ? " sel" : ""}" data-psize="${s}">${s.toUpperCase()}</button>`).join("")}</div></div>
-        <div class="ld-setsec"><div class="ld-setlbl">${escapeHtml(t("panel.pos"))}</div><div class="ld-chips ld-chips5">${["tl", "tr", "bl", "br", "c"].map(p => `<button type="button" class="ld-chip${settings.panelPos === p ? " sel" : ""}" data-ppos="${p}" title="${escapeHtml(t("pos." + p))}">${{ tl: "◤", tr: "◥", bl: "◣", br: "◢", c: "◉" }[p]}</button>`).join("")}</div></div>` : ""}
-        <div class="ld-setnote">${escapeHtml(t("settings.note"))}</div></div>`;
-    }
+  let pop, scrim;
+  if (panel) {
+    pop = scope.querySelector("#ytaf-pop");
+    scrim = scope.querySelector("#ytaf-scrim");
+  } else {
+    pop = document.getElementById("pop");
+    scrim = document.getElementById("scrim");
   }
-
+  if (!pop || !scrim) return;
   const keys = event => { if (event.key === "Escape") closePicker(); };
-  scrim.addEventListener("click", closePicker);
-  pop.addEventListener("click", async event => {
+  open = { kind, pop, scrim, keys, onClose, root: scope, panelMode: panel };
+  render();
+  scrim.onclick = closePicker;
+  pop.onclick = async event => {
     const button = event.target.closest("button");
     if (!button) return;
-    const data = button.dataset;
-    if (data.pick === "close") return closePicker();
-    if (data.theme) { await saveSettings({ theme: data.theme }); render(); return; }
-    if (data.lang) { await setLang(data.lang); closePicker(); return; }
-    if (data.conn) { await saveSettings({ connectionsPerItem: +data.conn }); render(); return; }
-    if (data.par) { await saveSettings({ parallelItems: +data.par }); render(); return; }
-    if (data.psize) { await saveSettings({ panelSize: data.psize }); render(); return; }
-    if (data.ppos) { await saveSettings({ panelPos: data.ppos }); render(); return; }
-  });
+    const d = button.dataset;
+    if (d.act === "closepop") return closePicker();
+    if (d.theme) { await saveSettings({ theme: d.theme }); render(); return; }
+    if (d.lang) { await setLang(d.lang); closePicker(); return; }
+    if (d.conn) { await saveSettings({ connectionsPerItem: +d.conn }); render(); return; }
+    if (d.par) { await saveSettings({ parallelItems: +d.par }); render(); return; }
+  };
   document.addEventListener("keydown", keys, true);
-  open = { scrim, pop, keys, onClose };
-  render();
-  pop.querySelector("button")?.focus();
+  placePicker();
+  pop.classList.add("open");
+  scrim.classList.add("open");
+  pop.querySelector("button")?.focus({ preventScroll: true });
 }

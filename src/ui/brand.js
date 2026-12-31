@@ -1,9 +1,12 @@
 import { hexToRgba, mixHex } from "../core/utils/color.js";
 
+/* Guard: brand.js ikut ter-bundle ke service worker (toolbar-icon.js) — SW tidak punya matchMedia. */
+const RM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export const CURSOR_PATH = "M6.96 9.7Q5.8 7.6 8.04 8.47L9.76 9.13Q12 10 14.24 9.13L15.96 8.47Q18.2 7.6 17.04 9.7L13.16 16.7Q12 18.8 10.84 16.7Z";
 export const SPARK_PATH = "M0 -1Q.08 -.08 1 0Q.08 .08 0 1Q-.08 .08 -1 0Q-.08 -.08 0 -1Z";
 
-/** Dulu LIQ_SPARKS (bg.js, 240-space) & 2 spark hardcoded di popup.html — kini satu daftar. */
+/** LIQ_SPARKS v3 (bg.js) — dipakai versi canvas ikon toolbar. */
 export const SPARKS = [
   { x: 4.4,  y: 20.6, dur: 1.24, offset: .806, dx: -.8, peak: 2.28, rot: -50, color: 0 },
   { x: 19.8, y: 21.4, dur: 1.08, offset: .778, dx:  .8, peak: 2.56, rot:  55, color: 1 },
@@ -12,39 +15,22 @@ export const SPARKS = [
   { x: 12.0, y: 21.8, dur: 1.32, offset: .128, dx:  0,  peak: 1.90, rot:  30, color: 1 }
 ];
 
-const sparkFill = (color, light) =>
-  color === 2 ? (light ? "var(--acc)" : "#ffffff") : color === 1 ? "var(--acc)" : "var(--acc2)";
+const grad = id => `<defs><linearGradient id="${id}" x1="3" y1="4" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop style="stop-color:var(--acc)"/><stop offset="1" style="stop-color:var(--acc2)"/></linearGradient></defs>`;
 
-/** Logo SVG animasi — dipakai popup.html & panel (dulu 2 salinan berbeda). */
-export function logoSvg({ gradientId = "lg", light = false } = {}) {
-  const sparks = SPARKS.map(s => `
-  <g opacity="0">
-    <animate attributeName="opacity" values="0;1;.9;0" keyTimes="0;.15;.65;1" dur="${s.dur}s" begin="-${s.offset}s" repeatCount="indefinite"/>
-    <animateTransform attributeName="transform" type="translate" values="${s.x} ${s.y};${s.x + s.dx} ${s.y - 15}" dur="${s.dur}s" begin="-${s.offset}s" repeatCount="indefinite"/>
-    <path d="${SPARK_PATH}" style="fill:${sparkFill(s.color, light)}">
-      <animateTransform attributeName="transform" type="scale" values=".95;${s.peak};.66" keyTimes="0;.4;1" dur="${s.dur}s" begin="-${s.offset}s" repeatCount="indefinite"/>
-    </path>
-  </g>`).join("");
-  return `<svg class="logo" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-  <defs><linearGradient id="${gradientId}" x1="3" y1="4" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop style="stop-color:var(--acc)"/><stop offset="1" style="stop-color:var(--acc2)"/></linearGradient></defs>
-  <rect x="1" y="1" width="22" height="22" rx="6.9" style="fill:var(--popTint)" stroke="url(#${gradientId})" stroke-opacity=".46"/>
-  <ellipse cx="12" cy="20.7" rx="2.5" ry=".45" style="fill:var(--acc)" opacity=".22">
-    <animate attributeName="rx" values="2.5;3;2.5" dur="2.667s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values=".22;.4;.22" dur="2.667s" repeatCount="indefinite"/>
-  </ellipse>
-  <g transform="translate(12 13.2) scale(1.3) translate(-12 -13.2)"><g>
-    <animateTransform attributeName="transform" type="translate" values="0 0;0 .8;0 0" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" dur="2.667s" repeatCount="indefinite"/>
-    <path d="${CURSOR_PATH}" fill="url(#${gradientId})" stroke="url(#${gradientId})" stroke-width=".95" stroke-linejoin="round"/>
-  </g></g>${sparks}
-</svg>`;
+/** I_LOGO v3 (yt-af-panel.js) — logo liquid 2 spark, dipakai tombol toggle panel & ikon UI. */
+export function logoSvg({ gradientId = "ytg-logo" } = {}) {
+  const an = s => RM ? "" : s;
+  const spark = (x, y, dx, dur, beg, col, rot) => RM
+    ? `<path d="${SPARK_PATH}" transform="translate(${x + dx * .4} ${y - 6}) scale(1.4)" style="fill:${col}" opacity=".7"/>`
+    : `<g opacity="0"><animate attributeName="opacity" values="0;1;.9;0" keyTimes="0;.15;.65;1" dur="${dur}s" begin="${beg}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="${x} ${y};${x + dx} ${y - 15}" dur="${dur}s" begin="${beg}s" repeatCount="indefinite"/><path d="${SPARK_PATH}" style="fill:${col}"><animateTransform attributeName="transform" type="scale" values=".9;2;.66" keyTimes="0;.4;1" dur="${dur}s" begin="${beg}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="rotate" additive="sum" values="0;${rot}" dur="${dur}s" begin="${beg}s" repeatCount="indefinite"/></path></g>`;
+  return `<svg viewBox="2.5 3.5 19 19" fill="none" aria-hidden="true">${grad(gradientId)}<ellipse cx="12" cy="20.7" rx="2.5" ry=".45" style="fill:var(--acc)" opacity=".22">${an('<animate attributeName="rx" values="2.5;3;2.5" dur="2.667s" repeatCount="indefinite"/><animate attributeName="opacity" values=".22;.4;.22" dur="2.667s" repeatCount="indefinite"/>')}</ellipse><g transform="translate(12 13.2) scale(1.3) translate(-12 -13.2)"><g>${an('<animateTransform attributeName="transform" type="translate" values="0 0;0 .8;0 0" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" dur="2.667s" repeatCount="indefinite"/>')}<path d="${CURSOR_PATH}" fill="url(#${gradientId})" stroke="url(#${gradientId})" stroke-width=".95" stroke-linejoin="round"/></g></g>${spark(4.4, 20.6, -.8, 1.24, -.806, "var(--acc2)", -50)}${spark(19.8, 21.4, .8, 1.08, -.778, "var(--acc)", 55)}</svg>`;
 }
 
-/* ---------- versi canvas untuk ikon toolbar (service worker) ---------- */
+/* ---------- versi canvas untuk ikon toolbar (service worker) — port drawLiquidIcon v3 bg.js ---------- */
 const canvasCache = new Map();
 let cursorPath2D = null, sparkPath2D = null;
 const TAU = Math.PI * 2;
 
-/** Port drawLiquidIcon (bg.js) ke ruang 24×24 — geometri dari konstanta yang sama. */
 export function drawBrandIcon(px, palette, timeSeconds) {
   let canvas = canvasCache.get(px);
   if (!canvas) { canvas = new OffscreenCanvas(px, px); canvasCache.set(px, canvas); }

@@ -5,7 +5,15 @@ import { t } from "../i18n/index.js";
 
 export const ACTIVE_STATES = new Set(["downloading", "queued", "saving"]);
 
-/** Dulu meta() popup.js — task.meta (bundle/thumbnail) jadi override. */
+/** Dua varian markup v3: popup (.row) & panel (.ytaf-dlrow). */
+const CLS = {
+  popup: { row:"row", top:"top", info:"info", name:"name", meta:"meta", act:"act", ib:"ib", danger:"danger",
+    track:"track", fill:"fill", stats:"stats", pct:"pct", stat:"stat", state:"state", anim:"anim", flash:"flash", empty:"empty" },
+  panel: { row:"ytaf-dlrow", top:"ytaf-dltop", info:"ytaf-dlinfo", name:"ytaf-dlname", meta:"ytaf-dlmeta", act:"ytaf-act", ib:"ytaf-ib", danger:"ytaf-danger",
+    track:"ytaf-dltrack", fill:"ytaf-dlfill", stats:"ytaf-dlstats", pct:"ytaf-dlpct", stat:"ytaf-dlstat", state:"ytaf-dlstate", anim:"ytaf-anim", flash:"flash", empty:"ytaf-dlempty" }
+};
+export const rowClasses = variant => CLS[variant] || CLS.popup;
+
 export function rowMeta(task) {
   if (task.meta) return task.meta;
   return [
@@ -15,15 +23,12 @@ export function rowMeta(task) {
   ].filter(Boolean).join(" · ");
 }
 
-/** Dulu stat() popup.js & versi panel — kini satu, berbasis key i18n. */
 export function rowStatus(task) {
   const sizeOf = total => total ? " / " + formatBytes(total) : "";
   switch (task.state) {
     case "downloading": {
-      const eta = task.total && task.speed > 1024
-        ? " · " + formatEta((task.total - task.received) / task.speed) : "";
-      return formatBytes(task.received, { fallback: "0 B" }) + sizeOf(task.total)
-        + " · " + formatSpeed(task.speed) + eta;
+      const eta = task.total && task.speed > 1024 ? " · " + formatEta((task.total - task.received) / task.speed) : "";
+      return formatBytes(task.received, { fallback: "0 B" }) + sizeOf(task.total) + " · " + formatSpeed(task.speed) + eta;
     }
     case "queued":  return t("status.queued");
     case "waiting": return task.error || t("status.waiting");
@@ -34,10 +39,10 @@ export function rowStatus(task) {
   }
 }
 
-/** Dulu btns() popup.js. */
-export function rowActions(task) {
+export function rowActions(task, variant = "popup") {
+  const c = rowClasses(variant);
   const button = (action, iconName, title, danger = false) =>
-    `<button class="ld-ib${danger ? " danger" : ""}" data-action="${action}" data-id="${task.id}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${icon(iconName)}</button>`;
+    `<button class="${c.ib}${danger ? " " + c.danger : ""}" data-action="${action}" data-id="${task.id}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${icon(iconName)}</button>`;
   if (task.state === "done") {
     return button("open", "openExternal", t("action.openFile"))
       + button("show", "folder", t("action.showInFolder"))
@@ -54,38 +59,25 @@ export function taskPercent(task) {
     : task.segmentsTotal ? percent(task.segmentsDone, task.segmentsTotal) : 0;
 }
 
-export function rowHtml(task, { animate = false } = {}) {
+export function rowHtml(task, { animate = false, variant = "popup" } = {}) {
+  const c = rowClasses(variant);
   const pct = taskPercent(task);
-  const indeterminate = task.state === "downloading" && !task.total;
+  const indet = task.state === "downloading" && !task.total;
   const hasProgress = task.total || task.segmentsTotal;
-  return `<div class="ld-row${animate ? " anim" : ""}" data-id="${task.id}" data-state="${task.state}">
-    <div class="ld-top">
-      <div class="ld-info">
-        <div class="ld-name" title="${escapeHtml(task.name)}">${escapeHtml(task.name)}</div>
-        <div class="ld-meta">${escapeHtml(rowMeta(task))}</div>
-      </div>
-      <div class="ld-act">${rowActions(task)}</div>
-    </div>
-    <div class="ld-track"><div class="ld-fill${indeterminate ? " indet" : ""}" style="width:${pct}%"></div></div>
-    <div class="ld-stats">
-      <span class="ld-pct">${hasProgress ? Math.floor(pct) + "%" : "—"}</span>
-      <span class="ld-stat">${escapeHtml(rowStatus(task))}</span>
-      <span class="ld-state">${escapeHtml(t("state." + task.state))}</span>
-    </div>
+  return `<div class="${c.row}${animate ? " " + c.anim : ""}" data-id="${task.id}" data-state="${task.state}">
+    <div class="${c.top}"><div class="${c.info}"><div class="${c.name}" title="${escapeHtml(task.name)}">${escapeHtml(task.name)}</div><div class="${c.meta}">${escapeHtml(rowMeta(task))}</div></div>
+    <div class="${c.act}">${rowActions(task, variant)}</div></div>
+    <div class="${c.track}"><div class="${c.fill}${indet ? " indet" : ""}" style="width:${pct}%"></div></div>
+    <div class="${c.stats}"><span class="${c.pct}">${hasProgress ? Math.floor(pct) + "%" : "—"}</span>
+    <span class="${c.stat}">${escapeHtml(rowStatus(task))}</span><span class="${c.state}">${escapeHtml(t("state." + task.state))}</span></div>
   </div>`;
 }
 
-export function collectRowRefs(rowEl) {
-  return {
-    el: rowEl,
-    fill: rowEl.querySelector(".ld-fill"),
-    pct: rowEl.querySelector(".ld-pct"),
-    stat: rowEl.querySelector(".ld-stat"),
-    meta: rowEl.querySelector(".ld-meta")
-  };
+export function collectRowRefs(rowEl, variant = "popup") {
+  const c = rowClasses(variant);
+  return { el: rowEl, fill: rowEl.querySelector("." + c.fill), pct: rowEl.querySelector("." + c.pct), stat: rowEl.querySelector("." + c.stat), meta: rowEl.querySelector("." + c.meta) };
 }
 
-/** Update murah tanpa re-render HTML (dulu tick() popup.js). */
 export function updateRow(refs, task) {
   const pct = taskPercent(task);
   refs.fill.style.width = pct + "%";
