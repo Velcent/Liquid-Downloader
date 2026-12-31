@@ -682,13 +682,12 @@ function drawLiquidIcon(px, th, t) {
 function iconPalette() { return iconOn ? (ICON_THEMES[iconTheme] || ICON_THEMES.dark) : ICON_OFF; }
 function iconFrame() {
   const th = iconPalette();
-  const t = ICON_ANIM_MS && iconOn ? Date.now() / 1000 : 0, imageData = {};
+  const t = ICON_ANIM_MS ? Date.now() / 1000 : 0, imageData = {};
   for (const px of [16, 24, 32, 48]) imageData[px] = drawLiquidIcon(px, th, t);
   chrome.action.setIcon({ imageData }).catch(() => {});
 }
 function stopIconAnim() { if (iconTimer) { clearInterval(iconTimer); iconTimer = 0; } }
 function startIconAnim() {
-  if (!iconOn) { stopIconAnim(); iconFrame(); return; }
   if (iconTimer) return;
   iconFrame();
   if (ICON_ANIM_MS) iconTimer = setInterval(iconFrame, ICON_ANIM_MS);
@@ -705,7 +704,7 @@ async function updateActionIcon() {
         : "Liquid Downloader · Nonaktif" });
       badge();
     }
-    if (on) startIconAnim(); else { stopIconAnim(); iconFrame(); }
+    startIconAnim();
   } catch (e) {}
 }
 
