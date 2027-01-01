@@ -6,7 +6,7 @@ import { applyTheme } from "../theme.js";
 import { I_LOGO, I_TAB_FMT, I_DL, I_CLOSE, I_FILTER, I_SORT, I_REFRESH, I_THEME, I_LANG, I_GEAR, I_TRASH, KIND_ICO, SORT_ICO, sizeIco } from "../icons.js";
 import { DownloadList } from "../components/download-list.js";
 import { openPicker, closePicker, pickerOpen, placePicker } from "../components/picker.js";
-import { closeDropdown, openDropdown, dropdownOpen, dropdownElements } from "../components/dropdown.js";
+import { closeDropdown, openDropdown, dropdownOpen, dropdownElements, refreshDropdown } from "../components/dropdown.js";
 import { syncSelection } from "./selection.js";
 import { initRows, updateRows, updateCur } from "./rows.js";
 import { initActions } from "./actions.js";
@@ -237,6 +237,7 @@ export async function mountPanel() {
     tog.style.visibility = n ? "visible" : "hidden";
     if (!n && isOpen) closePanel();
     renderList();
+    refreshDropdown();
     if (media?.site === "youtube") {
       for (const entry of media.entries) {
         if (entry.kind === "image" && entry.extra.available === null) {
@@ -248,7 +249,7 @@ export async function mountPanel() {
   window.addEventListener("liquid:tested", e => {
     const { entryKey, ok } = e.detail || {};
     const entry = media?.entries.find(x => x.key === entryKey);
-    if (entry) { entry.extra.available = ok; updateRows(); }
+    if (entry) { entry.extra.available = ok; updateRows(); refreshDropdown(); }
   });
   window.addEventListener("liquid:state", e => {
     tasks = e.detail?.tasks || [];

@@ -77,7 +77,7 @@ export function initRows(container, { media, ui, cur: curEl }) {
 /* ---------- dropdown selektor mm ---------- */
 function openSelect(row, kind, anchor) {
   const media = getMedia(); if (!media) return;
-  const ui = getUi(); const L = lists(media);
+  const ui = getUi(); let L = lists(media);
   const match = text => !ui.q || String(text).toLowerCase().includes(ui.q);
   let multi = false;
 
@@ -127,6 +127,7 @@ function openSelect(row, kind, anchor) {
   };
 
   const build = () => {
+    L = lists(getMedia());
     if (kind === "q" && row === "audio") return audioGroupOptions(L.audio, e => e.key === sel.audio);
     if (kind === "q" && row !== "thumb") return qualityOptions(L[row], sel[row]);
     if (kind === "src") {
@@ -231,8 +232,13 @@ export function updateRows() {
   for (const row of ["muxed", "video", "audio"]) {
     const entry = L[row].find(e => e.key === sel[row]);
     setLabel(row, "q", entry ? labelOf(entry) + (row === "audio" && entry.track.label ? " · " + entry.track.label : "") : t("row.quality"));
-    const source = (entry?.sources || []).find(s => s.id === sel.source[row]);
-    if (source) setLabel(row, "src", source.label + " " + sourceMark(source));
+    const sources = entry?.sources || [];
+    let source = sources.find(s => s.id === sel.source[row]);
+    if (!source) {
+      source = sources.find(s => s.url) || sources[0] || null;
+      sel.source[row] = source?.id || "";
+    }
+    setLabel(row, "src", source ? source.label + " " + sourceMark(source) : t("row.source"));
     setMeta(row, !entry ? t(row === "audio" ? "pick.audio" : "pick.quality")
       : media.isLive ? t("toast.live")
       : codecLabel(entry) + " · ≈ " + formatBytes(entry.bytes) + (entry.extra.itag ? " · #" + entry.extra.itag : ""));

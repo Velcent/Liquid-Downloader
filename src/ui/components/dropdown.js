@@ -115,6 +115,12 @@ function applyRefresh() {
   placeDD();
 }
 
+export function refreshDropdown() {
+  if (!DD.open || !DD.refresh) return;
+  applyRefresh();
+  if (!DD.opts.length) closeDropdown(false);
+}
+
 function pick(i) {
   const it = DD.opts[i];
   if (!it || it.disabled) return;
