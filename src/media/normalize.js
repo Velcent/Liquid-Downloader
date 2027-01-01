@@ -66,9 +66,14 @@ export function sortEntries(entries) {
 }
 
 /** Dulu fileName() + urlTag() + sanitize() di panel.js */
-export function fileNameFor(entry, { title, host }) {
+export const urlTag = media => {
+  const id = media?.extra?.videoId || "";
+  return id ? ` [${id}]` : "";
+};
+
+export function fileNameFor(entry, { title, host, videoId }) {
   const quality = qualityLabel({ kind: entry.kind, ...entry.quality });
-  return sanitizeFileName(title || "video") + ` [${quality}]` + (host ? ` (${host})` : "") + "." + entry.container;
+  return sanitizeFileName(title || "video") + ` [${quality}]` + (host ? ` (${host})` : "") + (videoId ? ` [${videoId}]` : "") + "." + entry.container;
 }
 
 /* ---------- konversi varian DASH/HLS → MediaEntry (dipakai sniffer & adapter generic) ---------- */

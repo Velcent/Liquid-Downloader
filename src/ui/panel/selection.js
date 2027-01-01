@@ -11,12 +11,6 @@ export function lists(media) {
   const entries = media?.entries || [];
   const of = kind => sortEntries(entries.filter(entry => entry.kind === kind));
   const audios = of(ENTRY_KIND.AUDIO);
-  const byTrack = new Map();
-  for (const audio of audios) {
-    const trackKey = audio.track.id || audio.track.lang || "default";
-    const current = byTrack.get(trackKey);
-    if (!current || (audio.quality.bitrate || 0) > (current.quality.bitrate || 0)) byTrack.set(trackKey, audio);
-  }
   const subOptions = [];
   for (const entry of of(ENTRY_KIND.SUBTITLE)) {
     subOptions.push({ key: entry.key, entry, lang: entry.track.lang, name: entry.track.label || entry.track.lang, kind: entry.extra.captionKind || "", tl: false });
@@ -27,9 +21,11 @@ export function lists(media) {
   return {
     muxed: of(ENTRY_KIND.MUXED), video: of(ENTRY_KIND.VIDEO), audio: audios,
     subs: of(ENTRY_KIND.SUBTITLE), thumbs: of(ENTRY_KIND.IMAGE),
-    mergeAudios: sortEntries([...byTrack.values()]), subOptions
+    mergeAudios: audios, subOptions
   };
 }
+
+let seededFor = null;
 
 export function syncSelection(media) {
   const L = lists(media);
@@ -39,9 +35,13 @@ export function syncSelection(media) {
   if (!valid(L.audio, sel.audio)) sel.audio = (L.audio.find(a => a.extra.itag === 140 && a.track.isDefault) || L.audio.find(a => a.track.isDefault) || L.audio[0])?.key || "";
   if (!valid(L.video, sel.mergeVideo)) sel.mergeVideo = L.video[0]?.key || "";
   for (const key of [...sel.mergeAudios]) if (!valid(L.mergeAudios, key)) sel.mergeAudios.delete(key);
-  if (!sel.mergeAudios.size) {
-    const preferred = L.mergeAudios.find(a => a.extra.itag === 140 && a.track.isDefault) || L.mergeAudios.find(a => a.track.isDefault) || L.mergeAudios[0];
-    if (preferred) sel.mergeAudios.add(preferred.key);
+  const seedKey = media ? (media.extra?.videoId || media.pageUrl || "") : null;
+  if (seedKey !== seededFor) {
+    seededFor = seedKey;
+    if (media && !sel.mergeAudios.size) {
+      const preferred = L.mergeAudios.find(a => a.extra.itag === 140 && a.track.isDefault) || L.mergeAudios.find(a => a.track.isDefault) || L.mergeAudios[0];
+      if (preferred) sel.mergeAudios.add(preferred.key);
+    }
   }
   for (const key of [...sel.mergeSubs]) if (!L.subOptions.some(o => o.key === key)) sel.mergeSubs.delete(key);
   if (!L.subOptions.some(o => o.key === sel.sub)) sel.sub = L.subOptions[0]?.key || "";

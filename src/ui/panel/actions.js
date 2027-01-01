@@ -3,7 +3,7 @@ import { sendCommand } from "../../core/bus.js";
 import { formatBytes } from "../../core/utils/format.js";
 import { sanitizeFileName } from "../../core/utils/text.js";
 import { setQueryParam } from "../../core/utils/url.js";
-import { codecLabel, qualityLabel, fileNameFor } from "../../media/normalize.js";
+import { codecLabel, qualityLabel, fileNameFor, urlTag } from "../../media/normalize.js";
 import { buildCaptionUrl } from "../../media/sites/youtube/captions.js";
 import { t } from "../i18n/index.js";
 import { toast } from "../components/toast.js";
@@ -57,7 +57,7 @@ function mediaItem(entry, sourceId) {
   const url = source?.url || entry.url;
   const key = "f:" + entry.key + ":" + (source?.id || "direct");
   return {
-    key, name: fileNameFor(entry, { title: media.title, host: media.site === "youtube" ? "" : new URL(media.pageUrl).hostname }),
+    key, name: fileNameFor(entry, { title: media.title, host: media.site === "youtube" ? "" : new URL(media.pageUrl).hostname, videoId: media.extra?.videoId || "" }),
     mime: entry.mime, container: entry.container,
     kind: entry.protocol === "http" ? "file" : "stream",
     site: media.site, pageUrl: media.pageUrl,
@@ -83,7 +83,7 @@ export async function runAction(row, kind) {
     if (kind === "open") { window.open(baseUrl, "_blank"); return; }
     const key = "sub:" + option.key + ":" + fmt;
     if (duplicate(key)) return;
-    const name = sanitizeFileName(media.title) + ` [${option.lang || "sub"} ${fmt}].` + fmt;
+    const name = sanitizeFileName(media.title) + ` [${option.lang || "sub"} ${fmt}]` + urlTag(media) + "." + fmt;
     try {
       if (option.entry.site === "youtube") {
         await addItem({
@@ -115,7 +115,7 @@ export async function runAction(row, kind) {
     if (duplicate(key)) return;
     try {
       await addItem({
-        key, name: sanitizeFileName(media.title) + ` [${entry.quality.label}].` + entry.container,
+        key, name: sanitizeFileName(media.title) + ` [${entry.quality.label}]` + urlTag(media) + "." + entry.container,
         mime: entry.mime, container: entry.container, kind: "image",
         site: media.site, pageUrl: media.pageUrl, entryKey: entry.key,
         url: entry.url, contentLength: entry.bytes, meta: entry.quality.label
@@ -148,7 +148,7 @@ export async function mergeGo() {
   const L = lists(media);
   const video = L.video.find(item => item.key === sel.mergeVideo);
   const audios = L.mergeAudios.filter(item => sel.mergeAudios.has(item.key));
-  if (!video || !audios.length) return toast(t("merge.hint"), { error: true });
+  if (!video) return toast(t("merge.hint"), { error: true });
 
   const subs = [];
   for (const key of sel.mergeSubs) {
@@ -182,9 +182,11 @@ export async function mergeGo() {
   // stream (HLS/DASH) tidak butuh url — engine pakai stream.manifestUrl
   if (parts.some(part => !part.url && !part.stream)) return toast(t("toast.urlLocked"), { error: true });
 
-  const first = audios[0];
-  const kbps = Math.round((first.quality.averageBitrate || first.quality.bitrate || 0) / 1000);
-  const name = sanitizeFileName(media.title) + ` [${qualityLabel({ kind: "video", ...video.quality })}+${kbps}k` + (audios.length > 1 ? " ×" + audios.length : "") + "].mp4";
+  const q = qualityLabel({ kind: "video", ...video.quality });
+  const audioTag = audios.length
+    ? "+" + Math.round((audios[0].quality.averageBitrate || audios[0].quality.bitrate || 0) / 1000) + "k" + (audios.length > 1 ? " ×" + audios.length : "")
+    : "";
+  const name = sanitizeFileName(media.title) + ` [${q}${audioTag}]` + urlTag(media) + ".mp4";
   try {
     const response = await sendCommand(PROTOCOL.cmd.ADD_BUNDLE, {
       item: {

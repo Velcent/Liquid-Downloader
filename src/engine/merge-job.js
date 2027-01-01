@@ -14,7 +14,7 @@ export function bundleMeta(bundle) {
   const coverCount = kids.filter(child => child.partRole === "thumb").length;
   return [
     video?.partInfo?.label || "Video",
-    audioCount + " audio",
+    audioCount ? audioCount + " audio" : "",
     subtitleCount ? subtitleCount + " subtitle" : "",
     coverCount ? "cover JPG" : "",
     "→ MP4"
