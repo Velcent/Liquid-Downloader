@@ -1,5 +1,5 @@
 <div align="center">
-  <h1><img src="icon.svg" width="50" align="absmiddle"> Liquid Downloader</h1>
+  <h1><img src="assets/logo.svg" width="50" align="absmiddle"> Liquid Downloader</h1>
 </div>
 
 <details open>
