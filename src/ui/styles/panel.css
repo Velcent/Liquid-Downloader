@@ -272,6 +272,8 @@
 #ytaf-root .ytaf-opt.mm-grp .ytaf-optlbl{font-weight:600}
 #ytaf-root .ytaf-opt.mm-grp.part .ytaf-ck2{opacity:.55}
 #ytaf-root .ytaf-opt.mm-grp ~ .ytaf-opt.mm-grp{margin-top:4px;border-top:1px solid var(--hair2)}
+#ytaf-root .ytaf-opt.mm-grp.head{cursor:default;color:var(--acc);opacity:1}
+#ytaf-root .ytaf-opt.mm-grp.head .ytaf-mark{color:var(--sub);font-weight:500}
 #ytaf-root #ytaf-mmdd{position:absolute;z-index:1150;min-width:132px;max-width:280px;max-height:min(300px,calc(100vh - 24px));overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:16px;background:var(--popTint);border:1px solid var(--hair2);box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 var(--edgeHi);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);scrollbar-width:thin;scrollbar-color:var(--acc) transparent;opacity:0;visibility:hidden;transform:translateY(-4px) scale(.97);transform-origin:top left;transition:opacity .16s,transform .18s cubic-bezier(.22,1.2,.36,1),visibility .16s;pointer-events:none;outline:none}
 #ytaf-root #ytaf-mmdd.up{transform-origin:bottom left;transform:translateY(4px) scale(.97)}
 #ytaf-root #ytaf-mmdd.open{opacity:1;visibility:visible;transform:none;pointer-events:auto}

@@ -16,7 +16,6 @@ function elementFor(anchor) {
     el.id = id; el.setAttribute("role", "listbox"); el.tabIndex = -1;
     root.appendChild(el);
   }
-  /* pasang hover sekali saja — termasuk untuk #ytaf-dd yang sudah ada di HTML awal */
   if (!el.__ytafHover) {
     el.__ytafHover = true;
     el.addEventListener("pointermove", ev => {
@@ -49,7 +48,6 @@ function placeDD() {
   DD.el.style.top = (top - vr.top) + "px";
 }
 
-/* reposisi berbasis event (bukan polling tiap frame) — di-coalesce lewat satu rAF */
 let repoRaf = 0;
 function queuePlace() {
   if (!DD.open || repoRaf) return;
@@ -61,14 +59,13 @@ window.addEventListener("scroll", queuePlace, true);
 function renderOptions() {
   const p = idPrefix();
   DD.el.innerHTML = DD.opts.map((it, i) =>
-    `<button type="button" role="option" id="${p}${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.selected ? " sel" : ""}${it.group ? " mm-grp" : ""}${it.group && it.part ? " part" : ""}" data-i="${i}" aria-selected="${it.selected ? "true" : "false"}"${it.disabled ? " disabled" : ""}${it.tip ? ` title="${escapeHtml(it.tip)}"` : ""}>` +
-    (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${it.group && it.part ? I_MINUS : I_CHECK}</span>`) +
+    `<button type="button" role="option" id="${p}${i}" class="ytaf-opt${i === DD.act ? " act" : ""}${it.selected ? " sel" : ""}${it.group ? " mm-grp" : ""}${it.head ? " head" : ""}${it.group && it.part ? " part" : ""}" data-i="${i}" aria-selected="${it.selected ? "true" : "false"}"${it.disabled ? " disabled" : ""}${it.tip ? ` title="${escapeHtml(it.tip)}"` : ""}>` +
+    (it.icon ? `<span class="ytaf-optico">${it.icon}</span>` : `<span class="ytaf-ck2">${it.head ? "" : (it.group && it.part ? I_MINUS : I_CHECK)}</span>`) +
     `<span class="ytaf-optlbl">${escapeHtml(it.label)}</span>` +
     ((it.mark || it.badge) ? `<span class="ytaf-mark">${escapeHtml(it.mark || it.badge)}</span>` : "") + `</button>`).join("");
   syncActive();
 }
 
-/** Tandai item aktif TANPA rebuild DOM & TANPA memindah fokus. */
 function markAct(scroll = true) {
   const kids = DD.el.children;
   for (let i = 0; i < kids.length; i++) kids[i].classList.toggle("act", i === DD.act);
@@ -81,7 +78,6 @@ function markAct(scroll = true) {
   else if (bottom > DD.el.scrollTop + DD.el.clientHeight) DD.el.scrollTop = bottom - DD.el.clientHeight + 4;
 }
 
-/* aria-activedescendant dipasang di tombol (fokus tetap di tombol) & di listbox */
 function syncActive() {
   const id = idPrefix() + DD.act;
   DD.el.setAttribute("aria-activedescendant", id);
@@ -107,7 +103,6 @@ function edge(last) {
   }
 }
 
-/** Multi-pick: rebuild daftar, posisi scroll & item aktif dipertahankan. */
 function applyRefresh() {
   const prevKey = DD.opts[DD.act]?.key;
   const st = DD.el.scrollTop;
@@ -134,7 +129,7 @@ function pick(i) {
 }
 
 export function openDropdown(btn, { options, multi = false, onPick, refresh = null }) {
-  if (DD.open && DD.btn === btn) return closeDropdown();   // toggle: klik tombol sama → tutup
+  if (DD.open && DD.btn === btn) return closeDropdown();
   if (!options.length) return;
   closeDropdown(false);
   const found = elementFor(btn);
@@ -148,8 +143,6 @@ export function openDropdown(btn, { options, multi = false, onPick, refresh = nu
   const wrap = btn.closest(".ytaf-selwrap"); if (wrap) wrap.classList.add("dd-open");
   placeDD();
   DD.el.classList.add("open");
-  /* KUNCI PERBAIKAN: fokus TETAP di tombol, jangan pindah ke overlay listbox.
-     Ini menghindari rebutan fokus dengan halaman host yang bikin UI freeze. */
   if (document.activeElement !== btn) btn.focus({ preventScroll: true });
   markAct();
 }
@@ -163,7 +156,6 @@ export function closeDropdown(refocus = true) {
     btn.setAttribute("aria-expanded", "false");
     btn.removeAttribute("aria-activedescendant");
     const w = btn.closest(".ytaf-selwrap"); if (w) w.classList.remove("dd-open");
-    /* refocus hanya kalau fokus masih di area dropdown — jangan rebut dari halaman */
     const ae = document.activeElement;
     if (refocus && btn.isConnected && (ae === btn || DD.el.contains(ae))) btn.focus({ preventScroll: true });
   }
@@ -184,8 +176,6 @@ document.addEventListener("click", event => {
 
 document.addEventListener("keydown", event => {
   if (!DD.open) return;
-  /* hanya proses kalau fokus benar-benar di tombol/listbox dropdown.
-     Kalau fokus sudah di luar (mis. direbut halaman), biarkan halaman menangani → tidak freeze. */
   const ae = document.activeElement;
   const inDD = ae === DD.btn || ae === DD.el || DD.el.contains(ae) || DD.btn?.contains(ae);
   if (!inDD) return;

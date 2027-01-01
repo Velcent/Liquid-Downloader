@@ -80,6 +80,7 @@ function openSelect(row, kind, anchor) {
   const ui = getUi(); const L = lists(media);
   const match = text => !ui.q || String(text).toLowerCase().includes(ui.q);
   let multi = false;
+
   const trackOf = e => e.track.id || e.track.lang || "default";
 
   const qualityOptions = (arr, selectedKey, set) => sortFor(ui.sort, arr)
@@ -90,9 +91,10 @@ function openSelect(row, kind, anchor) {
       mark: formatBytes(e.bytes),
       selected: set ? set.has(e.key) : e.key === selectedKey
     }));
-  const audioOptions = () => {
+
+  const audioGroupOptions = (arr, isSelected) => {
     const groups = new Map();
-    for (const e of sortFor(ui.sort, L.mergeAudios)) {
+    for (const e of sortFor(ui.sort, arr)) {
       if (!match(labelOf(e) + " " + codecLabel(e) + " " + (e.track.label || ""))) continue;
       const tk = trackOf(e);
       if (!groups.has(tk)) groups.set(tk, { name: e.track.label || e.track.lang || t("sec.audio"), def: false, items: [] });
@@ -102,22 +104,17 @@ function openSelect(row, kind, anchor) {
     }
     const out = [];
     for (const [tk, g] of groups) {
-      out.push({
-        group: "audio", track: tk,
-        label: g.name + (g.def ? " ★" : ""),
-        mark: String(g.items.length),
-        keys: g.items.map(e => e.key),
-        selected: g.items.some(e => sel.mergeAudios.has(e.key))
-      });
+      out.push({ head: true, group: true, disabled: true, track: tk, label: g.name + (g.def ? " ★" : ""), mark: String(g.items.length) });
       for (const e of g.items) out.push({
         key: e.key,
         label: labelOf(e) + " · " + friendlyCodec(e.codecs.audio) + (e.extra.itag ? " · #" + e.extra.itag : ""),
         mark: formatBytes(e.bytes),
-        selected: sel.mergeAudios.has(e.key)
+        selected: isSelected(e)
       });
     }
     return out;
   };
+
   const subOptions = (selectedKey, set) => {
     const orig = L.subOptions.filter(o => !o.tl && match(o.name)), tl = L.subOptions.filter(o => o.tl && match(o.name));
     const item = o => ({ key: o.key, label: o.name + (o.lang ? " (" + o.lang + ")" : ""), mark: o.kind === "asr" ? "ASR" : o.tl ? "auto" : "", selected: set ? set.has(o.key) : o.key === selectedKey });
@@ -130,13 +127,14 @@ function openSelect(row, kind, anchor) {
   };
 
   const build = () => {
+    if (kind === "q" && row === "audio") return audioGroupOptions(L.audio, e => e.key === sel.audio);
     if (kind === "q" && row !== "thumb") return qualityOptions(L[row], sel[row]);
     if (kind === "src") {
       const entry = L[row].find(e => e.key === sel[row]);
       return (entry?.sources || []).map(s => ({ key: s.id, label: s.label + " " + sourceMark(s), mark: s.flags?.cipher ? "cipher" : "", selected: s.id === sel.source[row], disabled: !s.url && s.flags?.cipher }));
     }
     if (kind === "v") return qualityOptions(L.video, sel.mergeVideo);
-    if (kind === "a") { multi = true; return audioOptions(); }
+    if (kind === "a") { multi = true; return audioGroupOptions(L.mergeAudios, e => sel.mergeAudios.has(e.key)); }
     if (kind === "s") { multi = true; return subOptions(null, sel.mergeSubs); }
     if (kind === "t") return [{ key: "", label: t("row.thumbnail") + " —", selected: !sel.mergeThumb }]
       .concat(L.thumbs.filter(x => x.container === "jpg" && match(x.quality.label)).map(x => ({ key: x.key, label: x.quality.label, mark: x.extra.available === false ? "404" : "JPG", disabled: x.extra.available === false, selected: x.key === sel.mergeThumb })));
@@ -148,20 +146,11 @@ function openSelect(row, kind, anchor) {
 
   const toggle = (set, key) => set.has(key) ? set.delete(key) : set.add(key);
   const onPick = opt => {
-    if (opt.group === "audio") {
-      const any = opt.keys.some(k => sel.mergeAudios.has(k));
-      if (any) for (const k of opt.keys) sel.mergeAudios.delete(k);
-      else {
-        const best = L.mergeAudios.filter(e => opt.keys.includes(e.key))
-          .sort((a, b) => (b.quality.bitrate || 0) - (a.quality.bitrate || 0))[0];
-        if (best) sel.mergeAudios.add(best.key);
-      }
-    }
-    else if (opt.group) {
+    if (opt.group) {
       const all = opt.keys.every(k => sel.mergeSubs.has(k));
       for (const k of opt.keys) all ? sel.mergeSubs.delete(k) : sel.mergeSubs.add(k);
     }
-    else if (kind === "q" && row !== "thumb") sel[row] = opt.key;
+    else if (kind === "q") sel[row] = opt.key;
     else if (kind === "src") sel.source[row] = opt.key;
     else if (kind === "v") sel.mergeVideo = opt.key;
     else if (kind === "a") {
@@ -179,7 +168,6 @@ function openSelect(row, kind, anchor) {
     else if (kind === "t") sel.mergeThumb = opt.key;
     else if (kind === "lang") sel.sub = opt.key;
     else if (kind === "fmt") sel.subFmt = opt.key;
-    else if (kind === "q" && row === "thumb") sel.thumb = opt.key;
     updateRows();
   };
   let options = build();
