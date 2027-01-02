@@ -18,7 +18,7 @@ const state = {
   entries: new Map(),        // key → MediaEntry (video/audio/muxed)
   rawFormats: new Map(),     // itag|trackId|client → format mentah
   playerUrls: new Map(),     // itag|lang → { url, ts }
-  captionTracks: [], translations: [], clients: []
+  captionTracks: [], translations: [], clients: [], errors: []
 };
 let ctxRef = null, emitTimer = 0, booting = false, hooksInstalled = false, navInstalled = false;
 let nativeFetch = null;
@@ -124,7 +124,7 @@ function buildResult() {
     title: state.title, author: state.author, durationS: state.durationS, isLive: state.isLive,
     entries: sortEntries(entries), embeds: [],
     flags: { mse: false, drm: false },
-    extra: { videoId: state.videoId, clients: state.clients.slice(), solver: solverStatus() },
+    extra: { videoId: state.videoId, clients: state.clients.slice(), solver: solverStatus(), errors: state.errors.slice() },
     ts: Date.now()
   };
 }
@@ -150,9 +150,11 @@ async function boot({ force = false, clients = null } = {}) {
     getSolver(nativeFetch); // pemanasan paralel, tidak diblok
     const initial = window.ytInitialPlayerResponse;
     if (initial?.videoDetails?.videoId === videoId && initial.streamingData) await ingest(initial, "page");
+    state.errors.length = 0;
     for (const clientId of clients || BOOT_CLIENTS) {
       if (clientId !== "web" && !INNERTUBE_CLIENTS[clientId]) continue;
-      try { await ingest(await fetchPlayerResponse(videoId, clientId, { force }), clientId); } catch {}
+      try { await ingest(await fetchPlayerResponse(videoId, clientId, { force }), clientId); }
+      catch (error) { state.errors.push(`${clientId}: ${String(error?.message || error)}`); }
     }
   } finally { booting = false; }
 }
@@ -202,25 +204,26 @@ export const youtubeAdapter = {
     }
     if (!info?.itag) return null;
     const videoId = info.videoId || videoIdFromUrl();
+    const itag = Number(info.itag);
     const trackId = info.trackId || "";
 
     if (sourceId === "player") {
-      const entry = state.entries.get(entryKeyFor(videoId, info.itag, trackId));
-      const playback = lookupPlaybackUrl(state.playerUrls, info.itag, trackId, entry?.track.isDefault);
+      const entry = state.entries.get(entryKeyFor(videoId, itag, trackId));
+      const playback = lookupPlaybackUrl(state.playerUrls, itag, trackId, entry?.track.isDefault);
       if (playback) return playback;
     }
-    const tries = sourceId === "player"
-      ? ["web_creator", "visionos", "tv_samsung", "tv_downgraded", "web"]
-      : [...new Set([sourceId, "web_creator", "web"].filter(Boolean))];
+
+    const order = ["web_creator", "visionos", "tv_samsung", "tv_downgraded", "ios_producer", "web", "page"];
+    const tries = [...new Set([sourceId === "player" ? null : sourceId, ...order].filter(Boolean))];
 
     for (const clientId of tries) {
-      if (clientId !== "web" && !INNERTUBE_CLIENTS[clientId]) continue;
-      let raw = state.rawFormats.get(rawKeyFor(info.itag, trackId, clientId));
-      if (!raw) {
+      const fetchable = clientId === "web" || !!INNERTUBE_CLIENTS[clientId];
+      let raw = state.rawFormats.get(rawKeyFor(itag, trackId, clientId));
+      if (!raw && fetchable) {
         const pr = getCachedPlayerResponse(videoId, clientId)
           || await fetchPlayerResponse(videoId, clientId).catch(() => null);
-        raw = pr ? findRawFormat(pr, info.itag, trackId) : null;
-        if (raw) state.rawFormats.set(rawKeyFor(info.itag, trackId, clientId), raw);
+        raw = pr ? findRawFormat(pr, itag, trackId) : null;
+        if (raw) state.rawFormats.set(rawKeyFor(itag, trackId, clientId), raw);
       }
       if (raw) {
         const resolved = await resolveFormatUrl(raw, nativeFetch);

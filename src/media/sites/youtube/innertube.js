@@ -22,7 +22,7 @@ export const SOURCE_PRIORITY = {
 export const sourcePriority = id => SOURCE_PRIORITY[id] ?? 9;
 
 /** Client yang di-boot otomatis (dulu urutan hardcode di boot() page.js). */
-export const BOOT_CLIENTS = ["web_creator", "visionos", "tv_samsung", "tv_downgraded", "ios_producer"];
+export const BOOT_CLIENTS = ["web_creator", "visionos", "tv_samsung", "tv_downgraded", "ios_producer", "web"];
 
 const ytcfg = () => (window.ytcfg && window.ytcfg.data_) || {};
 const responseCache = new Map(); // videoId|client → { ts, response }
@@ -80,8 +80,16 @@ export async function fetchPlayerResponse(videoId, clientId, { force = false } =
     };
   }
 
+  const apiKey = ytcfg().INNERTUBE_API_KEY;
+  const url = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false" + (apiKey ? "&key=" + apiKey : "");
+
   const response = await doFetch(url, { method: "POST", credentials, headers, body: JSON.stringify(body) });
+  if (!response.ok) throw new Error(`InnerTube ${clientId}: HTTP ${response.status}`);
+
   const playerResponse = await response.json();
+  if (!playerResponse?.streamingData) {
+    throw new Error(`InnerTube ${clientId}: ${playerResponse?.playabilityStatus?.status || "no streamingData"}`);
+  }
   cachePlayerResponse(videoId, clientId, playerResponse);
   return playerResponse;
 }

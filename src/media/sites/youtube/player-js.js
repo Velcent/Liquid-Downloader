@@ -101,9 +101,10 @@ export async function getSolver(fetchImpl) {
       solver.signature = extractSignatureTransform(playerJs);
       solver.nTransform = extractNTransform(playerJs);
       solver.sts = Number((playerJs.match(/signatureTimestamp[=:](\d+)/) || [])[1]) || null;
+      if (!solver.signature && !solver.nTransform) solverPromise = null; // izinkan coba lagi
       return solver;
     })
-    .catch(() => solver);
+    .catch(() => { solverPromise = null; return solver; });
   return solverPromise;
 }
 
