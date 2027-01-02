@@ -2,6 +2,27 @@ import { toAbsoluteUrl, setQueryParam, getQueryParam } from "../../../core/utils
 
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/* ---------- Trusted Types ----------
+ * youtube.com mengirim `require-trusted-types-for 'script'`.
+ * Chrome MENOLAK TrustedScript di `new Function` (wiki: Trusted-Types-for-function-constructor),
+ * tetapi mengizinkan `eval(TrustedScript)`. Semua kompilasi kode player lewat jalur ini. */
+let ttPolicy;
+function trustedScript(code) {
+  if (ttPolicy === undefined) {
+    try {
+      ttPolicy = window.trustedTypes
+        ? window.trustedTypes.createPolicy("liquid-solver-" + Math.random().toString(36).slice(2), { createScript: s => s })
+        : false;
+    } catch { ttPolicy = false; }
+  }
+  return ttPolicy ? ttPolicy.createScript(code) : code;
+}
+/** Evaluasi ekspresi (string / TrustedScript) → nilai, atau null bila diblokir/gagal. */
+function evalTrusted(expression) {
+  try { return (0, eval)(trustedScript(expression)); } catch { return null; }
+}
+const compileFn = (arg, body) => evalTrusted(`(function(${arg}){${body}})`);
+
 /** Potong blok seimbang {...}/[...] dengan sadar string & escape. */
 function sliceBalanced(source, start, open, close) {
   let depth = 0, quote = null, escaped = false;
@@ -20,7 +41,7 @@ function sliceBalanced(source, start, open, close) {
   return null;
 }
 
-/** Cari definisi fungsi bernama `name` (assignment / deklarasi), ambil body dalamnya. */
+/** Cari definisi fungsi bernama `name`, ambil argumen & body dalamnya. */
 function locateFunction(playerJs, name) {
   const esc = escapeRegExp(name);
   let m = playerJs.match(new RegExp("(?:var\\s+)?" + esc + "\\s*=\\s*function\\s*\\(\\s*([a-zA-Z0-9_$]+)\\s*\\)\\s*\\{"));
@@ -31,7 +52,7 @@ function locateFunction(playerJs, name) {
   return { argName: m[1], inner: body.slice(1, -1) };
 }
 
-/** Rakit fungsi + objek helper yang dipanggilnya (obj.method(...)) agar bisa dieksekusi. */
+/** Rakit fungsi + objek helper yang dipanggilnya (obj.method(...)). */
 function compileWithHelper(playerJs, argName, inner) {
   const helperName = (inner.match(/\b([a-zA-Z0-9_$]+)\.[a-zA-Z0-9_$]+\(/) || [])[1];
   let helperSource = "";
@@ -42,7 +63,7 @@ function compileWithHelper(playerJs, argName, inner) {
       if (obj) helperSource = `var ${helperName}=${obj};`;
     }
   }
-  try { return new Function(argName, helperSource + inner); } catch { return null; }
+  return compileFn(argName, helperSource + inner);
 }
 
 /** Signature: call-site modern dulu, fallback definisi split/join. */
@@ -64,18 +85,12 @@ export function extractSignatureTransform(playerJs) {
 
 /** N (nsig): fingerprint badan fungsi (cara youtube-dl 2026) — tahan perubahan call-site. */
 export function extractNTransform(playerJs) {
-  const marker = playerJs.search(/enhanced_except_|_w8_/);
-  if (marker >= 0) {
-    const before = playerJs.slice(0, marker);
-    const re = /([a-zA-Z0-9_$]+)\s*=\s*function\(([a-zA-Z0-9_$]+)\)\s*\{|function\s+([a-zA-Z0-9_$]+)\s*\(([a-zA-Z0-9_$]+)\)\s*\{/g;
-    let last = null, m;
-    while ((m = re.exec(before))) last = m;
-    if (last) {
-      const loc = locateFunction(playerJs, last[1] || last[3]);
-      if (loc && (/enhanced_except_/.test(loc.inner) || /_w8_/.test(loc.inner))) {
-        const fn = compileWithHelper(playerJs, loc.argName, loc.inner);
-        if (fn) return fn;
-      }
+  const fp = playerJs.match(/(?:([a-zA-Z0-9_$]+)\s*=\s*function|function\s+([a-zA-Z0-9_$]+))\s*\([a-zA-Z0-9_$]+\)\s*\{(?:(?!\};)[\s\S])+?(?:["']enhanced_except_|return\s*["'][a-zA-Z0-9-]+_w8_["'])/);
+  if (fp) {
+    const loc = locateFunction(playerJs, fp[1] || fp[2]);
+    if (loc && (/enhanced_except_/.test(loc.inner) || /_w8_/.test(loc.inner))) {
+      const fn = compileWithHelper(playerJs, loc.argName, loc.inner);
+      if (fn) return fn;
     }
   }
   // Fallback call-site lama (player lawas)
@@ -91,18 +106,16 @@ export function extractNTransform(playerJs) {
     if (match) { name = match[1]; index = match[2] !== undefined ? parseInt(match[2], 10) : null; break; }
   }
   if (!name) return null;
-  try {
-    if (index !== null) {
-      const decl = playerJs.match(new RegExp("(?:var\\s+)?" + escapeRegExp(name) + "\\s*=\\s*\\["));
-      if (!decl) return null;
-      const arraySource = sliceBalanced(playerJs, decl.index + decl[0].length - 1, "[", "]");
-      if (!arraySource) return null;
-      const array = new Function("return " + arraySource)();
-      return typeof array[index] === "function" ? array[index] : null;
-    }
-    const loc = locateFunction(playerJs, name);
-    return loc ? compileWithHelper(playerJs, loc.argName, loc.inner) : null;
-  } catch { return null; }
+  if (index !== null) {
+    const decl = playerJs.match(new RegExp("(?:var\\s+)?" + escapeRegExp(name) + "\\s*=\\s*\\["));
+    if (!decl) return null;
+    const arraySource = sliceBalanced(playerJs, decl.index + decl[0].length - 1, "[", "]");
+    if (!arraySource) return null;
+    const array = evalTrusted("(" + arraySource + ")");
+    return array && typeof array[index] === "function" ? array[index] : null;
+  }
+  const loc = locateFunction(playerJs, name);
+  return loc ? compileWithHelper(playerJs, loc.argName, loc.inner) : null;
 }
 
 /* ---------- cache solver per URL player JS ---------- */
@@ -134,7 +147,11 @@ export async function getSolver(fetchImpl) {
       solver.signature = extractSignatureTransform(playerJs);
       solver.nTransform = extractNTransform(playerJs);
       solver.sts = Number((playerJs.match(/signatureTimestamp[=:](\d+)/) || [])[1]) || null;
-      if (!solver.nTransform) solver.error = "nsig: fingerprint tidak ditemukan di player ini";
+      if (!solver.nTransform) {
+        solver.error = evalTrusted("1") === null
+          ? "nsig: eval diblokir halaman (CSP/Trusted Types)"
+          : "nsig: fungsi n tidak ditemukan / gagal dikompilasi";
+      }
       if (!solver.signature && !solver.nTransform) solverPromise = null; // izinkan coba lagi
       return solver;
     })
