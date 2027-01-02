@@ -73,10 +73,13 @@ export function extractNTransform(playerJs) {
 
 /* ---------- cache solver per URL player JS ---------- */
 
-let solver = { url: null, signature: null, nTransform: null };
+let solver = { url: null, signature: null, nTransform: null, sts: null };
 let solverPromise = null;
 
-export function resetSolver() { solver = { url: null, signature: null, nTransform: null }; solverPromise = null; }
+export function resetSolver() {
+  solver = { url: null, signature: null, nTransform: null, sts: null };
+  solverPromise = null;
+}
 export const solverStatus = () => ({ sig: !!solver.signature, n: !!solver.nTransform });
 
 function playerJsUrl() {
@@ -91,12 +94,13 @@ export async function getSolver(fetchImpl) {
   const url = playerJsUrl();
   if (!url) return solver;
   if (solverPromise && solver.url === url) return solverPromise;
-  solver = { url, signature: null, nTransform: null };
+  solver = { url, signature: null, nTransform: null, sts: null };
   solverPromise = (fetchImpl || window.fetch.bind(window))(url)
     .then(response => response.text())
     .then(playerJs => {
       solver.signature = extractSignatureTransform(playerJs);
       solver.nTransform = extractNTransform(playerJs);
+      solver.sts = Number((playerJs.match(/signatureTimestamp[=:](\d+)/) || [])[1]) || null;
       return solver;
     })
     .catch(() => solver);

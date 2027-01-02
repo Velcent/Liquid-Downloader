@@ -210,8 +210,8 @@ export const youtubeAdapter = {
       if (playback) return playback;
     }
     const tries = sourceId === "player"
-      ? ["visionos", "tv_samsung", "tv_downgraded", "web"]
-      : [sourceId, "web"].filter(Boolean);
+      ? ["web_creator", "visionos", "tv_samsung", "tv_downgraded", "web"]
+      : [...new Set([sourceId, "web_creator", "web"].filter(Boolean))];
 
     for (const clientId of tries) {
       if (clientId !== "web" && !INNERTUBE_CLIENTS[clientId]) continue;

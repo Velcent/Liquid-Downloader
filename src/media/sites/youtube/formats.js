@@ -5,8 +5,9 @@ import { LIMITS } from "../../../core/config.js";
 import { toAbsoluteUrl, stripQueryParams, getQueryParam } from "../../../core/utils/url.js";
 
 export const SOURCE_LABELS = {
-  player: "Player", visionos: "visionOS", tv_samsung: "TV Samsung",
-  tv_downgraded: "TV (fallback)", ios_producer: "iOS Producer", page: "Page", web: "Web"
+  player: "Player", web_creator: "Web Creator", visionos: "visionOS",
+  tv_samsung: "TV Samsung", tv_downgraded: "TV (fallback)",
+  ios_producer: "iOS Producer", page: "Page", web: "Web"
 };
 
 export const entryKeyFor = (videoId, itag, trackId = "") => `yt:${videoId}:${itag}:${trackId}`;
