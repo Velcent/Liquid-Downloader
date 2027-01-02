@@ -54,7 +54,9 @@ function installHooks() {
     const response = await nativeFetch(...args);
     try {
       const request = args[0];
-      const url = typeof request === "string" ? request : request?.url || "";
+      const url = typeof request === "string" ? request
+        : request instanceof URL ? request.href
+        : request?.url || "";
       if (isPlayerApi(url)) response.clone().json().then(pr => { if (pr?.streamingData) ingest(pr, "page"); }).catch(() => {});
       else if (isPlayback(url)) notePlaybackUrl(state.playerUrls, url);
     } catch {}
@@ -62,7 +64,7 @@ function installHooks() {
   };
 
   const xhrOpen = XMLHttpRequest.prototype.open, xhrSend = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open = function (method, url) { this.__liquidUrl = url; return xhrOpen.apply(this, arguments); };
+  XMLHttpRequest.prototype.open = function (method, url) { this.__liquidUrl = String(url); return xhrOpen.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function () {
     this.addEventListener("load", () => {
       try {
@@ -207,15 +209,14 @@ export const youtubeAdapter = {
     const itag = Number(info.itag);
     const trackId = info.trackId || "";
 
-    if (sourceId === "player") {
-      const entry = state.entries.get(entryKeyFor(videoId, itag, trackId));
-      const playback = lookupPlaybackUrl(state.playerUrls, itag, trackId, entry?.track.isDefault);
-      if (playback) return playback;
-    }
+    const entry = state.entries.get(entryKeyFor(videoId, itag, trackId));
+    const playback = lookupPlaybackUrl(state.playerUrls, itag, trackId, entry?.track.isDefault);
+    if (playback) return playback;
 
     const order = ["web_creator", "visionos", "tv_samsung", "tv_downgraded", "ios_producer", "web", "page"];
     const tries = [...new Set([sourceId === "player" ? null : sourceId, ...order].filter(Boolean))];
 
+    let fallback = null;
     for (const clientId of tries) {
       const fetchable = clientId === "web" || !!INNERTUBE_CLIENTS[clientId];
       let raw = state.rawFormats.get(rawKeyFor(itag, trackId, clientId));
@@ -227,9 +228,10 @@ export const youtubeAdapter = {
       }
       if (raw) {
         const resolved = await resolveFormatUrl(raw, nativeFetch);
-        if (resolved.url) return resolved.url;
+        if (resolved.url && !resolved.throttled && !resolved.cipher) return resolved.url;
+        if (resolved.url && !fallback) fallback = resolved.url;
       }
     }
-    return null;
+    return fallback;
   }
 };

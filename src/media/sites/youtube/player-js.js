@@ -2,7 +2,7 @@ import { toAbsoluteUrl, setQueryParam, getQueryParam } from "../../../core/utils
 
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Potong blok seimbang {...}/[...] dengan sadar string & escape. Dulu sliceBalanced(). */
+/** Potong blok seimbang {...}/[...] dengan sadar string & escape. */
 function sliceBalanced(source, start, open, close) {
   let depth = 0, quote = null, escaped = false;
   for (let i = start; i < source.length; i++) {
@@ -20,27 +20,65 @@ function sliceBalanced(source, start, open, close) {
   return null;
 }
 
-/** Dulu extractSig() — fungsi transform signature dari player JS. */
-export function extractSignatureTransform(playerJs) {
-  const pattern = /\b([a-zA-Z0-9$]{2,})\s*=\s*function\(\s*([a-zA-Z0-9$]+)\s*\)\s*{\s*\2\s*=\s*\2\.split\(\s*(?:""|'')\s*\)\s*;([\s\S]+?return\s+\2\.join\(\s*(?:""|'')\s*\))\s*}/;
-  const match = playerJs.match(pattern);
-  if (!match) return null;
-  const argName = match[2];
-  const body = `${argName}=${argName}.split("");` + match[3];
-  const helperName = (body.match(/\b([a-zA-Z0-9$]+)\.[a-zA-Z0-9$]+\(/) || [])[1];
-  let helperSource = "";
-  if (helperName) {
-    const decl = playerJs.match(new RegExp("(?:var\\s+)?" + escapeRegExp(helperName) + "\\s*=\\s*\\{"));
-    if (decl) {
-      const objectSource = sliceBalanced(playerJs, decl.index + decl[0].length - 1, "{", "}");
-      if (objectSource) helperSource = `var ${helperName}=${objectSource};`;
-    }
-  }
-  try { return new Function(argName, helperSource + body); } catch { return null; }
+/** Cari definisi fungsi bernama `name` (assignment / deklarasi), ambil body dalamnya. */
+function locateFunction(playerJs, name) {
+  const esc = escapeRegExp(name);
+  let m = playerJs.match(new RegExp("(?:var\\s+)?" + esc + "\\s*=\\s*function\\s*\\(\\s*([a-zA-Z0-9_$]+)\\s*\\)\\s*\\{"));
+  if (!m) m = playerJs.match(new RegExp("function\\s+" + esc + "\\s*\\(\\s*([a-zA-Z0-9_$]+)\\s*\\)\\s*\\{"));
+  if (!m) return null;
+  const body = sliceBalanced(playerJs, m.index + m[0].length - 1, "{", "}");
+  if (!body) return null;
+  return { argName: m[1], inner: body.slice(1, -1) };
 }
 
-/** Dulu extractN() — fungsi transform parameter `n` (anti-throttle). */
+/** Rakit fungsi + objek helper yang dipanggilnya (obj.method(...)) agar bisa dieksekusi. */
+function compileWithHelper(playerJs, argName, inner) {
+  const helperName = (inner.match(/\b([a-zA-Z0-9_$]+)\.[a-zA-Z0-9_$]+\(/) || [])[1];
+  let helperSource = "";
+  if (helperName && helperName !== argName) {
+    const hdecl = playerJs.match(new RegExp("(?:var\\s+)?" + escapeRegExp(helperName) + "\\s*=\\s*\\{"));
+    if (hdecl) {
+      const obj = sliceBalanced(playerJs, hdecl.index + hdecl[0].length - 1, "{", "}");
+      if (obj) helperSource = `var ${helperName}=${obj};`;
+    }
+  }
+  try { return new Function(argName, helperSource + inner); } catch { return null; }
+}
+
+/** Signature: call-site modern dulu, fallback definisi split/join. */
+export function extractSignatureTransform(playerJs) {
+  const names = [];
+  const call = playerJs.match(/\b([a-zA-Z0-9_$]+)&&\(\1=([a-zA-Z0-9_$]{2,})\(decodeURIComponent\(\1\)\)/);
+  if (call) names.push(call[2]);
+  const def = playerJs.match(/\b([a-zA-Z0-9_$]{2,})\s*=\s*function\(\s*([a-zA-Z0-9_$]+)\s*\)\s*{\s*\2\s*=\s*\2\.split\(\s*(?:""|'')\s*\)\s*;[\s\S]+?return\s+\2\.join\(\s*(?:""|'')\s*\)\s*}/);
+  if (def) names.push(def[1]);
+  for (const name of names) {
+    const loc = locateFunction(playerJs, name);
+    if (loc && /\.split\(\s*(?:""|'')\s*\)/.test(loc.inner) && /\.join\(\s*(?:""|'')\s*\)/.test(loc.inner)) {
+      const fn = compileWithHelper(playerJs, loc.argName, loc.inner);
+      if (fn) return fn;
+    }
+  }
+  return null;
+}
+
+/** N (nsig): fingerprint badan fungsi (cara youtube-dl 2026) — tahan perubahan call-site. */
 export function extractNTransform(playerJs) {
+  const marker = playerJs.search(/enhanced_except_|_w8_/);
+  if (marker >= 0) {
+    const before = playerJs.slice(0, marker);
+    const re = /([a-zA-Z0-9_$]+)\s*=\s*function\(([a-zA-Z0-9_$]+)\)\s*\{|function\s+([a-zA-Z0-9_$]+)\s*\(([a-zA-Z0-9_$]+)\)\s*\{/g;
+    let last = null, m;
+    while ((m = re.exec(before))) last = m;
+    if (last) {
+      const loc = locateFunction(playerJs, last[1] || last[3]);
+      if (loc && (/enhanced_except_/.test(loc.inner) || /_w8_/.test(loc.inner))) {
+        const fn = compileWithHelper(playerJs, loc.argName, loc.inner);
+        if (fn) return fn;
+      }
+    }
+  }
+  // Fallback call-site lama (player lawas)
   const patterns = [
     /\.get\("n"\)\)&&\(b=([a-zA-Z0-9$]+)(?:\[(\d+)\])?\([a-zA-Z0-9]\)/,
     /\.get\("n"\)\)&&\([a-zA-Z0-9$]+=([a-zA-Z0-9$]+)(?:\[(\d+)\])?\([a-zA-Z0-9$]+\)/,
@@ -62,25 +100,21 @@ export function extractNTransform(playerJs) {
       const array = new Function("return " + arraySource)();
       return typeof array[index] === "function" ? array[index] : null;
     }
-    let decl = playerJs.match(new RegExp("(?:var\\s+)?" + escapeRegExp(name) + "\\s*=\\s*function\\s*\\(\\s*([a-zA-Z0-9$]+)\\s*\\)\\s*\\{"));
-    if (!decl) decl = playerJs.match(new RegExp("function\\s+" + escapeRegExp(name) + "\\s*\\(\\s*([a-zA-Z0-9$]+)\\s*\\)\\s*\\{"));
-    if (!decl) return null;
-    const bodySource = sliceBalanced(playerJs, decl.index + decl[0].length - 1, "{", "}");
-    if (!bodySource) return null;
-    return new Function(decl[1], bodySource.slice(1, -1));
+    const loc = locateFunction(playerJs, name);
+    return loc ? compileWithHelper(playerJs, loc.argName, loc.inner) : null;
   } catch { return null; }
 }
 
 /* ---------- cache solver per URL player JS ---------- */
 
-let solver = { url: null, signature: null, nTransform: null, sts: null };
+let solver = { url: null, signature: null, nTransform: null, sts: null, error: null };
 let solverPromise = null;
 
 export function resetSolver() {
-  solver = { url: null, signature: null, nTransform: null, sts: null };
+  solver = { url: null, signature: null, nTransform: null, sts: null, error: null };
   solverPromise = null;
 }
-export const solverStatus = () => ({ sig: !!solver.signature, n: !!solver.nTransform });
+export const solverStatus = () => ({ sig: !!solver.signature, n: !!solver.nTransform, sts: solver.sts, error: solver.error });
 
 function playerJsUrl() {
   const configured = (window.ytcfg?.data_ || {}).PLAYER_JS_URL;
@@ -89,26 +123,26 @@ function playerJsUrl() {
   return script ? toAbsoluteUrl(script.src) : null;
 }
 
-/** Dulu getSolver() page.js. */
 export async function getSolver(fetchImpl) {
   const url = playerJsUrl();
-  if (!url) return solver;
+  if (!url) { solver.error = "PLAYER_JS_URL tidak ditemukan di halaman ini"; return solver; }
   if (solverPromise && solver.url === url) return solverPromise;
-  solver = { url, signature: null, nTransform: null, sts: null };
+  solver = { url, signature: null, nTransform: null, sts: null, error: null };
   solverPromise = (fetchImpl || window.fetch.bind(window))(url)
-    .then(response => response.text())
+    .then(response => { if (!response.ok) throw new Error("player JS HTTP " + response.status); return response.text(); })
     .then(playerJs => {
       solver.signature = extractSignatureTransform(playerJs);
       solver.nTransform = extractNTransform(playerJs);
       solver.sts = Number((playerJs.match(/signatureTimestamp[=:](\d+)/) || [])[1]) || null;
+      if (!solver.nTransform) solver.error = "nsig: fingerprint tidak ditemukan di player ini";
       if (!solver.signature && !solver.nTransform) solverPromise = null; // izinkan coba lagi
       return solver;
     })
-    .catch(() => { solverPromise = null; return solver; });
+    .catch(e => { solver.error = String(e?.message || e); solverPromise = null; return solver; });
   return solverPromise;
 }
 
-/** Dulu resolveUrl() page.js & panel.js — dekripsi cipher + transform n. */
+/** Dekripsi cipher + transform n. */
 export async function resolveFormatUrl(rawFormat, fetchImpl) {
   let url = rawFormat.url || null;
   let cipher = false, throttled = false;

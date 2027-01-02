@@ -47,7 +47,8 @@ export function normalizeFormat(rawFormat, kind, videoDurationS = 0) {
 
 function refreshBestUrl(entry) {
   entry.sources.sort((a, b) => sourcePriority(a.id) - sourcePriority(b.id));
-  entry.url = entry.sources.find(source => source.url)?.url || null;
+  const clean = entry.sources.find(s => s.url && !s.flags?.throttled && !s.flags?.cipher);
+  entry.url = (clean || entry.sources.find(s => s.url))?.url || null;
 }
 
 /** Dulu loop entries/variants di ingest() page.js. */
